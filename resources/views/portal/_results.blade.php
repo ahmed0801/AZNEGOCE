@@ -7,6 +7,8 @@
       $slots = ''; for ($i = 0; $i < 28; $i++) { $slots .= '<line x1="120" y1="40" x2="120" y2="56" transform="rotate(' . ($i * 360 / 28) . ' 120 120)"/>'; }
       $bolts = ''; for ($i = 0; $i < 5; $i++) { $bolts .= '<circle cx="120" cy="100" r="5.5" transform="rotate(' . ($i * 72) . ' 120 120)"/>'; }
     @endphp
+    @include('portal._announcements')
+
     <section class="hero rv" style="--d:0">
       <div class="hero-txt">
         <p class="hero-day">{{ $today }}</p>

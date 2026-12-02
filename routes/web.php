@@ -61,6 +61,7 @@ use App\Http\Controllers\B2bPricingController;
   use App\Http\Controllers\Portal\PortalOrderController;
   use App\Http\Controllers\Portal\PortalAccountController;
 use App\Http\Controllers\Portal\PortalQuoteController;
+use App\Http\Controllers\PortalAnnouncementAdminController;
 use App\Http\Controllers\PortalBrandAdminController;
 use App\Http\Middleware\PortalAuth;
   use App\Http\Middleware\PortalHeaders;
@@ -876,6 +877,14 @@ Route::post('/b2b/marques/auto', [PortalBrandAdminController::class, 'auto'])->n
 Route::post('/b2b/marques/order', [PortalBrandAdminController::class, 'order'])->name('b2b.brands.order');
 Route::post('/b2b/marques/{id}/save', [PortalBrandAdminController::class, 'save'])->whereNumber('id')->name('b2b.brands.save');
 Route::delete('/b2b/marques/{id}', [PortalBrandAdminController::class, 'destroy'])->whereNumber('id')->name('b2b.brands.delete');
+
+// ── Message du jour (ERP) : groupe « auth » de web.php ──
+Route::get('/b2b/message-du-jour', [PortalAnnouncementAdminController::class, 'index'])->name('b2b.announcements');
+Route::get('/b2b/message-du-jour/data', [PortalAnnouncementAdminController::class, 'data'])->name('b2b.announcements.data');
+Route::post('/b2b/message-du-jour/save', [PortalAnnouncementAdminController::class, 'save'])->name('b2b.announcements.create');
+Route::post('/b2b/message-du-jour/{id}/save', [PortalAnnouncementAdminController::class, 'save'])->whereNumber('id')->name('b2b.announcements.save');
+Route::post('/b2b/message-du-jour/{id}/toggle', [PortalAnnouncementAdminController::class, 'toggle'])->whereNumber('id')->name('b2b.announcements.toggle');
+Route::delete('/b2b/message-du-jour/{id}', [PortalAnnouncementAdminController::class, 'destroy'])->whereNumber('id')->name('b2b.announcements.delete');
 
 
 

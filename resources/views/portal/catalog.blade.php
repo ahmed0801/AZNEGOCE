@@ -121,6 +121,7 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <div class="busy" id="busy" role="status" aria-live="polite"><span class="spin lg"></span><span>Recherche en cours…</span></div>
+<style>.sg-promo{font-style:normal;font-size:.62rem;font-weight:800;letter-spacing:.02em;color:#b4232c;background:#fde8ea;border-radius:999px;padding:2px 7px;margin-right:6px;vertical-align:2px}</style>
 <script>
 (function () {
   'use strict';
@@ -292,7 +293,7 @@
       j.articles.forEach(function (a) {
         var stt = a.stock.state, lab = a.stock.label || (stt === 'out' ? 'Rupture' : 'Disponible');
         h += '<button type="button" class="sg-i" role="option" data-open="' + a.id + '"><span class="sg-ref">' + hlHtml(a.code, q) + (a.brand ? ' <small style="font-family:var(--font);font-weight:600;color:var(--ink3)">' + esc(a.brand) + '</small>' : '') + '</span>' +
-          '<span class="sg-name">' + hlHtml(a.name, q) + '</span><span class="sg-side">' + (a.price ? '<span class="sg-p">' + fmt(a.price.net_ht) + ' €</span>' : '') + '<span class="stk ' + stt + '"><i></i>' + esc(lab) + '</span></span></button>';
+          '<span class="sg-name">' + hlHtml(a.name, q) + '</span><span class="sg-side">' + (a.price ? '<span class="sg-p">' + (a.price.promo ? '<em class="sg-promo">Promo</em>' : '') + fmt(a.price.net_ht) + ' €</span>' : '') + '<span class="stk ' + stt + '"><i></i>' + esc(lab) + '</span></span></button>';
       });
     }
     if (j.brands && j.brands.length) {
@@ -620,6 +621,23 @@
     try { sec.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch (x) { sec.scrollIntoView(); }
     var f = sec.querySelector('a.vc'); if (f) setTimeout(function () { f.focus({preventScroll: true}); }, 500);
   });
+
+  /* ── Messages du jour : fermeture mémorisée (navigateur du client) ── */
+  (function () {
+    var KEY = 'portal_ann_closed', get = function () { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
+    function apply() {
+      var closed = get(), box = document.getElementById('anns'); if (!box) return;
+      [].forEach.call(box.querySelectorAll('.ann'), function (el) { el.hidden = closed.indexOf(el.getAttribute('data-ann')) !== -1; });
+    }
+    document.addEventListener('click', function (e) {
+      var x = e.target.closest ? e.target.closest('[data-annx]') : null; if (!x) return;
+      var c = get(); c.push(x.getAttribute('data-annx')); try { localStorage.setItem(KEY, JSON.stringify(c.slice(-60))); } catch (z) { }
+      var el = x.closest('.ann'); if (el) el.hidden = true;
+    });
+    var res = document.getElementById('results');
+    if (res && window.MutationObserver) new MutationObserver(apply).observe(res, {childList: true});
+    apply();
+  })();
 
   /* ── Marques vedettes : bouton de l'en-tête + bandeau d'accueil ── */
   (function () {

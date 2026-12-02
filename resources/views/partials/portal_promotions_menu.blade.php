@@ -1,9 +1,2 @@
-{{-- Lien « Promotions portail » du menu latéral (sous « Demandes de devis »). --}}
-<li class="nav-item">
-    <a href="{{ route('b2b.promotions') }}">
-        <i class="fas fa-tags"></i>
-        <p>Promotions portail</p>
-    </a>
-</li>
-
-@include('partials.portal_pilotage_menu')
+{{-- Sous-lien du groupe « Gestion portail » (voir portal_group_menu). --}}
+<li class="{{ request()->routeIs('b2b.promotions*') ? 'active' : '' }}"><a href="{{ route('b2b.promotions') }}"><span class="sub-item">Promotions</span></a></li>

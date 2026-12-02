@@ -120,6 +120,12 @@ class PortalCatalogController extends Controller
         $c = $this->ctx($request);
         $r = $this->service($c)->detail((int) $itemId, $c['customer'], $c['cs']);
         abort_unless($r, 404);
+        if ($request->query('dbg') && config('app.debug')) {   // diagnostic temporaire (local uniquement) : /portail/article/ID?dbg=1
+            $it = \App\Models\Item::find((int) $itemId); $pr = new \App\Services\B2bPricingService();
+            return response()->json(['now' => now()->toDateTimeString(), 'tz' => config('app.timezone'), 'customer_id' => $c['customer']->id, 'group' => $c['customer']->discount_group_id,
+                'row_price' => $r['price'], 'steps' => $pr->price($it, $c['customer'])['steps'], 'promoFor' => $pr->promoFor($it, $c['customer'], round((float) $it->sale_price, 2)),
+                'active_rows' => \DB::table('portal_promotion_items as pi')->join('portal_promotions as p', 'p.id', '=', 'pi.promotion_id')->where('pi.item_id', (int) $itemId)->get(['p.id', 'p.name', 'p.active', 'p.starts_at', 'p.ends_at', 'p.audience', 'pi.mode', 'pi.promo_price', 'pi.max_qty', 'pi.sold_qty'])], 200, [], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        }
         $cart = (new PortalCartService($c['s'], $c['pUser'], $c['customer'], $c['cs']))->orderBlock();
         return view('portal._drawer_item', $c + ['r' => $r, 'canBuy' => !$cart]);
     }

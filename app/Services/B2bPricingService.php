@@ -108,15 +108,23 @@ class B2bPricingService
         $promo = null; $promoWins = false;
         $promoHit = $this->promoFor($item, $customer, $list);
         if ($promoHit) {
+            // le prix habituel à comparer est celui que le client paierait vraiment : après le garde-fou de marge
+            $regNet = $net;
+            $cost0 = (float) $item->cost_price;
+            $costNet0 = round($cost0 * (1 - ((float) $item->remise_achat) / 100), 2);
+            if ($this->settings->margin_guard && $costNet0 > 0) {
+                $min0 = round($costNet0 * (1 + ((float) $this->settings->min_margin_percent) / 100), 2);
+                if ($regNet < $min0) { $fl0 = min($min0, $list); if ($fl0 > $regNet) $regNet = $fl0; }
+            }
             $promo = ['name' => $promoHit['name'], 'ends_at' => $promoHit['ends_at'], 'promo_id' => $promoHit['promo_id'], 'price' => $promoHit['price'],
-                      'regular_net' => $net, 'remaining' => $promoHit['remaining']];
-            if ($promoHit['price'] < $net) {
-                $steps[] = 'Promotion « ' . $promoHit['name'] . ' » : ' . $this->fmt($promoHit['price']) . ' (moins cher que le prix habituel ' . $this->fmt($net) . ').';
+                      'regular_net' => $regNet, 'remaining' => $promoHit['remaining']];
+            if ($promoHit['price'] < $regNet) {
+                $steps[] = 'Promotion « ' . $promoHit['name'] . ' » : ' . $this->fmt($promoHit['price']) . ' (moins cher que le prix habituel ' . $this->fmt($regNet) . ').';
                 $net = $promoHit['price'];
                 $rate = $list > 0 ? round((1 - $net / $list) * 100, 2) : 0.0;
                 $source = 'promo'; $promoWins = true;
             } else {
-                $steps[] = 'Promotion « ' . $promoHit['name'] . ' » (' . $this->fmt($promoHit['price']) . ') non retenue : le prix habituel ' . $this->fmt($net) . ' est plus bas.';
+                $steps[] = 'Promotion « ' . $promoHit['name'] . ' » (' . $this->fmt($promoHit['price']) . ') non retenue : le prix habituel ' . $this->fmt($regNet) . ' est plus bas.';
                 $promo = null;
             }
         }

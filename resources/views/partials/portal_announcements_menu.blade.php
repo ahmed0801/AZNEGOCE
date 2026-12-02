@@ -1,0 +1,2 @@
+{{-- Sous-lien du groupe « Gestion portail » (voir portal_group_menu). --}}
+<li class="{{ request()->routeIs('b2b.announcements*') ? 'active' : '' }}"><a href="{{ route('b2b.announcements') }}"><span class="sub-item">Message du jour</span></a></li>
