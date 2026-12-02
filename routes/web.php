@@ -83,6 +83,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -94,6 +96,70 @@ use Illuminate\Http\Request;
 |
 */
 
+
+// ── PORTAIL B2B : doit rester AVANT les routes de l'ERP (sinon "/" de l'ERP répond aussi sur le sous-domaine du portail) ──
+Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : ['prefix' => 'portail'], function () {
+    Route::middleware([PortalHeaders::class])->group(function () {
+
+        Route::get('/', function () { return redirect()->route(\App\Models\B2bSetting::current()->homeRoute()); });
+
+        // pages publiques (limitées en fréquence contre les essais de mots de passe)
+        Route::get('/connexion', [PortalAuthController::class, 'showLogin'])->name('portal.login');
+        Route::post('/connexion', [PortalAuthController::class, 'login'])->middleware('throttle:8,1')->name('portal.login.post');
+        Route::get('/mot-de-passe-oublie', [PortalAuthController::class, 'showForgot'])->name('portal.forgot');
+        Route::post('/mot-de-passe-oublie', [PortalAuthController::class, 'forgot'])->middleware('throttle:5,1')->name('portal.forgot.post');
+
+        // pages réservées aux clients connectés
+        Route::middleware([PortalAuth::class])->group(function () {
+            Route::post('/deconnexion', [PortalAuthController::class, 'logout'])->name('portal.logout');
+            Route::get('/mot-de-passe', [PortalAuthController::class, 'showPassword'])->name('portal.password');
+            Route::post('/mot-de-passe', [PortalAuthController::class, 'updatePassword'])->name('portal.password.update');
+
+            Route::get('/catalogue', [PortalCatalogController::class, 'index'])->name('portal.catalog');
+            Route::get('/suggestions', [PortalCatalogController::class, 'suggest'])->middleware('throttle:120,1')->name('portal.suggest');
+            Route::get('/article/{item}', [PortalCatalogController::class, 'item'])->whereNumber('item')->name('portal.item');
+            Route::get('/article/{item}/equivalents', [PortalCatalogController::class, 'equivalents'])->whereNumber('item')->name('portal.equivalents');
+
+            // panier, favoris, liste de références
+            Route::get('/panier', [PortalCartController::class, 'summary'])->name('portal.cart');
+            Route::post('/panier/ajouter', [PortalCartController::class, 'add'])->middleware('throttle:120,1')->name('portal.cart.add');
+            Route::post('/panier/modifier', [PortalCartController::class, 'update'])->middleware('throttle:120,1')->name('portal.cart.update');
+            Route::get('/promotions', [\App\Http\Controllers\Portal\PortalPromotionController::class, 'index'])->name('portal.promotions');
+            Route::post('/panier/vider', [PortalCartController::class, 'clear'])->name('portal.cart.clear');
+            Route::post('/favoris/{item}', [PortalCartController::class, 'favorite'])->whereNumber('item')->name('portal.favorite');
+            // commandes
+            Route::post('/commande', [PortalOrderController::class, 'store'])->middleware('throttle:10,1')->name('portal.order.store');
+            Route::get('/commandes', [PortalOrderController::class, 'index'])->name('portal.orders');
+            Route::get('/commandes/{order}', [PortalOrderController::class, 'show'])->whereNumber('order')->name('portal.order');
+            Route::post('/commandes/{order}/annuler', [PortalOrderController::class, 'cancel'])->whereNumber('order')->name('portal.order.cancel');
+            Route::post('/commandes/{order}/recommander', [PortalOrderController::class, 'reorder'])->whereNumber('order')->middleware('throttle:30,1')->name('portal.order.reorder');
+            // espace compte (situation financière, factures, bons de livraison) : réservé aux clients autorisés dans la fiche client
+            Route::get('/compte', [PortalAccountController::class, 'index'])->name('portal.account');
+            Route::get('/compte/factures', [PortalAccountController::class, 'invoices'])->name('portal.account.invoices');
+            Route::get('/compte/factures/{id}', [PortalAccountController::class, 'invoice'])->whereNumber('id')->name('portal.account.invoice');
+            Route::get('/compte/factures/{id}/pdf', [PortalAccountController::class, 'invoicePdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.account.invoice.pdf');
+            Route::get('/compte/bons-livraison', [PortalAccountController::class, 'deliveryNotes'])->name('portal.account.dns');
+            Route::get('/compte/bons-livraison/{id}', [PortalAccountController::class, 'deliveryNote'])->whereNumber('id')->name('portal.account.dn');
+            Route::get('/compte/bons-livraison/{id}/pdf', [PortalAccountController::class, 'deliveryNotePdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.account.dn.pdf');
+            // demandes de devis (disponibles aussi en mode « devis seulement »)
+            Route::get('/devis', [PortalQuoteController::class, 'index'])->name('portal.quotes');
+            Route::get('/devis/nouveau', [PortalQuoteController::class, 'create'])->name('portal.quote.new');
+            Route::post('/devis', [PortalQuoteController::class, 'store'])->middleware('throttle:10,1')->name('portal.quote.store');
+            Route::get('/devis/{id}', [PortalQuoteController::class, 'show'])->whereNumber('id')->name('portal.quote');
+            Route::get('/devis/{id}/pdf', [PortalQuoteController::class, 'pdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.quote.pdf');
+            Route::get('/devis/erp/{id}/pdf', [PortalQuoteController::class, 'erpPdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.quote.erp.pdf');
+            Route::post('/vehicules', [\App\Http\Controllers\Portal\PortalVehicleController::class, 'add'])->middleware('throttle:20,1')->name('portal.vehicle.add');
+            Route::post('/devis/plaque', [PortalQuoteController::class, 'plate'])->middleware('throttle:20,1')->name('portal.quote.plate');
+            Route::get('/devis/{id}/fichiers/{fileId}', [PortalQuoteController::class, 'file'])->whereNumber('id')->whereNumber('fileId')->middleware('throttle:120,1')->name('portal.quote.file');
+            Route::post('/devis/{id}/fichiers', [PortalQuoteController::class, 'addFiles'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.files');
+            Route::post('/devis/{id}/renegocier', [PortalQuoteController::class, 'negotiate'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.negotiate');
+            Route::post('/devis/{id}/accepter', [PortalQuoteController::class, 'accept'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.accept');
+            Route::post('/devis/{id}/refuser', [PortalQuoteController::class, 'decline'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.decline');
+            Route::post('/devis/{id}/annuler', [PortalQuoteController::class, 'cancel'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.cancel');
+            Route::post('/liste-references', [PortalCartController::class, 'bulk'])->middleware('throttle:30,1')->name('portal.bulk');
+        });
+    });
+});
 
 Route::get('/login', [AuthController::class, 'loginFormAdmin'])->name('login.form');
 Route::post('/login', [AuthController::class, 'loginFormAdmin'])->name('login');
@@ -1170,68 +1236,6 @@ Route::get('/tvclient/data', [DeliveryNotesController::class, 'tvClientData'])->
 // Avec PORTAL_DOMAIN défini (.env) : le portail vit UNIQUEMENT sur ce sous-domaine, à la racine
 //   (https://b2b.votre-domaine.com/connexion, /catalogue…) et n'existe pas sur le domaine de l'ERP.
 // Sans PORTAL_DOMAIN (développement local) : il est servi sous /portail.
-Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : ['prefix' => 'portail'], function () {
-    Route::middleware([PortalHeaders::class])->group(function () {
-
-        Route::get('/', function () { return redirect()->route(\App\Models\B2bSetting::current()->homeRoute()); });
-
-        // pages publiques (limitées en fréquence contre les essais de mots de passe)
-        Route::get('/connexion', [PortalAuthController::class, 'showLogin'])->name('portal.login');
-        Route::post('/connexion', [PortalAuthController::class, 'login'])->middleware('throttle:8,1')->name('portal.login.post');
-        Route::get('/mot-de-passe-oublie', [PortalAuthController::class, 'showForgot'])->name('portal.forgot');
-        Route::post('/mot-de-passe-oublie', [PortalAuthController::class, 'forgot'])->middleware('throttle:5,1')->name('portal.forgot.post');
-
-        // pages réservées aux clients connectés
-        Route::middleware([PortalAuth::class])->group(function () {
-            Route::post('/deconnexion', [PortalAuthController::class, 'logout'])->name('portal.logout');
-            Route::get('/mot-de-passe', [PortalAuthController::class, 'showPassword'])->name('portal.password');
-            Route::post('/mot-de-passe', [PortalAuthController::class, 'updatePassword'])->name('portal.password.update');
-
-            Route::get('/catalogue', [PortalCatalogController::class, 'index'])->name('portal.catalog');
-            Route::get('/suggestions', [PortalCatalogController::class, 'suggest'])->middleware('throttle:120,1')->name('portal.suggest');
-            Route::get('/article/{item}', [PortalCatalogController::class, 'item'])->whereNumber('item')->name('portal.item');
-            Route::get('/article/{item}/equivalents', [PortalCatalogController::class, 'equivalents'])->whereNumber('item')->name('portal.equivalents');
-
-            // panier, favoris, liste de références
-            Route::get('/panier', [PortalCartController::class, 'summary'])->name('portal.cart');
-            Route::post('/panier/ajouter', [PortalCartController::class, 'add'])->middleware('throttle:120,1')->name('portal.cart.add');
-            Route::post('/panier/modifier', [PortalCartController::class, 'update'])->middleware('throttle:120,1')->name('portal.cart.update');
-            Route::get('/promotions', [\App\Http\Controllers\Portal\PortalPromotionController::class, 'index'])->name('portal.promotions');
-            Route::post('/panier/vider', [PortalCartController::class, 'clear'])->name('portal.cart.clear');
-            Route::post('/favoris/{item}', [PortalCartController::class, 'favorite'])->whereNumber('item')->name('portal.favorite');
-            // commandes
-            Route::post('/commande', [PortalOrderController::class, 'store'])->middleware('throttle:10,1')->name('portal.order.store');
-            Route::get('/commandes', [PortalOrderController::class, 'index'])->name('portal.orders');
-            Route::get('/commandes/{order}', [PortalOrderController::class, 'show'])->whereNumber('order')->name('portal.order');
-            Route::post('/commandes/{order}/annuler', [PortalOrderController::class, 'cancel'])->whereNumber('order')->name('portal.order.cancel');
-            Route::post('/commandes/{order}/recommander', [PortalOrderController::class, 'reorder'])->whereNumber('order')->middleware('throttle:30,1')->name('portal.order.reorder');
-            // espace compte (situation financière, factures, bons de livraison) : réservé aux clients autorisés dans la fiche client
-            Route::get('/compte', [PortalAccountController::class, 'index'])->name('portal.account');
-            Route::get('/compte/factures', [PortalAccountController::class, 'invoices'])->name('portal.account.invoices');
-            Route::get('/compte/factures/{id}', [PortalAccountController::class, 'invoice'])->whereNumber('id')->name('portal.account.invoice');
-            Route::get('/compte/factures/{id}/pdf', [PortalAccountController::class, 'invoicePdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.account.invoice.pdf');
-            Route::get('/compte/bons-livraison', [PortalAccountController::class, 'deliveryNotes'])->name('portal.account.dns');
-            Route::get('/compte/bons-livraison/{id}', [PortalAccountController::class, 'deliveryNote'])->whereNumber('id')->name('portal.account.dn');
-            Route::get('/compte/bons-livraison/{id}/pdf', [PortalAccountController::class, 'deliveryNotePdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.account.dn.pdf');
-            // demandes de devis (disponibles aussi en mode « devis seulement »)
-            Route::get('/devis', [PortalQuoteController::class, 'index'])->name('portal.quotes');
-            Route::get('/devis/nouveau', [PortalQuoteController::class, 'create'])->name('portal.quote.new');
-            Route::post('/devis', [PortalQuoteController::class, 'store'])->middleware('throttle:10,1')->name('portal.quote.store');
-            Route::get('/devis/{id}', [PortalQuoteController::class, 'show'])->whereNumber('id')->name('portal.quote');
-            Route::get('/devis/{id}/pdf', [PortalQuoteController::class, 'pdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.quote.pdf');
-            Route::get('/devis/erp/{id}/pdf', [PortalQuoteController::class, 'erpPdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.quote.erp.pdf');
-            Route::post('/vehicules', [\App\Http\Controllers\Portal\PortalVehicleController::class, 'add'])->middleware('throttle:20,1')->name('portal.vehicle.add');
-            Route::post('/devis/plaque', [PortalQuoteController::class, 'plate'])->middleware('throttle:20,1')->name('portal.quote.plate');
-            Route::get('/devis/{id}/fichiers/{fileId}', [PortalQuoteController::class, 'file'])->whereNumber('id')->whereNumber('fileId')->middleware('throttle:120,1')->name('portal.quote.file');
-            Route::post('/devis/{id}/fichiers', [PortalQuoteController::class, 'addFiles'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.files');
-            Route::post('/devis/{id}/renegocier', [PortalQuoteController::class, 'negotiate'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.negotiate');
-            Route::post('/devis/{id}/accepter', [PortalQuoteController::class, 'accept'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.accept');
-            Route::post('/devis/{id}/refuser', [PortalQuoteController::class, 'decline'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.decline');
-            Route::post('/devis/{id}/annuler', [PortalQuoteController::class, 'cancel'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.cancel');
-            Route::post('/liste-references', [PortalCartController::class, 'bulk'])->middleware('throttle:30,1')->name('portal.bulk');
-        });
-    });
-});
 
 
 
