@@ -116,6 +116,48 @@
     </div>
     @endif
 
+    @if(!empty($vehicles) || \App\Services\PlateLookup::enabled())
+    <style>
+    .vrail{margin-top:6px}
+    .vrail-row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 14px}
+    .vc{flex:0 0 250px;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;color:var(--ink);text-decoration:none;position:relative;transition:transform .2s,box-shadow .2s,border-color .2s}
+    a.vc:hover,a.vc:focus-visible{transform:translateY(-3px);box-shadow:0 14px 30px rgba(17,22,29,.12);border-color:var(--brand);outline:none}
+    .vplate{align-self:flex-start;display:inline-flex;align-items:stretch;border:2px solid #1b2230;border-radius:7px;overflow:hidden;background:#fff;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+    .vplate i{font-style:normal;background:#1d4ed8;color:#fff;font:800 .62rem var(--font);display:grid;place-items:end center;padding:3px 5px;min-width:22px}
+    .vplate b{font:800 1.08rem var(--mono);letter-spacing:.06em;padding:4px 10px;color:#11161d}
+    .vn{font-weight:700;font-stretch:92%;line-height:1.2;margin-top:4px}
+    .ve{font-size:.82rem;color:var(--ink3);min-height:1.2em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .vq{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;border-top:1px dashed var(--line);gap:8px}
+    .vq small{color:var(--ink3);font-weight:600;white-space:nowrap}.vq em{white-space:nowrap}.vq em{font-style:normal;font-weight:700;font-size:.82rem;color:var(--brand)}
+    .vc.vadd{border-style:dashed;justify-content:center;background:color-mix(in srgb,var(--brand) 4%,var(--surface))}
+    .vadd label{font-weight:700;font-size:.9rem}
+    .vadd input{height:42px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font:800 1rem var(--mono);letter-spacing:.08em;text-transform:uppercase;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box}
+    .vadd input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
+    .vadd button{height:40px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-weight:700;cursor:pointer}.vadd button:disabled{opacity:.6;cursor:wait}
+    </style>
+    <section class="vrail rv" id="mes-vehicules" style="--d:3;scroll-margin-top:90px" aria-label="Mes véhicules">
+      <h2 class="sect">Mes véhicules <small>Un clic pour demander un devis</small></h2>
+      <div class="vrail-row">
+        @foreach(($vehicles ?? []) as $v)
+          <a class="vc" href="{{ route('portal.quote.new', ['vehicle' => $v['id']]) }}" title="Demander un devis pour ce véhicule">
+            <span class="vplate"><i>F</i><b>{{ $v['plate'] !== '' ? $v['plate'] : '—' }}</b></span>
+            <span class="vn">{{ trim($v['brand'] . ' ' . $v['model']) !== '' ? trim($v['brand'] . ' ' . $v['model']) : 'Véhicule' }}</span>
+            <span class="ve">{{ $v['engine'] !== '' ? $v['engine'] : ' ' }}</span>
+            <span class="vq"><small>{{ $v['quotes'] ? $v['quotes'] . ' devis' : 'Aucun devis' }}</small><em>Demander un devis</em></span>
+          </a>
+        @endforeach
+        @if(\App\Services\PlateLookup::enabled())
+          <form class="vc vadd" id="vAdd" autocomplete="off" action="{{ route('portal.vehicle.add', [], false) }}" method="POST">
+            @csrf
+            <label for="vPlate">Ajouter un véhicule</label>
+            <input type="text" id="vPlate" name="plate" maxlength="12" placeholder="AB-123-CD" autocapitalize="characters" spellcheck="false" aria-label="Plaque d'immatriculation">
+            <button type="submit">Ajouter</button>
+          </form>
+        @endif
+      </div>
+    </section>
+    @endif
+
     @if(count($favRows))
       <div class="sect rv" style="--d:3">Vos favoris <small>achats habituels</small></div>
       <div class="parts rv" style="--d:3">@foreach($favRows as $r)@include('portal._part')@endforeach</div>

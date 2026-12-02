@@ -7,6 +7,16 @@
     <b>{{ $s->company_name ?: 'Portail professionnel' }}</b>
   </a>
 
+  <div class="omni-row">
+  @if(!empty($featured))
+  <div class="brandwrap" id="brandWrap">
+    <button type="button" class="brandbtn" id="brandBtn" aria-haspopup="true" aria-expanded="false" aria-controls="brandMenu"><svg class="ic"><use href="#i-list"/></svg><span>Marques</span><svg class="ic sm chev"><use href="#i-arrow"/></svg></button>
+    <div class="brandmenu" id="brandMenu" hidden role="menu" aria-label="Marques">
+      <div class="bm-grid">@include('portal._brands', ['featured' => $featured])</div>
+      <button type="button" class="bm-all" id="brandAll">Voir tout le catalogue</button>
+    </div>
+  </div>
+  @endif
   <div class="omni" id="omni" role="search">
     <div class="omni-box">
       <svg class="ic"><use href="#i-search"/></svg>
@@ -20,6 +30,7 @@
     </div>
     <div class="panel" id="sgPanel" role="listbox" hidden></div>
   </div>
+  </div>
 
   <div class="tools">
     <button type="button" class="tbtn js-gofav" id="favBtn" title="Mes favoris"><svg class="ic"><use href="#i-star"/></svg><span class="lbl">Favoris</span><span class="n" id="favN" @if(!$favCount) hidden @endif>{{ $favCount }}</span></button>
@@ -30,6 +41,8 @@
         <div class="who"><b>{{ $pUser->name }}</b><span>{{ $customer->name }}</span></div>
         @if($customer->discountGroup)<div class="who" style="padding-top:2px"><span>Profil tarifaire : <b style="display:inline">{{ $customer->discountGroup->name }}</b></span></div>@endif
         <a href="{{ route('portal.orders') }}">Mes commandes</a>
+        <a href="{{ route('portal.quotes') }}">Mes devis</a>
+        <a href="{{ route('portal.catalog') }}#mes-vehicules" id="meVeh">Mes véhicules</a>
         @if($cs->show_finance)<a href="{{ route('portal.account') }}">Mon compte</a>@endif
         <a href="{{ route('portal.password') }}">Changer mon mot de passe</a>
         <form method="POST" action="{{ route('portal.logout') }}">@csrf<button type="submit">Se déconnecter</button></form>
@@ -582,6 +595,52 @@
   if (window.matchMedia('(max-width:760px)').matches) $q.placeholder = 'Chercher une pièce';
   renderChips(); syncBox(); setCart(cart); $('#cartBtn').classList.remove('bump'); afterRender(true);
   typePlaceholder();
+  /* ── Mes véhicules : ajout par plaque (le bloc est rechargé avec les résultats, d'où la délégation) ── */
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest ? e.target.closest('#vAdd') : null; if (!f) return;
+    e.preventDefault();
+    var inp = f.querySelector('input[name=plate]'), btn = f.querySelector('button');
+    if (!inp.value.replace(/[^A-Za-z0-9]/g, '')) { inp.focus(); return; }
+    btn.disabled = true; btn.textContent = '…';
+    fetch(f.getAttribute('action'), {method: 'POST', credentials: 'same-origin', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, body: new FormData(f)})
+      .then(function (r) { return r.json().then(function (j) { return {ok: r.ok, j: j}; }); })
+      .then(function (x) {
+        toast(x.j.message || (x.j.ok ? 'Véhicule ajouté' : 'Ajout impossible'), x.j.ok ? {} : {err: true});
+        if (x.j.ok && !x.j.existing) load(false, true); else { btn.disabled = false; btn.textContent = 'Ajouter'; }
+      })
+      .catch(function () { toast('Ajout impossible, réessayez.', {err: true}); btn.disabled = false; btn.textContent = 'Ajouter'; });
+  });
+
+  /* ── Menu profil > Mes véhicules : défile jusqu'à la section si on est déjà sur l'accueil ── */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('#meVeh') : null; if (!a) return;
+    var sec = document.getElementById('mes-vehicules'); if (!sec) return;   // sinon : navigation normale vers l'accueil
+    e.preventDefault();
+    var m = document.getElementById('menu'); if (m) m.classList.remove('open');
+    try { sec.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch (x) { sec.scrollIntoView(); }
+    var f = sec.querySelector('a.vc'); if (f) setTimeout(function () { f.focus({preventScroll: true}); }, 500);
+  });
+
+  /* ── Marques vedettes : bouton de l'en-tête + bandeau d'accueil ── */
+  (function () {
+    var btn = document.getElementById('brandBtn'), pn = document.getElementById('brandMenu');
+    function toggle(on) { if (!pn) return; pn.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+    if (btn) btn.addEventListener('click', function (e) { e.stopPropagation(); toggle(pn.hidden); });
+    document.addEventListener('click', function (e) {
+      if (pn && !pn.hidden && !e.target.closest('#brandWrap')) toggle(false);
+      var t = e.target.closest('[data-brandgo]');
+      if (t) {
+        e.preventDefault(); toggle(false);
+        var qi = document.getElementById('q'); if (qi) qi.value = '';
+        go({brand: [t.getAttribute('data-brandgo')], q: '', category: [], sub: [], stock: false, fav: false, all: false});
+        try { window.scrollTo({top: 0, behavior: 'smooth'}); } catch (x) { window.scrollTo(0, 0); }
+      }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggle(false); });
+    var all = document.getElementById('brandAll');
+    if (all) all.addEventListener('click', function () { toggle(false); var qi = document.getElementById('q'); if (qi) qi.value = ''; go({brand: [], q: '', category: [], sub: [], stock: false, fav: false, all: true}); });
+  })();
+
   if (location.search.indexOf('cart=1') >= 0) { history.replaceState(null, '', URL_CAT); openCart(); }
 })();
 </script>

@@ -56,7 +56,7 @@ class PortalCatalogController extends Controller
         $all = $request->boolean('all');
         $browse = !$all && $filters['q'] === '' && !$filters['brand'] && !$filters['category'] && !$filters['sub'] && !$filters['stock'] && !$filters['fav'];
 
-        $data = $c + ['filters' => $filters, 'browse' => $browse, 'options' => $svc->filterOptions()];
+        $data = $c + ['filters' => $filters, 'browse' => $browse, 'options' => $svc->filterOptions(), 'featured' => $svc->featuredBrands()];
 
         if ($browse) {
             $favRows = $svc->rows(
@@ -66,10 +66,17 @@ class PortalCatalogController extends Controller
                     ->orderBy('items.code')->limit(6)->get(),
                 $c['customer'], $c['cs']);
             $data += ['dash' => (new \App\Services\PortalDashboardService())->build($c['customer'], $c['cs'])];
+            $data += ['vehicles' => $this->vehicles($c['customer'])];
             $data += ['pager' => null, 'equiv' => [], 'facets' => ['brands' => [], 'categories' => [], 'subs' => []], 'approx' => false, 'favRows' => $favRows];
         } else {
             $res = $svc->search($c['customer'], $c['cs'], $filters, max(1, (int) $request->query('page', 1)));
             $res['pager']->appends($request->query());
+            // recherche libre sans aucun résultat : on garde la trace (pièces demandées mais introuvables, vue « Pilotage » de l'ERP)
+            try {
+                if ($filters['q'] !== '' && !$filters['brand'] && !$filters['category'] && !$filters['sub'] && !$filters['stock'] && !$filters['fav'] && (int) $request->query('page', 1) <= 1 && $res['pager']->total() === 0) {
+                    \App\Services\PortalSearchMisses::log($c['customer']->id, $c['pUser']->id, $filters['q']);
+                }
+            } catch (\Throwable $e) { }
             $data += $res + ['favRows' => []];
         }
 
@@ -86,6 +93,19 @@ class PortalCatalogController extends Controller
             ])->header('X-Server-Ms', $this->ms());
         }
         return view('portal.catalog', $data);
+    }
+
+    /** Véhicules du client (les plus récents) + nombre de devis par véhicule, pour l'accueil. Jamais bloquant. */
+    private function vehicles($customer)
+    {
+        try {
+            $list = $customer->vehicles()->orderByDesc('id')->limit(10)->get();
+            if ($list->isEmpty()) return [];
+            $n = DB::table('portal_quotes')->where('customer_id', $customer->id)->whereIn('vehicle_id', $list->pluck('id')->all())->selectRaw('vehicle_id, COUNT(*) as n')->groupBy('vehicle_id')->pluck('n', 'vehicle_id')->all();
+            return $list->map(function ($v) use ($n) {
+                return ['id' => $v->id, 'plate' => \App\Services\PlateLookup::pretty((string) $v->license_plate), 'brand' => (string) $v->brand_name, 'model' => (string) $v->model_name, 'engine' => (string) $v->engine_description, 'quotes' => (int) ($n[$v->id] ?? 0)];
+            })->all();
+        } catch (\Throwable $e) { return []; }
     }
 
     public function suggest(Request $request)

@@ -60,7 +60,9 @@ class PortalQuoteController extends Controller
         if ($r->filled('ref') || $r->filled('name')) {
             $pre[] = ['reference' => mb_substr((string) $r->query('ref'), 0, 80), 'designation' => mb_substr((string) $r->query('name'), 0, 255), 'brand' => mb_substr((string) $r->query('brand'), 0, 120), 'qty' => 1];
         }
-        return $this->view('portal.quote_new', $r, ['vehicles' => $vehicles, 'pre' => $pre]);
+        $preVehicle = '';
+        foreach ($vehicles as $vv) { if ((string) $vv['id'] === (string) $r->query('vehicle')) $preVehicle = (string) $vv['id']; }   // ?vehicle=ID : uniquement parmi les véhicules de CE client
+        return $this->view('portal.quote_new', $r, ['vehicles' => $vehicles, 'pre' => $pre, 'preVehicle' => $preVehicle]);
     }
 
     public function store(Request $r)

@@ -17,7 +17,7 @@
       <p class="hint">Facultatif, mais il nous aide à trouver les bonnes pièces. Saisissez la plaque d'immatriculation ou décrivez le véhicule.</p>
       @if(count($vehicles))
         <label class="l" for="vehicle_id">Un de vos véhicules</label>
-        <select name="vehicle_id" id="vehicle_id"><option value="">Un autre véhicule (saisie ci-dessous)</option>@foreach($vehicles as $v)<option value="{{ $v['id'] }}" {{ (string) old('vehicle_id') === (string) $v['id'] ? 'selected' : '' }}>{{ $v['label'] }}</option>@endforeach</select>
+        <select name="vehicle_id" id="vehicle_id"><option value="">Un autre véhicule (saisie ci-dessous)</option>@foreach($vehicles as $v)<option value="{{ $v['id'] }}" {{ (string) old('vehicle_id', $preVehicle ?? '') === (string) $v['id'] ? 'selected' : '' }}>{{ $v['label'] }}</option>@endforeach</select>
       @endif
       <div id="vnew">
       <label class="l" for="plate">Plaque d'immatriculation</label>

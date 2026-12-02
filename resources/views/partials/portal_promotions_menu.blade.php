@@ -5,3 +5,5 @@
         <p>Promotions portail</p>
     </a>
 </li>
+
+@include('partials.portal_pilotage_menu')

@@ -474,5 +474,26 @@ button.tk{width:100%;font:inherit}
 
 .phid{margin-top:10px;padding:12px 16px;border:1px dashed var(--line);border-radius:14px;color:var(--ink3);font-size:.84rem;display:flex;flex-direction:column;gap:3px}.phid b{color:var(--ink2);font-size:.86rem}.phid code{font-family:var(--mono);color:var(--ink2)}
 @media (max-width:640px){.cta-main{width:100%;justify-content:flex-start}.hero{padding:18px 18px 52px}.dash-act{grid-template-columns:1fr 1fr}}
+/* ─────────── marques vedettes ─────────── */
+.omni-row{display:flex;align-items:center;gap:10px;min-width:0;width:100%;max-width:900px;justify-self:center}
+.omni-row .omni{flex:1;min-width:0;max-width:none}
+.brandwrap{position:relative;flex:0 0 auto}
+.brandbtn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;transition:border-color .15s,background .15s}
+.brandbtn:hover,.brandbtn[aria-expanded="true"]{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 7%,var(--surface))}
+.brandbtn .chev{transition:transform .2s}.brandbtn[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.brandmenu{position:absolute;left:0;top:calc(100% + 10px);z-index:60;width:min(780px,94vw);background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px rgba(17,22,29,.22);padding:14px;max-height:min(70vh,560px);overflow:auto;animation:bmin .18s ease-out}
+@keyframes bmin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.brandmenu[hidden]{display:none}
+.bm-grid,.brail-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.bt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:88px;padding:10px 8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s}
+.bt:hover,.bt:focus-visible{transform:translateY(-3px);box-shadow:0 12px 26px rgba(17,22,29,.12);border-color:var(--brand);outline:none}
+.bt img{max-width:86%;max-height:44px;object-fit:contain}
+.bt i{font-style:normal;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.1rem;color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,var(--surface))}
+.bt b{font-size:.78rem;font-weight:700;text-align:center;line-height:1.15;overflow-wrap:anywhere}
+.bm-all{display:block;width:100%;margin-top:12px;padding:10px;border:0;border-top:1px solid var(--line);background:none;color:var(--brand);font:inherit;font-weight:700;cursor:pointer}
+.brail{margin-top:6px}
+.brail-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 12px}
+.brail-row .bt{flex:0 0 132px;scroll-snap-align:start}
+@media (max-width:640px){.omni-row{grid-column:1/-1;grid-row:2;max-width:none}.brandbtn span{display:none}.brandbtn{padding:0 12px}.brandmenu{position:fixed;left:8px;right:8px;top:116px;width:auto}.bm-grid{grid-template-columns:repeat(3,1fr)}}
 @media (prefers-reduced-motion:reduce){.hero-disc .disc,.tk-dot{animation:none!important}.tk:hover,.pc:hover,.kpi:hover{transform:none}}
 </style>

@@ -61,10 +61,12 @@ use App\Http\Controllers\B2bPricingController;
   use App\Http\Controllers\Portal\PortalOrderController;
   use App\Http\Controllers\Portal\PortalAccountController;
 use App\Http\Controllers\Portal\PortalQuoteController;
+use App\Http\Controllers\PortalBrandAdminController;
 use App\Http\Middleware\PortalAuth;
   use App\Http\Middleware\PortalHeaders;
 
   use App\Http\Controllers\PortalOrderAdminController;
+use App\Http\Controllers\PortalPilotageController;
 use App\Http\Controllers\PortalPromotionAdminController;
 use App\Http\Controllers\PortalQuoteAdminController;
 use App\Models\Arrivage;
@@ -860,6 +862,23 @@ Route::get('/b2b/promotions/{id}/recipients', [PortalPromotionAdminController::c
 Route::post('/b2b/promotions/{id}/notify', [PortalPromotionAdminController::class, 'notify'])->whereNumber('id')->middleware('throttle:60,1')->name('b2b.promotions.notify');
 Route::post('/b2b/promotions/{id}/toggle', [PortalPromotionAdminController::class, 'toggle'])->whereNumber('id')->name('b2b.promotions.toggle');
 Route::post('/b2b/promotions/{id}/delete', [PortalPromotionAdminController::class, 'destroy'])->whereNumber('id')->name('b2b.promotions.delete');
+// ── Pilotage portail (ERP) : à placer dans le groupe « auth » de web.php, à côté des routes /b2b/promotions ──
+// + en haut de web.php :  use App\Http\Controllers\PortalPilotageController;
+Route::get('/b2b/pilotage', [PortalPilotageController::class, 'index'])->name('b2b.pilotage');
+Route::get('/b2b/pilotage/data', [PortalPilotageController::class, 'data'])->name('b2b.pilotage.data');
+Route::get('/b2b/pilotage/introuvables.csv', [PortalPilotageController::class, 'exportMissing'])->name('b2b.pilotage.missing');
+
+// ── Marques vedettes du portail (ERP) : groupe « auth » de web.php ──
+Route::get('/b2b/marques', [PortalBrandAdminController::class, 'index'])->name('b2b.brands');
+Route::get('/b2b/marques/data', [PortalBrandAdminController::class, 'data'])->name('b2b.brands.data');
+Route::post('/b2b/marques/add', [PortalBrandAdminController::class, 'add'])->name('b2b.brands.add');
+Route::post('/b2b/marques/auto', [PortalBrandAdminController::class, 'auto'])->name('b2b.brands.auto');
+Route::post('/b2b/marques/order', [PortalBrandAdminController::class, 'order'])->name('b2b.brands.order');
+Route::post('/b2b/marques/{id}/save', [PortalBrandAdminController::class, 'save'])->whereNumber('id')->name('b2b.brands.save');
+Route::delete('/b2b/marques/{id}', [PortalBrandAdminController::class, 'destroy'])->whereNumber('id')->name('b2b.brands.delete');
+
+
+
 
 
     Route::get('/tecdoc', function () {
@@ -1192,6 +1211,7 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
             Route::get('/devis/{id}', [PortalQuoteController::class, 'show'])->whereNumber('id')->name('portal.quote');
             Route::get('/devis/{id}/pdf', [PortalQuoteController::class, 'pdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.quote.pdf');
             Route::get('/devis/erp/{id}/pdf', [PortalQuoteController::class, 'erpPdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.quote.erp.pdf');
+            Route::post('/vehicules', [\App\Http\Controllers\Portal\PortalVehicleController::class, 'add'])->middleware('throttle:20,1')->name('portal.vehicle.add');
             Route::post('/devis/plaque', [PortalQuoteController::class, 'plate'])->middleware('throttle:20,1')->name('portal.quote.plate');
             Route::get('/devis/{id}/fichiers/{fileId}', [PortalQuoteController::class, 'file'])->whereNumber('id')->whereNumber('fileId')->middleware('throttle:120,1')->name('portal.quote.file');
             Route::post('/devis/{id}/fichiers', [PortalQuoteController::class, 'addFiles'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.files');
@@ -1203,6 +1223,7 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
         });
     });
 });
+
 
 
 

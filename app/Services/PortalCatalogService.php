@@ -429,6 +429,29 @@ class PortalCatalogService
      * Marques, familles et sous-familles ayant des articles actifs, avec leur effectif.
      * UNE seule requête groupée, mise en cache 1 h (l'accueil ne refait aucun comptage à chaque visite).
      */
+    /**
+     * Marques vedettes (ERP « Marques vedettes ») : actives, dans l'ordre choisi, uniquement celles qui ont des articles actifs.
+     * Chemin du logo RELATIF (le sous-domaine du portail peut différer de l'ERP : l'URL est construite à l'affichage).
+     */
+    public function featuredBrands()
+    {
+        return Cache::remember('portal_featured_brands_v1', 600, function () {
+            try {
+                if (!Schema::hasTable('portal_featured_brands')) return [];
+                $n = [];
+                foreach ($this->filterOptions()['brands'] as $b) { $n[(string) $b['id']] = (int) $b['n']; }
+                $out = [];
+                $rows = DB::table('portal_featured_brands as f')->join('brands as b', 'b.id', '=', 'f.brand_id')->where('f.active', 1)
+                    ->orderBy('f.position')->orderBy('b.name')->get(['b.id', 'b.name', 'f.logo_path']);
+                foreach ($rows as $r) {
+                    if (empty($n[(string) $r->id])) continue;
+                    $out[] = ['id' => (string) $r->id, 'name' => $r->name, 'logo' => $r->logo_path, 'n' => $n[(string) $r->id]];
+                }
+                return $out;
+            } catch (\Throwable $e) { return []; }
+        });
+    }
+
     public function filterOptions()
     {
         return Cache::remember('portal_filter_options_v3', 3600, function () {
