@@ -55,6 +55,7 @@ use App\Http\Controllers\B2bSettingController;
 use App\Http\Controllers\CustomerB2bController;
 use App\Http\Controllers\B2bPricingController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\NegobotController;
 use App\Http\Controllers\Portal\PortalAuthController;
   use App\Http\Controllers\Portal\PortalCatalogController;
   use App\Http\Controllers\Portal\PortalCartController;
@@ -375,7 +376,7 @@ Route::post('/purchaseprojects/{projectId}/update', [PurchaseProjectController::
 Route::get('/purchaseprojects/{projectId}/export', [PurchaseProjectController::class, 'exportSingle'])->name('purchaseprojects.export_single');
 Route::get('/purchaseprojects/export', [PurchaseProjectController::class, 'export'])->name('purchaseprojects.export');
 
-Route::view('/voice', 'voice');
+
 
 Route::get('/articles/export', [ItemController::class, 'export'])->name('articles.export');
 Route::get('/purchases/{id}/print', [PurchaseController::class, 'printSingle'])->name('purchases.print_single');
@@ -973,6 +974,13 @@ Route::post('/inventaires/{id}/associer', [InventoryController::class, 'associat
 
 // ── Espace préparateur : à coller dans le groupe « auth » de web.php (avec les routes inventaire) ──
 Route::get('/preparateur', [PreparateurController::class, 'home'])->name('preparateur.home');
+
+// ── NEGOBOT (assistant IA) : à coller dans le groupe « auth » de web.php ──
+// + en haut de web.php :  use App\Http\Controllers\NegobotController;
+// + SUPPRIMER l'ancienne ligne :  Route::view('/voice', 'voice');   (remplacée ci-dessous)
+Route::get('/negobot', [NegobotController::class, 'page'])->name('negobot.page');
+Route::post('/negobot/ask', [NegobotController::class, 'ask'])->middleware('throttle:20,1')->name('negobot.ask');
+Route::redirect('/voice', '/negobot');
 
 
 

@@ -22,7 +22,7 @@ class InjectPortalOrdersNotifier
         try {
             $pd = strtolower((string) config('portal.domain'));
             if ($pd !== '' && strtolower($request->getHost()) === $pd) return $response;
-            if (Auth::check() && Auth::user()->role === 'preparateur') return $response;   // pas de cloche « commandes portail » pour le préparateur
+            $noBell = Auth::check() && Auth::user()->role === 'preparateur';   // pas de cloche « commandes portail » pour le préparateur
             if (!Auth::check() || $request->ajax() || $request->expectsJson() || !$request->isMethod('GET')) return $response;
             if (!method_exists($response, 'getContent') || $response instanceof \Symfony\Component\HttpFoundation\StreamedResponse || $response instanceof \Symfony\Component\HttpFoundation\BinaryFileResponse) return $response;
             if ($response->getStatusCode() !== 200) return $response;
@@ -32,9 +32,14 @@ class InjectPortalOrdersNotifier
             if (preg_match('#(^|/)(print|export|pdf|portail)(/|$)|^api/#i', $path)) return $response;   // impressions, exports, API
 
             $html = $response->getContent();
-            if (!is_string($html) || stripos($html, '</body>') === false || strpos($html, 'portal-orders-notify.js') !== false) return $response;
+            if (!is_string($html) || stripos($html, '</body>') === false) return $response;
 
-            $tag = '<script charset="utf-8" src="' . e(asset('assets/js/portal-orders-notify.js')) . '?v=6" defer data-feed="' . e(route('b2b.orders.count')) . '" data-page="' . e(route('b2b.orders')) . '" data-qfeed="' . e(route('b2b.quotes.count')) . '" data-qpage="' . e(route('b2b.quotes')) . '"></script>';
+            $tag = ($noBell || strpos($html, 'portal-orders-notify.js') !== false) ? '' : '<script charset="utf-8" src="' . e(asset('assets/js/portal-orders-notify.js')) . '?v=6" defer data-feed="' . e(route('b2b.orders.count')) . '" data-page="' . e(route('b2b.orders')) . '" data-qfeed="' . e(route('b2b.quotes.count')) . '" data-qpage="' . e(route('b2b.quotes')) . '"></script>';
+            // Bulle NEGOBOT (assistant IA) : seulement si la clé API est configurée, et pas pour le livreur
+            if ((string) config('negobot.api_key') !== '' && \Illuminate\Support\Facades\Route::has('negobot.page') && Auth::user()->role !== 'livreur' && strpos($html, 'negobot-widget.js') === false) {
+                $tag .= '<script charset="utf-8" src="' . e(asset('assets/js/negobot-widget.js')) . '?v=1" data-url="' . e(route('negobot.page', [], false)) . '" defer></script>';
+            }
+            if ($tag === '') return $response;
             $pos = strripos($html, '</body>');
             $response->setContent(substr($html, 0, $pos) . $tag . substr($html, $pos));
         } catch (\Throwable $e) { /* jamais bloquant */ }
