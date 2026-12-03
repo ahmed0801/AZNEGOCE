@@ -2684,7 +2684,7 @@ document.getElementById('btnSubmitClose').addEventListener('click', function () 
     var fd = new FormData(form);
     fd.set('action', 'create_and_close');
 
-    fetch(form.action, {
+    fetch(form.getAttribute('action'), {   // form.action renvoie le bouton name="action" : on lit l'attribut
         method: 'POST',
         body: fd,
         headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json, text/html, */*' },
