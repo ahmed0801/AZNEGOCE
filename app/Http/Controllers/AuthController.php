@@ -119,7 +119,11 @@ class AuthController extends Controller
 
 public function adminDashboard()
     {
-        
+        // Le préparateur n'a pas ce tableau de bord (chiffre d'affaires…) : il arrive sur son espace de travail.
+        if (Auth::user() && Auth::user()->role === 'preparateur' && \Illuminate\Support\Facades\Route::has('preparateur.home')) {
+            return redirect()->route('preparateur.home');
+        }
+
         // Today’s revenue (livré and en_cours, excluding annulé)
         // $todayRevenue = DeliveryNote::whereIn('status', ['Expédié', 'en_cours'])
         //     ->whereDate('delivery_date', Carbon::today())

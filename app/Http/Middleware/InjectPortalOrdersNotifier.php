@@ -13,11 +13,16 @@ class InjectPortalOrdersNotifier
 {
     public function handle($request, Closure $next)
     {
+        // Espace par rôle (préparateur) : redirection du dashboard, journal / blocage des pages hors liste.
+        try { if ($early = RoleScope::guard($request)) return $early; } catch (\Throwable $e) { /* jamais bloquant */ }
+
         $response = $next($request);
+        try { $response = RoleScope::decorate($request, $response); } catch (\Throwable $e) { /* jamais bloquant */ }
 
         try {
             $pd = strtolower((string) config('portal.domain'));
             if ($pd !== '' && strtolower($request->getHost()) === $pd) return $response;
+            if (Auth::check() && Auth::user()->role === 'preparateur') return $response;   // pas de cloche « commandes portail » pour le préparateur
             if (!Auth::check() || $request->ajax() || $request->expectsJson() || !$request->isMethod('GET')) return $response;
             if (!method_exists($response, 'getContent') || $response instanceof \Symfony\Component\HttpFoundation\StreamedResponse || $response instanceof \Symfony\Component\HttpFoundation\BinaryFileResponse) return $response;
             if ($response->getStatusCode() !== 200) return $response;
@@ -29,7 +34,7 @@ class InjectPortalOrdersNotifier
             $html = $response->getContent();
             if (!is_string($html) || stripos($html, '</body>') === false || strpos($html, 'portal-orders-notify.js') !== false) return $response;
 
-            $tag = '<script charset="utf-8" src="' . e(asset('assets/js/portal-orders-notify.js')) . '?v=4" defer data-feed="' . e(route('b2b.orders.count')) . '" data-page="' . e(route('b2b.orders')) . '" data-qfeed="' . e(route('b2b.quotes.count')) . '" data-qpage="' . e(route('b2b.quotes')) . '"></script>';
+            $tag = '<script charset="utf-8" src="' . e(asset('assets/js/portal-orders-notify.js')) . '?v=6" defer data-feed="' . e(route('b2b.orders.count')) . '" data-page="' . e(route('b2b.orders')) . '" data-qfeed="' . e(route('b2b.quotes.count')) . '" data-qpage="' . e(route('b2b.quotes')) . '"></script>';
             $pos = strripos($html, '</body>');
             $response->setContent(substr($html, 0, $pos) . $tag . substr($html, $pos));
         } catch (\Throwable $e) { /* jamais bloquant */ }

@@ -133,3 +133,15 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+/* Menu « Stock » : ajoute le lien « Inventaires » sur toutes les pages (chaque page ERP a sa propre copie du menu). */
+(function () {
+    function add() {
+        var ul = document.querySelector('#stock .nav-collapse');
+        if (!ul || ul.querySelector('a[href="/inventaires"]')) return;
+        var li = document.createElement('li');
+        li.innerHTML = '<a href="/inventaires"><span class="sub-item">Inventaires</span></a>';
+        ul.appendChild(li);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();

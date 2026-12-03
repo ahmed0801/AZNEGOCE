@@ -54,8 +54,8 @@ use App\Http\Controllers\VoiceCommandController;
 use App\Http\Controllers\B2bSettingController;
 use App\Http\Controllers\CustomerB2bController;
 use App\Http\Controllers\B2bPricingController;
-
-  use App\Http\Controllers\Portal\PortalAuthController;
+use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\Portal\PortalAuthController;
   use App\Http\Controllers\Portal\PortalCatalogController;
   use App\Http\Controllers\Portal\PortalCartController;
   use App\Http\Controllers\Portal\PortalOrderController;
@@ -70,6 +70,7 @@ use App\Http\Middleware\PortalAuth;
 use App\Http\Controllers\PortalPilotageController;
 use App\Http\Controllers\PortalPromotionAdminController;
 use App\Http\Controllers\PortalQuoteAdminController;
+use App\Http\Controllers\PreparateurController;
 use App\Models\Arrivage;
 use App\Models\Brand;
 use App\Models\Invoice;
@@ -953,6 +954,25 @@ Route::post('/b2b/message-du-jour/{id}/toggle', [PortalAnnouncementAdminControll
 Route::delete('/b2b/message-du-jour/{id}', [PortalAnnouncementAdminController::class, 'destroy'])->whereNumber('id')->name('b2b.announcements.delete');
 
 
+// ── Inventaires de stock (ERP) : à coller dans le groupe « auth » de web.php, juste après les routes /b2b/marques ──
+// + en haut de web.php :  use App\Http\Controllers\InventoryController;
+Route::get('/inventaires', [InventoryController::class, 'index'])->name('inventories.index');
+Route::get('/inventaires/estimation', [InventoryController::class, 'estimate'])->middleware('throttle:120,1')->name('inventories.estimate');
+Route::post('/inventaires', [InventoryController::class, 'store'])->middleware('throttle:20,1')->name('inventories.store');
+Route::get('/inventaires/{id}', [InventoryController::class, 'show'])->whereNumber('id')->name('inventories.show');
+Route::get('/inventaires/{id}/lignes', [InventoryController::class, 'lines'])->whereNumber('id')->name('inventories.lines');
+Route::get('/inventaires/{id}/trouver', [InventoryController::class, 'find'])->whereNumber('id')->middleware('throttle:600,1')->name('inventories.find');
+Route::post('/inventaires/{id}/compter', [InventoryController::class, 'count'])->whereNumber('id')->middleware('throttle:900,1')->name('inventories.count');
+Route::post('/inventaires/{id}/ajouter', [InventoryController::class, 'addLine'])->whereNumber('id')->middleware('throttle:120,1')->name('inventories.addline');
+Route::get('/inventaires/{id}/apercu', [InventoryController::class, 'preview'])->whereNumber('id')->name('inventories.preview');
+Route::post('/inventaires/{id}/valider', [InventoryController::class, 'validateInventory'])->whereNumber('id')->middleware('throttle:10,1')->name('inventories.validate');
+Route::post('/inventaires/{id}/annuler', [InventoryController::class, 'cancel'])->whereNumber('id')->middleware('throttle:20,1')->name('inventories.cancel');
+Route::get('/inventaires/{id}/export', [InventoryController::class, 'export'])->whereNumber('id')->middleware('throttle:30,1')->name('inventories.export');
+Route::get('/inventaires/{id}/chercher', [InventoryController::class, 'searchItems'])->whereNumber('id')->middleware('throttle:300,1')->name('inventories.search');
+Route::post('/inventaires/{id}/associer', [InventoryController::class, 'associate'])->whereNumber('id')->middleware('throttle:60,1')->name('inventories.associate');
+
+// ── Espace préparateur : à coller dans le groupe « auth » de web.php (avec les routes inventaire) ──
+Route::get('/preparateur', [PreparateurController::class, 'home'])->name('preparateur.home');
 
 
 
