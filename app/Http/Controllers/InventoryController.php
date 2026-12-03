@@ -11,6 +11,7 @@ use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\Store;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -106,7 +107,44 @@ class InventoryController extends Controller
             'categories' => $list('categories'), 'subcategories' => $list('subcategories'),
             'brands' => $list('brands'), 'suppliers' => $list('suppliers'),
             'code_like' => $text('code_like'), 'name_like' => $text('name_like'), 'location_like' => $text('location_like'),
+            'moved' => in_array($request->input('moved'), ['moved', 'idle'], true) ? $request->input('moved') : '',
+            'moved_period' => in_array($request->input('moved_period'), array_keys(self::PERIODS), true) ? $request->input('moved_period') : '12m',
+            'moved_from' => $this->dateOrEmpty($request->input('moved_from')), 'moved_to' => $this->dateOrEmpty($request->input('moved_to')),
         ];
+    }
+
+    const PERIODS = ['30d' => '30 derniers jours', 'month' => 'mois en cours', 'quarter' => 'trimestre en cours', '6m' => '6 derniers mois',
+        '12m' => '12 derniers mois', 'year' => 'année en cours', 'last_year' => 'année précédente', 'custom' => 'dates personnalisées'];
+
+    private function dateOrEmpty($v)
+    {
+        $v = trim((string) $v);
+        try { return $v === '' ? '' : Carbon::parse($v)->format('Y-m-d'); } catch (\Throwable $e) { return ''; }
+    }
+
+    /** Début et fin (inclus) de la période « mouvementé pendant… ». */
+    private function periodRange(array $f)
+    {
+        $n = Carbon::now();
+        switch ($f['moved_period']) {
+            case '30d':       return [$n->copy()->subDays(30)->startOfDay(), $n->copy()->endOfDay()];
+            case 'month':     return [$n->copy()->startOfMonth(), $n->copy()->endOfDay()];
+            case 'quarter':   return [$n->copy()->startOfQuarter(), $n->copy()->endOfDay()];
+            case '6m':        return [$n->copy()->subMonths(6)->startOfDay(), $n->copy()->endOfDay()];
+            case 'year':      return [$n->copy()->startOfYear(), $n->copy()->endOfDay()];
+            case 'last_year': return [$n->copy()->subYear()->startOfYear(), $n->copy()->subYear()->endOfYear()];
+            case 'custom':
+                $a = $f['moved_from'] !== '' ? Carbon::parse($f['moved_from'])->startOfDay() : $n->copy()->subYear()->startOfDay();
+                $b = $f['moved_to'] !== '' ? Carbon::parse($f['moved_to'])->endOfDay() : $n->copy()->endOfDay();
+                return [$a, $b];
+            default:          return [$n->copy()->subYear()->startOfDay(), $n->copy()->endOfDay()];
+        }
+    }
+
+    private function periodText(array $f)
+    {
+        list($a, $b) = $this->periodRange($f);
+        return 'du ' . $a->format('d/m/Y') . ' au ' . $b->format('d/m/Y') . ($f['moved_period'] === 'custom' ? '' : ' (' . self::PERIODS[$f['moved_period']] . ')');
     }
 
     private static function like($v) { return '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $v) . '%'; }
@@ -128,6 +166,11 @@ class InventoryController extends Controller
         if ($f['code_like'] !== '') $q->where('items.code', 'like', self::like($f['code_like']));
         if ($f['name_like'] !== '') $q->where('items.name', 'like', self::like($f['name_like']));
         if ($f['location_like'] !== '') $q->where('items.location', 'like', self::like($f['location_like']));
+        if ($f['moved'] !== '') {   // activité : au moins un mouvement (hors ajustements d'inventaire) dans ce magasin pendant la période, ou aucun
+            list($from, $to) = $this->periodRange($f);
+            $q->whereRaw(($f['moved'] === 'idle' ? 'NOT ' : '') . "EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.item_id = items.id AND sm.store_id = ? AND sm.type <> 'inventaire' AND sm.created_at BETWEEN ? AND ?)",
+                [(int) $storeId, $from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s')]);
+        }
         return $q;
     }
 
@@ -148,7 +191,9 @@ class InventoryController extends Controller
         if ($f['code_like'] !== '') $parts[] = 'Code contient « ' . $f['code_like'] . ' »';
         if ($f['name_like'] !== '') $parts[] = 'Désignation contient « ' . $f['name_like'] . ' »';
         if ($f['location_like'] !== '') $parts[] = 'Emplacement contient « ' . $f['location_like'] . ' »';
-        return mb_substr(implode(' · ', $parts), 0, 480);
+        if ($f['moved'] === 'moved') $parts[] = 'Mouvementés ' . $this->periodText($f);
+        elseif ($f['moved'] === 'idle') $parts[] = 'Sans aucun mouvement ' . $this->periodText($f);
+        return mb_substr(implode(' · ', $parts), 0, 490);
     }
 
     private function validateFilters(Request $request)
@@ -161,6 +206,8 @@ class InventoryController extends Controller
             'brands' => 'nullable|array', 'brands.*' => 'nullable|integer',
             'suppliers' => 'nullable|array', 'suppliers.*' => 'nullable|string|max:60',
             'code_like' => 'nullable|string|max:80', 'name_like' => 'nullable|string|max:80', 'location_like' => 'nullable|string|max:80',
+            'moved' => 'nullable|in:moved,idle', 'moved_period' => 'nullable|in:' . implode(',', array_keys(self::PERIODS)),
+            'moved_from' => 'nullable|date', 'moved_to' => 'nullable|date|after_or_equal:moved_from',
         ]);
     }
 

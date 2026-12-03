@@ -22,6 +22,7 @@ tr.loc td { background: #E8EEF9; font-weight: bold; font-size: 9px; color: #1E3A
 .box { border: 1px solid #1E2D4A; height: 15px; }
 .chk { border: 1px solid #1E2D4A; width: 11px; height: 11px; margin: 0 auto; }
 .pos { color: #0B7A4F; font-weight: bold; } .neg { color: #B4232A; font-weight: bold; }
+.crit { margin: 0 0 6px; padding: 5px 8px; background: #F3F7FF; border-left: 3px solid #2563EB; font-size: 8.5px; color: #1E2D4A; }
 .note { margin: 0 0 8px; font-size: 8.5px; color: #55657f; }
 .sum { margin-top: 10px; width: 100%; }
 .sum td { border: 0; padding: 2px 5px; font-size: 9px; }
@@ -34,7 +35,7 @@ tr { page-break-inside: avoid; }
 <header>
   @if(file_exists(public_path('assets/img/logop.png')))<img class="logo" src="{{ public_path('assets/img/logop.png') }}" alt="">@endif
   <h1>{{ $blind ? ($recount ? 'Feuille de recomptage' : 'Feuille de comptage') : 'Inventaire — résultats' }}</h1>
-  <div class="sub">{{ $store }} · {{ $summary }}</div>
+  <div class="sub">{{ $store }}</div>
   <div class="num"><b>{{ $inv->number }}</b>{{ $inv->label }}<br>Édité le {{ $printedAt }}</div>
 </header>
 
@@ -45,6 +46,7 @@ if (isset($pdf)) {
 }
 </script>
 
+<div class="crit"><b>Critères de l'inventaire :</b> {{ $summary }}</div>
 @if($blind)
 <p class="note">@if($recount)Recomptage : articles dont le comptage diffère du système, ou non encore comptés. @endif Comptez ce qui est physiquement présent à l'emplacement indiqué et notez la quantité dans la case. @if($withStock)La colonne « Stock système » indique ce que le logiciel attend : en cas de différence, cherchez l'article (autre emplacement, rayon voisin, carton ouvert) avant de conclure. @else Les quantités du système sont volontairement masquées. @endif {{ number_format($count, 0, ',', ' ') }} article(s) à compter.</p>
 <table>

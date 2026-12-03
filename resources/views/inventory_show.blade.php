@@ -654,6 +654,9 @@
 </style>
 
 <style>
+.iv-crit{background:#fff;border-left:4px solid var(--bl);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:.86rem;color:var(--ink);box-shadow:0 2px 14px rgba(30,45,74,.07)}
+.iv-crit b{display:block;font-size:.72rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+.iv-crit small{display:block;color:var(--mut);margin-top:3px}
 .iv-dd{position:relative;display:inline-block}
 .iv-ddm{display:none;position:absolute;right:0;top:100%;margin-top:4px;background:#fff;border-radius:10px;box-shadow:0 14px 40px rgba(16,24,40,.28);min-width:250px;z-index:50;overflow:hidden}
 .iv-dd.on .iv-ddm{display:block}
@@ -719,7 +722,6 @@ body.iv-pda-on .iv-tw{max-height:none}
       <h3 style="margin-top:6px">{{ $inv->number }}@if($inv->label) <span style="font-weight:600;opacity:.85">— {{ $inv->label }}</span>@endif</h3>
       <div class="meta">
         <span><i class="fas fa-warehouse"></i> {{ optional($inv->store)->name }}</span>
-        <span title="{{ $summary }}">{{ \Illuminate\Support\Str::limit($summary, 170) }}</span>
         <span>{{ $statusLabel }}@if($inv->status === 'valide' && $inv->validated_at) le {{ $inv->validated_at->format('d/m/Y H:i') }}@endif</span>
       </div>
     </div>
@@ -736,6 +738,8 @@ body.iv-pda-on .iv-tw{max-height:none}
         <a href="{{ route('inventories.export', ['id' => $inv->id, 'type' => 'result']) }}"><i class="fas fa-file-excel" style="color:#12A56B"></i> Excel</a></span></span>
     </div>
   </div>
+
+  <div class="iv-crit"><b><i class="fas fa-filter"></i> Critères de cet inventaire</b> {{ $summary }}@if($inv->creator ?? false)<small>Ouvert par {{ $inv->creator->name }} le {{ optional($inv->created_at)->format('d/m/Y H:i') }}</small>@endif</div>
 
   <div class="iv-stats">
     <div class="iv-st"><em>Articles à compter</em><b id="stTotal">–</b></div>

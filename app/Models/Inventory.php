@@ -12,5 +12,6 @@ class Inventory extends Model
     const STATUS = ['en_cours' => 'En cours', 'valide' => 'Validé', 'annule' => 'Annulé'];
 
     public function store() { return $this->belongsTo(Store::class); }
+    public function creator() { return $this->belongsTo(User::class, 'created_by'); }
     public function lines() { return $this->hasMany(InventoryLine::class); }
 }

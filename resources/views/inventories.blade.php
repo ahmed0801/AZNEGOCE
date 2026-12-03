@@ -613,7 +613,7 @@
 .iv-md .bd{padding:6px 22px 8px;font-size:.88rem;color:#334155}
 .iv-md footer{padding:14px 22px 20px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .iv-md label.fl{display:block;font-size:.7rem;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 4px}
-.iv-md select,.iv-md input[type=text],.iv-md textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font-size:.9rem;background:#fff;color:var(--ink)}
+.iv-md select,.iv-md input[type=text],.iv-md input[type=date],.iv-md textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font-size:.9rem;background:#fff;color:var(--ink)}
 .iv-opt{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;cursor:pointer}
 .iv-opt input{margin-top:3px}.iv-opt b{display:block;font-size:.88rem}.iv-opt span{font-size:.78rem;color:var(--mut)}
 .iv-opt.sel{border-color:var(--bl);background:#F3F7FF}
@@ -626,7 +626,7 @@
 @media (max-width:640px){.iv-g2{grid-template-columns:1fr}}
 .iv-sec{margin:18px 0 2px;padding-top:12px;border-top:1.5px solid var(--line);font-weight:800;font-size:.86rem;color:var(--ink)}
 .iv-sec small{display:block;font-weight:500;font-size:.76rem;color:var(--mut)}
-.iv-md input[type=text],.iv-md select{height:42px;box-sizing:border-box;width:100%}
+.iv-md input[type=text],.iv-md input[type=date],.iv-md select{height:42px;box-sizing:border-box;width:100%}
 .pk{position:relative}
 .pk-box{display:flex;flex-wrap:wrap;gap:6px;border:1.5px solid var(--line);border-radius:10px;padding:5px 8px;background:#fff;min-height:42px;cursor:text;align-items:center}
 .pk-box:focus-within{border-color:var(--bl);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
@@ -687,6 +687,19 @@
         <select id="ivStock"><option value="stocked">Articles qui ont du stock (le plus courant)</option><option value="negative">Stock négatif seulement</option><option value="all">Tous les articles, même sans stock</option></select></div>
     </div>
     <label class="iv-opt" id="ivInactRow" style="display:none"><input type="checkbox" id="ivInact"><div><b>Inclure aussi les articles désactivés</b><span>Par défaut, seuls les articles actifs sont repris.</span></div></label>
+
+    <div class="iv-sec">Activité de l'article <small>Utile pour ne compter que ce qui bouge, ou au contraire ce qui dort en rayon.</small></div>
+    <div class="iv-g2">
+      <div><label class="fl" for="ivMoved">Mouvements de stock</label>
+        <select id="ivMoved"><option value="">Peu importe</option><option value="moved">Mouvementés pendant la période</option><option value="idle">Sans aucun mouvement pendant la période</option></select></div>
+      <div id="ivPerBox" style="display:none"><label class="fl" for="ivPeriod">Période</label>
+        <select id="ivPeriod"><option value="30d">30 derniers jours</option><option value="month">Mois en cours</option><option value="quarter">Trimestre en cours</option><option value="6m">6 derniers mois</option><option value="12m" selected>12 derniers mois</option><option value="year">Année en cours</option><option value="last_year">Année précédente</option><option value="custom">Dates personnalisées…</option></select></div>
+    </div>
+    <div class="iv-g2" id="ivDates" style="display:none">
+      <div><label class="fl" for="ivFrom">Du</label><input type="date" id="ivFrom"></div>
+      <div><label class="fl" for="ivTo">Au</label><input type="date" id="ivTo"></div>
+    </div>
+    <div style="font-size:.76rem;color:var(--mut);margin-top:6px;display:none" id="ivMovedHint">Les ajustements d'inventaire ne comptent pas comme des mouvements ; les ventes, achats, retours et transferts de ce magasin comptent.</div>
 
     <div class="iv-sec">Restreindre à… <small>Facultatif. Les critères se cumulent ; plusieurs choix dans un même critère s'additionnent.</small></div>
     <div class="iv-g2">
@@ -778,6 +791,10 @@
     if ($('ivStock').value === 'all' && $('ivInact').checked) add('include_inactive', 1);
     pkCat.get().forEach(function (v) { add('categories[]', v); }); pkSub.get().forEach(function (v) { add('subcategories[]', v); });
     pkBrand.get().forEach(function (v) { add('brands[]', v); }); pkSup.get().forEach(function (v) { add('suppliers[]', v); });
+    if ($('ivMoved').value) {
+      add('moved', $('ivMoved').value); add('moved_period', $('ivPeriod').value);
+      if ($('ivPeriod').value === 'custom') { if ($('ivFrom').value) add('moved_from', $('ivFrom').value); if ($('ivTo').value) add('moved_to', $('ivTo').value); }
+    }
     if ($('ivCode').value.trim()) add('code_like', $('ivCode').value.trim());
     if ($('ivName').value.trim()) add('name_like', $('ivName').value.trim());
     if ($('ivLoc').value.trim()) add('location_like', $('ivLoc').value.trim());
@@ -798,6 +815,11 @@
       .catch(function () { if (my === estSeq) { box.className = 'iv-est bad'; box.textContent = 'Impossible de calculer le nombre d\'articles.'; } });
   }
   ['ivStore', 'ivStock', 'ivInact'].forEach(function (id) { $(id).addEventListener('change', function () { $('ivInactRow').style.display = $('ivStock').value === 'all' ? 'flex' : 'none'; estimateSoon(); }); });
+  function movedUi() {
+    var on = !!$('ivMoved').value; $('ivPerBox').style.display = on ? '' : 'none'; $('ivMovedHint').style.display = on ? 'block' : 'none';
+    $('ivDates').style.display = on && $('ivPeriod').value === 'custom' ? '' : 'none';
+  }
+  ['ivMoved', 'ivPeriod', 'ivFrom', 'ivTo'].forEach(function (id) { $(id).addEventListener('change', function () { movedUi(); estimateSoon(); }); });
   ['ivCode', 'ivName', 'ivLoc'].forEach(function (id) { $(id).addEventListener('input', estimateSoon); });
 
   $('ivNew').addEventListener('click', function () { ov.classList.add('on'); estimate(); });
