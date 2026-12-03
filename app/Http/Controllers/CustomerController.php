@@ -168,6 +168,7 @@ class CustomerController extends Controller
 
         $souche = Souche::where('type', 'client')->first();
         if (!$souche) {
+            if ($request->expectsJson()) return response()->json(['message' => 'Souche client manquante : créez-la dans les paramètres.'], 422);
             return back()->with('error', 'Souche client manquante');
         }
 
@@ -182,6 +183,8 @@ class CustomerController extends Controller
         $souche->last_number += 1;
         $souche->save();
 
+
+        if ($request->expectsJson()) { $request->session()->flash('success', 'Client « ' . $customer->name . ' » (' . $customer->code . ') créé avec succès'); return response()->json(['ok' => true, 'id' => $customer->id, 'code' => $customer->code]); }
 
         // === NOUVEAU : fermeture popup ===
     if ($request->input('action') === 'create_and_close') {

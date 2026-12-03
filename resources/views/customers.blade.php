@@ -2687,25 +2687,33 @@ document.getElementById('btnSubmitClose').addEventListener('click', function () 
     fetch(form.getAttribute('action'), {   // form.action renvoie le bouton name="action" : on lit l'attribut
         method: 'POST',
         body: fd,
-        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json, text/html, */*' },
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
         credentials: 'same-origin'
     })
     .then(function (res) {
-        if (res.ok || res.redirected || res.status === 302) {
-            try { window.close(); } catch (e) {}
-            setTimeout(function () {
-                document.body.innerHTML =
-                    '<div style="font-family:system-ui,sans-serif;text-align:center;padding:60px 20px;">' +
-                    '<div style="font-size:3rem;margin-bottom:12px;">✅</div>' +
-                    '<h2 style="margin:0 0 8px;">Client créé avec succès</h2>' +
-                    '<p style="color:#64748b;">Vous pouvez fermer cette fenêtre.</p>' +
-                    '<button onclick="window.close()" style="margin-top:20px;padding:10px 24px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Fermer la fenêtre</button>' +
-                    '</div>';
-            }, 300);
-            return;
-        }
-        return res.json().then(function (data) { throw data; })
-            .catch(function () { throw { message: 'Erreur HTTP ' + res.status }; });
+        // une redirection = le client n'a PAS été créé (session expirée, souche manquante…) : on ne l'annonce jamais comme un succès
+        if (res.redirected) throw { message: 'Le client n\'a pas été créé : le serveur a redirigé vers ' + res.url + ' (session expirée ?). Rechargez la page et reconnectez-vous.' };
+        return res.json().catch(function () { return {}; }).then(function (data) {
+            if (res.ok && data && data.ok) {
+                // page ouverte directement (liste des clients) : on recharge la liste pour voir le nouveau client ;
+                // page ouverte en fenêtre depuis un autre écran (window.opener) : on la ferme
+                if (!window.opener) { window.location.reload(); return; }
+                try { window.opener.location.reload(); } catch (e) {}
+                try { window.close(); } catch (e) {}
+                setTimeout(function () {
+                    document.body.innerHTML =
+                        '<div style="font-family:system-ui,sans-serif;text-align:center;padding:60px 20px;">' +
+                        '<div style="font-size:3rem;margin-bottom:12px;">✅</div>' +
+                        '<h2 style="margin:0 0 8px;">Client créé avec succès</h2>' +
+                        '<p style="color:#64748b;">Vous pouvez fermer cette fenêtre.</p>' +
+                        '<button onclick="window.close()" style="margin-top:20px;padding:10px 24px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Fermer la fenêtre</button>' +
+                        '</div>';
+                }, 300);
+                return;
+            }
+            if (data && (data.errors || data.message)) throw data;
+            throw { message: 'Erreur HTTP ' + res.status };
+        });
     })
     .catch(function (err) {
         btn.disabled = false;
