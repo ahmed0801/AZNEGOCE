@@ -61,7 +61,7 @@
   var CHIPS = ['Chercher une pièce', 'Mes commandes', 'Mes devis'@if($cs->show_finance), 'Mon solde'@endif, 'Contact'];
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   function md(t) {
-    var h = esc(t).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    var h = esc(t).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
     var out = [], inList = false;
     h.split('\n').forEach(function (l) {
       var m = /^\s*[-*]\s+(.*)$/.exec(l);

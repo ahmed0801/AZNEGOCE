@@ -35,6 +35,7 @@ class PortalBotQuick
         if ($q === '') return null;
         $w = count(explode(' ', $q));
         $first = trim(explode(' ', (string) $this->d->user->name)[0]);
+        $how = preg_match('/\b(comment|pourquoi)\b/', $q) === 1;   // « comment … » demande une explication : l'IA
 
         if ($w <= 3 && preg_match('/^(bonjour|bonsoir|salut|hello|coucou|salam|slt)\b/', $q)) {
             return $this->out("Bonjour" . ($first !== '' ? " $first" : '') . " ! Donnez-moi une **référence** ou le nom d'une pièce, ou demandez l'état de vos commandes" . ($this->d->finance() ? ', de vos factures ou de votre solde' : '') . '.');
@@ -45,14 +46,14 @@ class PortalBotQuick
         }
         if ($w <= 7 && preg_match('/(horaire|ouvert|ferme|adresse|telephone|\btel\b|appeler|contact|whatsapp|joindre|mail)/', $q)) return $this->contact();
 
-        if ($w <= 8 && preg_match('/(devis)/', $q) && preg_match('/(demander|nouveau|nouvelle|faire|creer|envoyer|veux|voudrais|besoin)/', $q)) {
+        if (!$how && $w <= 14 && preg_match('/(devis)/', $q) && preg_match('/(demander|nouveau|nouvelle|faire|creer|envoyer|veux|voudrais|besoin)/', $q)) {
             return $this->out("Pour une pièce introuvable, une compatibilité ou un prix : " . $this->link('Nouvelle demande de devis', $this->url('portal.quote.new')) . ' (vous pouvez indiquer la plaque ou le VIN et joindre des photos).');
         }
-        if ($w <= 7 && preg_match('/\bdevis\b/', $q)) return $this->quotes();
-        if ($w <= 8 && preg_match('/(commande|suivi|ou en est|livraison|colis)/', $q) && !preg_match('/(passer|faire une|nouvelle|annuler|modifier)/', $q) && !preg_match('/bon(s)? de livraison/', $q)) return $this->orders();
-        if ($w <= 8 && preg_match('/(bon(s)? de livraison|\bbl\b)/', $q)) return $this->finOnly(function () { return $this->deliveryNotes(); });
-        if ($w <= 8 && preg_match('/facture/', $q)) return $this->finOnly(function () use ($q) { return $this->invoices(preg_match('/(impaye|non pay|a payer|retard)/', $q) === 1); });
-        if ($w <= 9 && preg_match('/(solde|impaye|reste a payer|je dois|combien (je|jai)|echeance|situation|compte)/', $q)) return $this->finOnly(function () { return $this->account(); });
+        if (!$how && $w <= 14 && preg_match('/\bdevis\b/', $q)) return $this->quotes();
+        if (!$how && $w <= 14 && preg_match('/(commande|suivi|ou en est|livraison|colis)/', $q) && !preg_match('/(passer|faire une|nouvelle|annuler|modifier)/', $q) && !preg_match('/bon(s)? de livraison/', $q)) return $this->orders();
+        if (!$how && $w <= 14 && preg_match('/(bon(s)? de livraison|\bbl\b)/', $q)) return $this->finOnly(function () { return $this->deliveryNotes(); });
+        if (!$how && $w <= 14 && preg_match('/facture/', $q)) return $this->finOnly(function () use ($q) { return $this->invoices(preg_match('/(impaye|non pay|a payer|retard)/', $q) === 1); });
+        if (!$how && $w <= 14 && preg_match('/(solde|impaye|reste a payer|je dois|combien (je|jai)|echeance|situation|compte)/', $q)) return $this->finOnly(function () { return $this->account(); });
 
         // chercher une pièce
         $cand = trim(preg_replace('/^(ref(erence)?|avez[ -]vous|vous avez|tu as|stock|prix|dispo(nibilite)?( de)?|il vous reste|cherche|je cherche|je voudrais|j ai besoin d(e|un|une)?)\s*:?\s*/', '', $q));
