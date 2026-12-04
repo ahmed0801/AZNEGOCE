@@ -3,6 +3,7 @@
 namespace App\Services\Negobot;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -81,6 +82,17 @@ class NegobotTools
 
     /** Exécute un outil ; renvoie toujours un tableau (jamais d'exception vers le modèle). */
     public function run($name, array $a)
+    {
+        // Petit cache (90 s ; 10 min pour le web) : une même question reposée ne coûte ni requête SQL ni quota IA.
+        $key = 'nb:t:' . $this->role . ':' . $name . ':' . md5(json_encode($a));
+        try { $hit = Cache::get($key); } catch (\Throwable $e) { $hit = null; }
+        if (is_array($hit)) return $hit;
+        $res = $this->runNow($name, $a);
+        if (!isset($res['error'])) { try { Cache::put($key, $res, $name === 'web_search' ? 600 : 90); } catch (\Throwable $e) {} }
+        return $res;
+    }
+
+    private function runNow($name, array $a)
     {
         try {
             switch ($name) {

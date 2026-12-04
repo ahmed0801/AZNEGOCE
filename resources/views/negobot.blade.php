@@ -63,6 +63,21 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(
 .setup{max-width:560px;margin:18px auto;background:#FFF7E6;border:1px solid #FBD58A;border-radius:14px;padding:14px 16px;font-size:.88rem;color:#7A4E00;line-height:1.5}
 .setup code{background:#fff;border-radius:5px;padding:1px 5px}
 body.embed .back{display:none}
+.xb{display:none}body.embed .xb{display:inline-flex}
+.ctxbar{max-width:820px;margin:0 auto 6px;display:none;align-items:center;gap:8px;font-size:.76rem;color:var(--mut)}
+.ctxbar.on{display:flex}.ctxbar .cc{display:inline-flex;align-items:center;gap:6px;background:#EAF1FF;color:#1E3A6B;border-radius:999px;padding:4px 6px 4px 10px;max-width:62%;flex:0 1 auto;overflow:hidden}
+.ctxbar .cc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ctxbar .cc button{border:0;background:rgba(30,58,107,.12);color:#1E3A6B;width:18px;height:18px;border-radius:50%;cursor:pointer;font-size:.7rem;line-height:1;flex:0 0 auto}
+.ctxbar .qs{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.ctxbar .qs button{white-space:nowrap;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:4px 10px;font-size:.74rem;cursor:pointer}
+.ctxbar .qs button:hover{border-color:var(--bl);color:var(--bl)}
+.pal{max-width:820px;margin:0 auto 6px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(30,45,74,.14);overflow:hidden;display:none}
+.pal.on{display:block}.pal button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;background:none;padding:9px 14px;cursor:pointer;font:inherit;color:var(--ink)}
+.pal button b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.84rem;color:var(--bl);min-width:92px}.pal button span{font-size:.8rem;color:var(--mut)}
+.pal button.sel,.pal button:hover{background:#EEF4FF}
+.pulse{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0 2px}
+.pulse button{border:0;border-radius:12px;padding:8px 12px;font-size:.8rem;cursor:pointer;font-weight:600;display:inline-flex;gap:7px;align-items:center}
+.pulse .warn{background:#FFF3DC;color:#8A5A00}.pulse .bad{background:#FFE7E7;color:#9B1C1C}.pulse .info{background:#E6F0FF;color:#1E3A6B}
+.pulse button b{font-size:.95rem}
+.chip.cmd{border-style:dashed}
 </style>
 </head>
 <body class="{{ $embed ? 'embed' : '' }}">
@@ -71,15 +86,18 @@ body.embed .back{display:none}
   <div><h1>NEGOBOT</h1><p>Assistant ERP en lecture seule · recherche web</p></div>
   <span class="sp"></span>
   <button class="ib" type="button" id="new" title="Nouvelle conversation"><i class="fas fa-plus"></i><span class="lbl"> Nouvelle</span></button>
-  @if($embed)<button class="ib" type="button" id="close" title="Fermer" aria-label="Fermer"><i class="fas fa-times"></i></button>
+ @if($embed)<button class="ib xb" type="button" id="expand" title="Agrandir / réduire" aria-label="Agrandir ou réduire"><i class="fas fa-expand-alt"></i></button>
+  <button class="ib" type="button" id="close" title="Fermer" aria-label="Fermer"><i class="fas fa-times"></i></button>
   @else<a class="ib back" href="{{ url('/dashboard') }}"><i class="fas fa-arrow-left"></i><span class="lbl"> ERP</span></a>@endif
 </div>
 
 <div id="msgs"><div class="w" id="list"></div></div>
 
 <div class="cp">
+  <div class="pal" id="pal" role="listbox" aria-label="Commandes rapides"></div>
+  <div class="ctxbar" id="ctxbar"><span class="cc" id="ctxchip"><i class="fas fa-map-marker-alt"></i><span id="ctxtxt"></span><button type="button" id="ctxoff" title="Ne pas tenir compte de cette page" aria-label="Ignorer la page">✕</button></span><div class="qs" id="ctxqs"></div></div>
   <div class="cb">
-    <textarea id="q" rows="1" placeholder="Posez votre question : stock, client, référence, diagnostic…" maxlength="4000" autocomplete="off"></textarea>
+    <textarea id="q" rows="1" placeholder="Question, ou / pour les commandes rapides" maxlength="4000" autocomplete="off"></textarea>
     <button type="button" id="mic" title="Dicter" aria-label="Dicter la question" style="display:none"><i class="fas fa-microphone"></i></button>
     <button type="button" id="send" title="Envoyer" aria-label="Envoyer"><i class="fas fa-paper-plane"></i></button>
   </div>
@@ -91,6 +109,8 @@ body.embed .back{display:none}
   var $ = function (id) { return document.getElementById(id); };
   var TOKEN = document.querySelector('meta[name=csrf-token]').content, URL_ASK = {!! json_encode(route('negobot.ask')) !!};
   var KEY = 'negobot_{{ $user->id }}', CHIPS = {!! json_encode($chips) !!}, CONFIGURED = {{ $configured ? 'true' : 'false' }}, NAME = {!! json_encode(\Illuminate\Support\Str::before($user->name, ' ')) !!};
+  var COMMANDS = {!! json_encode($commands ?? []) !!}, PULSE = {!! json_encode(\Illuminate\Support\Facades\Route::has('negobot.pulse') ? route('negobot.pulse') : null) !!};
+  var ctxData = null, ctxOn = true;
   var list = $('list'), msgs = $('msgs'), q = $('q'), send = $('send'), busy = false, hist = [];
   try { hist = JSON.parse(localStorage.getItem(KEY) || '[]').slice(-40); } catch (e) { hist = []; }
 
@@ -151,8 +171,15 @@ body.embed .back{display:none}
     h.innerHTML = '<div class="big"><i class="fas fa-robot"></i></div><h2>Bonjour ' + esc(NAME) + ' !</h2><p>Je consulte l\'ERP pour vous (articles, stock, clients, documents, ventes) et je peux chercher sur internet : références, équivalences, diagnostics.</p>';
     list.appendChild(h);
     if (!CONFIGURED) { var s = document.createElement('div'); s.className = 'setup'; s.innerHTML = '<b>Activation requise.</b> Ajoutez dans le fichier <code>.env</code> du serveur <code>NEGOBOT_PROVIDER=gemini</code> et <code>NEGOBOT_API_KEY=…</code> (clé gratuite), puis <code>php artisan config:clear</code>.'; list.appendChild(s); }
+    if (PULSE) {
+      var pu = document.createElement('div'); pu.className = 'pulse'; list.appendChild(pu);
+      fetch(PULSE, {credentials: 'same-origin', headers: {'Accept': 'application/json'}}).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || !j.items || !pu.isConnected) return;
+        j.items.forEach(function (i) { var bt = document.createElement('button'); bt.type = 'button'; bt.className = i.tone; bt.innerHTML = '<b>' + i.n + '</b> ' + esc(i.label); bt.onclick = function () { q.value = i.cmd; ask(); }; pu.appendChild(bt); });
+      }).catch(function () {});
+    }
     var c = document.createElement('div'); c.className = 'chips';
-    CHIPS.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t; b.onclick = function () { q.value = t; q.focus(); var p = t.indexOf('…'); if (p > -1) q.setSelectionRange(p, p + 1); else ask(); fit(); }; c.appendChild(b); });
+    [{t: '/briefing', l: '⚡ Le point du jour'}].concat(CHIPS.map(function (t) { return {t: t, l: t}; })).forEach(function (o) { var t = o.t; var b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (t[0] === '/' ? ' cmd' : ''); b.textContent = o.l; b.onclick = function () { q.value = t; q.focus(); var p = t.indexOf('…'); if (p > -1) q.setSelectionRange(p, p + 1); else ask(); fit(); }; c.appendChild(b); });
     list.appendChild(c);
   }
   function render() {
@@ -169,7 +196,7 @@ body.embed .back{display:none}
     var ty = document.createElement('div'); ty.className = 'm a ty'; ty.innerHTML = '<div class="b"><span class="dots"><i></i><i></i><i></i></span><span id="tt">' + tips[0] + '</span></div>'; list.appendChild(ty); scroll();
     var n = 0, iv = setInterval(function () { var t = $('tt'); if (t) t.textContent = tips[Math.min(++n, tips.length - 1)]; }, 4500);
     var payload = hist.map(function (m) { return {role: m.role, content: m.content}; });
-    fetch(URL_ASK, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': TOKEN, 'X-Requested-With': 'XMLHttpRequest'}, body: JSON.stringify({messages: payload})})
+    fetch(URL_ASK, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': TOKEN, 'X-Requested-With': 'XMLHttpRequest'}, body: JSON.stringify({messages: payload, context: (ctxOn && ctxData && text.charAt(0) !== '/') ? ctxData : undefined})})
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.message || (r.status === 419 ? 'Session expirée : rechargez la page.' : 'Erreur ' + r.status)); return j; }); })
       .then(function (j) { hist.push({role: 'assistant', content: j.answer, tools: j.tools}); save(); ty.remove(); addMsg('assistant', j.answer, {tools: j.tools}); })
       .catch(function (e) { hist.pop(); save(); ty.remove(); addMsg('assistant', e.message || 'NEGOBOT n\'a pas pu répondre.', {err: true}); q.value = text; fit(); })
@@ -194,6 +221,52 @@ body.embed .back{display:none}
       mic.classList.add('rec'); try { rec.start(); } catch (e) { rec = null; mic.classList.remove('rec'); }
     };
   }
+
+  /* Palette de commandes « / » */
+  var pal = $('pal'), palIdx = 0, palList = [];
+  function palUpdate() {
+    var v = q.value, m = v.match(/^\/(\S*)$/);
+    if (!m || !COMMANDS.length) { pal.classList.remove('on'); palList = []; return; }
+    var f = m[1].toLowerCase(); palList = COMMANDS.filter(function (c) { return c.cmd.slice(1).toLowerCase().indexOf(f) === 0; });
+    if (!palList.length) { pal.classList.remove('on'); return; }
+    palIdx = Math.min(palIdx, palList.length - 1); pal.innerHTML = '';
+    palList.forEach(function (c, i) { var bt = document.createElement('button'); bt.type = 'button'; bt.className = i === palIdx ? 'sel' : ''; bt.setAttribute('role', 'option'); bt.innerHTML = '<b>' + esc(c.cmd.trim()) + '</b><span>' + esc(c.desc) + '</span>';
+      bt.onmousedown = function (e) { e.preventDefault(); palPick(c); }; pal.appendChild(bt); });
+    pal.classList.add('on');
+  }
+  function palPick(c) { pal.classList.remove('on'); if (/\s$/.test(c.cmd)) { q.value = c.cmd; q.focus(); fit(); } else { q.value = c.cmd; ask(); } }
+  q.addEventListener('input', function () { palIdx = 0; palUpdate(); });
+  q.addEventListener('keydown', function (e) {
+    if (!pal.classList.contains('on') || !palList.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); palIdx = (palIdx + 1) % palList.length; palUpdate(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); palIdx = (palIdx - 1 + palList.length) % palList.length; palUpdate(); }
+    else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') { var typed = q.value.trim().toLowerCase(), c = palList[palIdx]; if (typed !== c.cmd.trim().toLowerCase() || /\s$/.test(c.cmd)) { e.preventDefault(); e.stopImmediatePropagation(); palPick(c); } }
+    else if (e.key === 'Escape') { pal.classList.remove('on'); }
+  }, true);
+
+  /* Page ouverte : le bouton flottant envoie le contexte (page, titre, texte sélectionné) */
+  function pageName(path) {
+    var m = [[/^\/articles/, 'Articles'], [/^\/customers/, 'Clients'], [/^\/sales/, 'Ventes'], [/^\/delivery_notes/, 'Bons de livraison'], [/^\/salesinvoices|^\/invoices/, 'Factures'], [/^\/purchases/, 'Achats'], [/^\/receptions/, 'Réceptions'], [/^\/inventaires/, 'Inventaires'], [/^\/devis/, 'Devis'], [/^\/dashboard/, 'Tableau de bord']];
+    for (var i = 0; i < m.length; i++) if (m[i][0].test(path)) return m[i][1]; return null;
+  }
+  var CTXQ = {'Articles': ['Résume cet article (stock, ventes, équivalents)', 'Y a-t-il un équivalent en stock ?'], 'Clients': ['Fais le point sur ce client', 'Ce client a-t-il des impayés ?'], 'Bons de livraison': ['Quels BL sont à préparer ?'], 'Devis': ['Quels devis sont en attente ?'], 'Factures': ['Quelles factures sont en retard ?'], 'Inventaires': ['Quels articles sont sous le seuil ?'], 'Tableau de bord': ['/briefing']};
+  function showCtx() {
+    var bar = $('ctxbar'); if (!ctxData || !ctxData.path) { bar.classList.remove('on'); return; }
+    var nm = pageName(ctxData.path), txt = ctxData.sel ? '« ' + ctxData.sel.slice(0, 40) + (ctxData.sel.length > 40 ? '…' : '') + ' »' : (nm ? nm + (ctxData.title && ctxData.title.toLowerCase().indexOf(nm.toLowerCase()) < 0 ? ' · ' + ctxData.title.slice(0, 40) : '') : (ctxData.title || ctxData.path).slice(0, 48));
+    $('ctxtxt').textContent = ctxOn ? 'Page : ' + txt : 'Page ignorée'; $('ctxchip').style.opacity = ctxOn ? 1 : .55;
+    var qs = $('ctxqs'); qs.innerHTML = '';
+    ((nm && CTXQ[nm]) || []).forEach(function (t) { var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = t[0] === '/' ? '⚡ Point du jour' : t; bt.onclick = function () { q.value = t; ask(); }; qs.appendChild(bt); });
+    bar.classList.add('on');
+  }
+  $('ctxoff').onclick = function () { ctxOn = !ctxOn; $('ctxoff').textContent = ctxOn ? '✕' : '↺'; showCtx(); };
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'nb:ctx') { ctxData = e.data.ctx; showCtx(); }
+    else if (e.data.type === 'nb:focus') { q.focus(); }
+    else if (e.data.type === 'nb:ask' && e.data.text) { q.value = e.data.text; fit(); q.focus(); if (e.data.send) ask(); else { var t = q.value; q.setSelectionRange(t.length, t.length); } }
+  });
+  if ($('expand')) $('expand').onclick = function () { try { parent.postMessage('negobot:expand', location.origin); } catch (e) {} };
+  try { if (window.parent !== window) parent.postMessage('negobot:ready', location.origin); } catch (e) {}
   render(); q.focus();
 })();
 </script>

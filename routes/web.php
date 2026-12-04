@@ -981,6 +981,8 @@ Route::get('/preparateur', [PreparateurController::class, 'home'])->name('prepar
 Route::get('/negobot', [NegobotController::class, 'page'])->name('negobot.page');
 Route::post('/negobot/ask', [NegobotController::class, 'ask'])->middleware('throttle:20,1')->name('negobot.ask');
 Route::redirect('/voice', '/negobot');
+Route::get('/negobot/pulse', [NegobotController::class, 'pulse'])->middleware('throttle:30,1')->name('negobot.pulse');
+Route::post('/negobot/quick', [NegobotController::class, 'quick'])->middleware('throttle:60,1')->name('negobot.quick');
 
 
 
