@@ -122,6 +122,7 @@ body.embed .back{display:none}
     t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
     t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
     t = t.replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g, function (m, a, u) { return '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + a + '</a>'; });
+    t = t.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');   // lien invalide inventé par le modèle : on garde seulement le texte
     return t;
   }
   function md(src) {
