@@ -482,6 +482,7 @@
     var b = $('#cartBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
     syncCartMarks(); if ($('#drCart').classList.contains('on')) renderCart();
   }
+  window.addEventListener('portal:cart', function (e) { if (e.detail) setCart(e.detail); });   // l'assistant ajoute un article : le panier de cette page se met à jour
   function renderCart() {
     var c = cart, body = $('#cartBody'), foot = $('#cartFoot');
     if (!c.lines.length) {
@@ -662,4 +663,5 @@
   if (location.search.indexOf('cart=1') >= 0) { history.replaceState(null, '', URL_CAT); openCart(); }
 })();
 </script>
+@include('portal._assistant')
 @endsection

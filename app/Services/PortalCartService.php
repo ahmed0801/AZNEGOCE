@@ -51,12 +51,20 @@ class PortalCartService
         return $p && $p['net_ht'] !== null && (float) $p['net_ht'] <= 0;
     }
 
+    /** Article en rupture dont le prix est masqué (réglage du portail) : ni vu chiffré, ni commandable. */
+    private function oosBlocked(Item $item)
+    {
+        if ($this->s->showsOosPrices()) return false;
+        return (float) DB::table('stocks')->where('item_id', $item->id)->sum('quantity') <= 0;
+    }
+
     public function add($itemId, $qty)
     {
         $this->error = null;
         $item = Item::where('is_active', 1)->find($itemId);
         if (!$item) return false;
         if ($this->zeroBlocked($item)) { $this->error = 'Article sur demande : contactez-nous pour obtenir un prix.'; return false; }
+        if ($this->oosBlocked($item)) { $this->error = 'Article en rupture : demandez-nous un devis ou choisissez un équivalent en stock.'; return false; }
         $qty = $this->clamp($qty);
         $row = DB::table('portal_cart_items')->where('b2b_user_id', $this->user->id)->where('item_id', $item->id)->first();
         if ($row) {
@@ -92,11 +100,12 @@ class PortalCartService
 
         $showPrices = $this->s->show_prices && $this->cs->show_prices;
         $checkStock = $this->s->show_stock && $this->s->stock_display !== 'hidden';
+        $oosHide = !$this->s->showsOosPrices();
         $lines = []; $ht = 0.0; $tva = 0.0; $count = 0; $units = 0;
 
         foreach ($rows as $r) {
             $it = $items->get($r->item_id);
-            if (!$it || $this->zeroBlocked($it)) { DB::table('portal_cart_items')->where('id', $r->id)->delete(); continue; }   // article retiré du catalogue (ou devenu « sur demande »)
+            if (!$it || $this->zeroBlocked($it) || ($oosHide && (float) $it->stock_qty <= 0)) { DB::table('portal_cart_items')->where('id', $r->id)->delete(); continue; }   // article retiré du catalogue (ou devenu « sur demande »)
             $p = $showPrices ? $this->pricing->price($it, $this->customer) : null;
             if ($p && $p['net_ht'] !== null && (float) $p['net_ht'] <= 0 && in_array($this->zeroMode(), ['hide', 'both'], true)) $p = null;   // prix 0 masqué
             $lineHt = $p ? round($p['net_ht'] * $r->quantity, 2) : null;

@@ -62,6 +62,7 @@ use App\Http\Controllers\Portal\PortalAuthController;
   use App\Http\Controllers\Portal\PortalCartController;
   use App\Http\Controllers\Portal\PortalOrderController;
   use App\Http\Controllers\Portal\PortalAccountController;
+use App\Http\Controllers\Portal\PortalBotController;
 use App\Http\Controllers\Portal\PortalQuoteController;
 use App\Http\Controllers\PortalAnnouncementAdminController;
 use App\Http\Controllers\PortalBrandAdminController;
@@ -113,6 +114,9 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
         Route::get('/mot-de-passe-oublie', [PortalAuthController::class, 'showForgot'])->name('portal.forgot');
         Route::post('/mot-de-passe-oublie', [PortalAuthController::class, 'forgot'])->middleware('throttle:5,1')->name('portal.forgot.post');
 
+
+
+
         // pages réservées aux clients connectés
         Route::middleware([PortalAuth::class])->group(function () {
             Route::post('/deconnexion', [PortalAuthController::class, 'logout'])->name('portal.logout');
@@ -161,6 +165,11 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
             Route::post('/devis/{id}/refuser', [PortalQuoteController::class, 'decline'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.decline');
             Route::post('/devis/{id}/annuler', [PortalQuoteController::class, 'cancel'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.cancel');
             Route::post('/liste-references', [PortalCartController::class, 'bulk'])->middleware('throttle:30,1')->name('portal.bulk');
+
+            // ── Assistant du portail client : à coller dans routes/web.php, dans le groupe  Route::middleware([PortalAuth::class])->group(function () { … }) ──
+// (et ajouter en haut :  use App\Http\Controllers\Portal\PortalBotController;)
+Route::post('/assistant', [PortalBotController::class, 'ask'])->middleware('throttle:20,1')->name('portal.assistant');
+
         });
     });
 });

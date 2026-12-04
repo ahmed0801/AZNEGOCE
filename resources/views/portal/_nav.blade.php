@@ -15,3 +15,4 @@
     </div></div></div>
 </div></header>
 <script>document.getElementById('meBtn').addEventListener('click',function(e){e.stopPropagation();document.getElementById('menu').classList.toggle('open')});document.addEventListener('click',function(){document.getElementById('menu').classList.remove('open')});</script>
+@include('portal._assistant')

@@ -15,6 +15,7 @@ class B2bSetting extends Model
         'block_over_credit' => 'boolean',
         'allow_particulier' => 'boolean',
         'show_prices'       => 'boolean',
+        'show_prices_oos'   => 'boolean',
         'show_stock'        => 'boolean',
         'auto_print'        => 'boolean',
         'notify_new_order'  => 'boolean',
@@ -25,7 +26,7 @@ class B2bSetting extends Model
     ];
 
     const BOOLEANS = ['portal_enabled', 'auto_validate', 'block_over_credit', 'allow_particulier',
-                      'show_prices', 'show_stock', 'auto_print', 'notify_new_order', 'margin_guard', 'portal_show_erp_quotes'];
+                      'show_prices', 'show_prices_oos', 'show_stock', 'auto_print', 'notify_new_order', 'margin_guard', 'portal_show_erp_quotes'];
 
     /** La ligne unique de paramètres (créée avec les valeurs par défaut au premier appel). */
     public static function current()
@@ -42,6 +43,13 @@ class B2bSetting extends Model
             ]);
         }
         return $s;
+    }
+
+    /** Prix visibles pour les articles en rupture ? (vrai tant que la colonne n'existe pas / n'est pas renseignée) */
+    public function showsOosPrices()
+    {
+        $v = $this->getAttributes();
+        return !array_key_exists('show_prices_oos', $v) || $v['show_prices_oos'] === null || (bool) $v['show_prices_oos'];
     }
 
     /** Portail « devis seulement » : seules les demandes de devis (+ mot de passe / déconnexion) sont accessibles. */

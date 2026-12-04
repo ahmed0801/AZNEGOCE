@@ -693,6 +693,7 @@
                 <div class="sub">Ce que vos clients voient dans le catalogue. Les prix du portail sont calculés avec le groupe remise du client.</div>
                 <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="show_prices" id="show_prices" value="1" {{ old('show_prices', $s->show_prices) ? 'checked' : '' }}><label for="show_prices" class="mb-0"><b>Afficher les prix</b><span>Si désactivé, le catalogue est consultable mais les prix restent masqués.</span></label></div>
                 <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="show_stock" id="show_stock" value="1" {{ old('show_stock', $s->show_stock) ? 'checked' : '' }}><label for="show_stock" class="mb-0"><b>Afficher la disponibilité</b><span>Montre au client si l’article est disponible.</span></label></div>
+                <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="show_prices_oos" id="show_prices_oos" value="1" {{ old('show_prices_oos', $s->showsOosPrices()) ? 'checked' : '' }}><label for="show_prices_oos" class="mb-0"><b>Afficher les prix des articles en rupture</b><span>Si désactivé, un article en rupture n’affiche plus son prix (« sur demande ») et ne peut plus être ajouté au panier : le client demande un devis ou voit les équivalents en stock.</span></label></div>
                 <div class="row g-3 mt-1">
                     <div class="col-md-6">
                         <label class="fl">Affichage du stock</label>

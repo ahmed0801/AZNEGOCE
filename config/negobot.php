@@ -37,4 +37,11 @@ return [
     'tavily_key'   => env('TAVILY_API_KEY'),
     'daily_limit'  => (int) env('NEGOBOT_DAILY_LIMIT', 100),     // questions par utilisateur et par jour (protège le quota gratuit)
     'timeout'      => 90,
+
+    // ── Assistant du PORTAIL client (même moteur gratuit, plafonds serrés pour économiser le quota) ──
+    'portal_enabled'     => (bool) env('NEGOBOT_PORTAL', true),
+    'portal_daily_user'  => (int) env('NEGOBOT_PORTAL_DAILY_USER', 12),     // questions « IA » par utilisateur et par jour (les réponses rapides sont illimitées)
+    'portal_daily_total' => (int) env('NEGOBOT_PORTAL_DAILY_TOTAL', 300),   // plafond global de tous les clients par jour : le quota gratuit de l'équipe reste protégé
+    'portal_max_steps'   => (int) env('NEGOBOT_PORTAL_MAX_STEPS', 3),
+    'portal_max_tokens'  => (int) env('NEGOBOT_PORTAL_MAX_TOKENS', 650),
 ];

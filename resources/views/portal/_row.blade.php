@@ -26,7 +26,7 @@
         <div class="old"><s>{{ number_format($r['price']['list_ht'], 2, ',', ' ') }} €</s><span class="badge off">−{{ rtrim(rtrim(number_format($r['price']['discount'], 1, ',', ''), '0'), ',') }} %</span></div>
       @endif
     @else
-      <div class="ask">Prix sur demande @if($s->phone)<br><a href="tel:{{ preg_replace('/[^0-9+]/', '', $s->phone) }}">{{ $s->phone }}</a>@endif</div>
+      <div class="ask">{{ !empty($r['oos_hidden']) ? 'Article en rupture · prix sur demande' : 'Prix sur demande' }} @if($s->phone)<br><a href="tel:{{ preg_replace('/[^0-9+]/', '', $s->phone) }}">{{ $s->phone }}</a>@endif</div>
     @endif
   </div>
   @if($r['equivalents'] > 0 && empty($noEq))

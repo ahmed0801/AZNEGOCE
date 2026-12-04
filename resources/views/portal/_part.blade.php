@@ -27,7 +27,7 @@
       @endif
       @if(!empty($p['promo']))<div class="was"><span class="tag promo">Promo jusqu'au {{ $p['promo']['ends'] }}</span></div>@endif
     @else
-      <div class="ask">Prix sur demande <a class="link" style="font-size:.8rem" href="{{ route('portal.quote.new', ['ref' => $r['code'], 'name' => $r['name'], 'brand' => $r['brand']]) }}">Demander un devis</a></div>
+      <div class="ask">{{ !empty($r['oos_hidden']) ? 'Article en rupture · prix sur demande' : 'Prix sur demande' }} <a class="link" style="font-size:.8rem" href="{{ route('portal.quote.new', ['ref' => $r['code'], 'name' => $r['name'], 'brand' => $r['brand']]) }}">Demander un devis</a></div>
     @endif
   </div>
   <div class="c-buy">

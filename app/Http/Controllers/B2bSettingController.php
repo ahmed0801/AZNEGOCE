@@ -72,6 +72,7 @@ class B2bSettingController extends Controller
         foreach (B2bSetting::BOOLEANS as $b) {
             $data[$b] = $request->boolean($b);
         }
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('b2b_settings', 'show_prices_oos')) unset($data['show_prices_oos']);   // migration pas encore passée
         if (empty($data['portal_mode'])) $data['portal_mode'] = $s->portal_mode ?: 'full';
         if (empty($data['zero_price_mode'])) $data['zero_price_mode'] = $s->zero_price_mode ?: 'both';
         $data['min_margin_percent']  = isset($data['min_margin_percent']) ? $data['min_margin_percent'] : 0;

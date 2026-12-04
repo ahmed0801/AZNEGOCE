@@ -51,6 +51,7 @@ class PortalOrderService
                 foreach ($rows as $r) {
                     $it = $items->get($r->item_id);
                     if (!$it) continue;                                   // article retiré du catalogue entre-temps
+                    if (!$this->s->showsOosPrices() && (float) DB::table('stocks')->where('item_id', $it->id)->sum('quantity') <= 0) return ['err' => '« ' . $it->code . ' » est en rupture : retirez-le du panier ou demandez-nous un devis.'];
                     $p = $this->pricing->price($it, $this->customer);
                     if (!$p || $p['net_ht'] === null) return ['err' => 'Le prix de « ' . $it->code . ' » est indisponible. Contactez-nous.'];
                     if ((float) $p['net_ht'] <= 0 && in_array($this->s->zero_price_mode ?: 'both', ['block', 'both'], true)) return ['err' => '« ' . $it->code . ' » est sur demande : retirez-le du panier ou contactez-nous.'];

@@ -12,9 +12,15 @@ use Illuminate\Support\Facades\Http;
  */
 class NegobotService
 {
-    private $tools;
-    private $user;
-    private $ctx = '';
+    protected $tools;
+    protected $user;
+    protected $ctx = '';
+    protected $overrides = [];   // réglages propres à une variante (ex. assistant du portail client)
+
+    protected function conf($k)
+    {
+        return array_key_exists($k, $this->overrides) ? $this->overrides[$k] : config('negobot.' . $k);
+    }
 
     public function __construct($user)
     {
@@ -27,7 +33,7 @@ class NegobotService
         return $this->cfg('primary') !== null;
     }
 
-    private function system()
+    protected function system()
     {
         $role = (string) $this->user->role;
         $now = Carbon::now()->locale('fr')->isoFormat('dddd D MMMM YYYY, HH:mm');
@@ -36,7 +42,7 @@ class NegobotService
             : ($role === 'preparateur'
                 ? "Cet utilisateur est préparateur (stock, réceptions, préparation des commandes et BL). Tu peux lui montrer articles, stock, emplacements, commandes et BL à préparer (sans montants) ; pas de fiches clients, de prix d'achat ni de chiffre d'affaires."
                 : "Cet utilisateur est vendeur : tu ne lui donnes jamais de prix d'achat, de marge ni de chiffre d'affaires global. Prix de vente, stock et fiches clients sont autorisés.");
-        $web = (bool) config('negobot.web_search') ? "Tu peux aussi chercher sur internet (outil web_search) pour tout ce qui concerne le métier des pièces détachées automobiles." : "La recherche internet est désactivée.";
+        $web = (bool) $this->conf('web_search') ? "Tu peux aussi chercher sur internet (outil web_search) pour tout ce qui concerne le métier des pièces détachées automobiles." : "La recherche internet est désactivée.";
 
         return "Tu es NEGOBOT, l'assistant des équipes de AZ NEGOCE, distributeur de pièces détachées automobiles (pièces auto, pièces de rechange). Tu aides les administrateurs, vendeurs et préparateurs à travailler plus vite et à décider mieux.\n\n"
             . "Contexte : nous sommes le $now. Utilisateur : {$this->user->name} (rôle : $role). $scope\n\n"
@@ -149,13 +155,13 @@ class NegobotService
 
     private function askOpenAI(array $conv, array $cfg)
     {
-        $web = (bool) config('negobot.web_search');
+        $web = (bool) $this->conf('web_search');
         $tools = $this->openaiTools($web);
         $msgs = array_merge([['role' => 'system', 'content' => $this->system()]], $conv);
         $used = []; $in = 0; $out = 0; $answer = ''; $webUses = 0; $lastText = '';
 
-        for ($step = 0; $step < (int) config('negobot.max_steps'); $step++) {
-            $payload = ['model' => $cfg['model'], 'messages' => $msgs, 'max_tokens' => (int) config('negobot.max_tokens'), 'temperature' => 0.3];
+        for ($step = 0; $step < (int) $this->conf('max_steps'); $step++) {
+            $payload = ['model' => $cfg['model'], 'messages' => $msgs, 'max_tokens' => (int) $this->conf('max_tokens'), 'temperature' => 0.3];
             if (stripos($cfg['model'], 'gpt-oss') !== false) $payload['reasoning_effort'] = 'low';   // moins de tokens de « réflexion » = quota gratuit préservé
             if ($tools) { $payload['tools'] = $tools; $payload['tool_choice'] = 'auto'; }
             $j = $this->postWithRetry($cfg, $payload)->json();
@@ -179,7 +185,7 @@ class NegobotService
                 $name = $c['function']['name'];
                 $a = json_decode($c['function']['arguments'], true); if (!is_array($a)) $a = [];
                 if ($name === 'web_search') {
-                    if (++$webUses > max(1, (int) config('negobot.web_max_uses'))) { $res = ['error' => 'Limite de recherches web atteinte pour cette question : réponds avec ce que tu as.']; }
+                    if (++$webUses > max(1, (int) $this->conf('web_max_uses'))) { $res = ['error' => 'Limite de recherches web atteinte pour cette question : réponds avec ce que tu as.']; }
                     else $res = $this->tools->run($name, $a);
                 } else $res = $this->tools->run($name, $a);
                 $used[$name] = true;
@@ -198,13 +204,13 @@ class NegobotService
         private function askAnthropic(array $conv, array $cfg)
     {
         $defs = $this->tools->definitions();
-        $web = (bool) config('negobot.web_search');
+        $web = (bool) $this->conf('web_search');
         $used = []; $in = 0; $out = 0; $answer = '';
 
-        for ($step = 0; $step < (int) config('negobot.max_steps'); $step++) {
+        for ($step = 0; $step < (int) $this->conf('max_steps'); $step++) {
             $tools = $defs;
-            if ($web) $tools[] = ['type' => 'web_search_20250305', 'name' => 'web_search', 'max_uses' => (int) config('negobot.web_max_uses')];
-            $payload = ['model' => $cfg['model'], 'max_tokens' => (int) config('negobot.max_tokens'), 'system' => $this->system(), 'tools' => $tools, 'messages' => $conv];
+            if ($web) $tools[] = ['type' => 'web_search_20250305', 'name' => 'web_search', 'max_uses' => (int) $this->conf('web_max_uses')];
+            $payload = ['model' => $cfg['model'], 'max_tokens' => (int) $this->conf('max_tokens'), 'system' => $this->system(), 'tools' => $tools, 'messages' => $conv];
             $r = Http::withHeaders(['x-api-key' => $cfg['key'], 'anthropic-version' => '2023-06-01'])
                 ->timeout((int) config('negobot.timeout'))->acceptJson()->post(rtrim($cfg['base'], '/') . '/messages', $payload);
 
