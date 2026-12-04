@@ -39,6 +39,9 @@ class InjectPortalOrdersNotifier
             if ((string) config('negobot.api_key') !== '' && \Illuminate\Support\Facades\Route::has('negobot.page') && Auth::user()->role !== 'livreur' && strpos($html, 'negobot-widget.js') === false) {
                 $tag .= '<script charset="utf-8" src="' . e(asset('assets/js/negobot-widget.js')) . '?v=2" data-url="' . e(route('negobot.page', [], false)) . '"' . (\Illuminate\Support\Facades\Route::has('negobot.pulse') ? ' data-pulse="' . e(route('negobot.pulse', [], false)) . '"' : '') . ' defer></script>';
             }
+            if (strpos($html, 'id="search_results"') !== false && strpos($html, 'equivalents-hint.js') === false && \Illuminate\Support\Facades\Route::has('equivalents.hints')) {
+                $tag .= '<script charset="utf-8" src="' . e(asset('assets/js/equivalents-hint.js')) . '?v=1" data-url="' . e(route('equivalents.hints', [], false)) . '" data-page="' . e(route('equivalents.index', [], false)) . '"></script>';
+            }
             if ($tag === '') return $response;
             $pos = strripos($html, '</body>');
             $response->setContent(substr($html, 0, $pos) . $tag . substr($html, $pos));

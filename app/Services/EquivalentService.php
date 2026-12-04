@@ -108,23 +108,76 @@ class EquivalentService
     }
 
     /** Équivalents de $code, avec stock / prix. */
+    /** Clé de comparaison de codes : MySQL ignore casse/espaces de fin, PHP non. */
+    private function k($c) { return mb_strtoupper(trim((string) $c)); }
+
     public function listFor($code)
     {
         $code = $this->code($code);
         $info = [];
         foreach (DB::table('item_equivalents')->where('item_code', $code)->orWhere('equivalent_code', $code)->get(['item_code', 'equivalent_code', 'reason', 'kind', 'source']) as $r) {
-            $o = $r->item_code === $code ? $r->equivalent_code : $r->item_code;
-            if ($o) $info[$o] = $r;
+            $o = $this->k($r->item_code) === $this->k($code) ? $r->equivalent_code : $r->item_code;
+            if ($o) $info[$this->k($o)] = $r;
         }
         if (!$info) return [];
-        $rows = DB::table('items')->leftJoin('brands', 'brands.id', '=', 'items.brand_id')->whereIn('items.code', array_keys($info))
+        $rows = DB::table('items')->leftJoin('brands', 'brands.id', '=', 'items.brand_id')->whereIn('items.code', array_map('strval', array_map(function ($x) { return trim($x); }, array_keys($info))))
             ->select('items.code', 'items.name', 'items.sale_price', 'items.is_active', 'items.location', 'brands.name as brand', DB::raw('(select coalesce(sum(s.quantity),0) from stocks s where s.item_id = items.id) as stock'))
             ->orderByDesc('stock')->get();
         return $rows->map(function ($r) use ($info) {
-            $i = $info[$r->code];
+            $i = isset($info[$this->k($r->code)]) ? $info[$this->k($r->code)] : (object) ['kind' => 'equivalent', 'reason' => null, 'source' => null];
             return ['code' => $r->code, 'name' => $r->name, 'brand' => $r->brand, 'price' => round((float) $r->sale_price, 2), 'stock' => round((float) $r->stock, 2), 'active' => (bool) $r->is_active,
                 'location' => $r->location, 'kind' => $i->kind, 'reason' => $i->reason, 'source' => $i->source];
         })->all();
+    }
+
+    /**
+     * Indices pour une liste de résultats de recherche (≤ 60 codes) : nombre d'équivalents par article et, pour ceux
+     * qui sont en rupture, les meilleurs équivalents DISPONIBLES. 5 requêtes indexées au plus, appelées en différé
+     * par la page (la recherche elle-même n'est jamais ralentie).
+     */
+    public function hints(array $codes, $withPrice = true)
+    {
+        $req = [];
+        foreach ($codes as $c) { $c = $this->code($c); if ($c !== '') $req[$this->k($c)] = $c; }
+        $res = [];
+        foreach ($this->hintsRaw(array_values($req), $withPrice) as $c => $h) { $kk = $this->k($c); $res[isset($req[$kk]) ? (string) $req[$kk] : (string) $c] = $h; }
+        return $res;
+    }
+
+    private function hintsRaw(array $codes, $withPrice = true)
+    {
+        $codes = array_slice(array_values(array_unique(array_filter(array_map([$this, 'code'], $codes)))), 0, 60);
+        if (!$codes) return [];
+        $counts = $this->counts($codes);
+        $with = array_keys(array_filter($counts));
+        if (!$with) return [];
+        $stock = DB::table('items')->whereIn('items.code', $with)->select('items.code', DB::raw('(select coalesce(sum(s.quantity),0) from stocks s where s.item_id = items.id) as stock'))->pluck('stock', 'code')->all();
+        $stockK = []; foreach ($stock as $sc => $sv) $stockK[$this->k($sc)] = $sv;
+        $out = [];
+        foreach ($with as $c) $out[(string) $c] = ['n' => (int) $counts[$c], 'out' => ((float) (isset($stockK[$this->k($c)]) ? $stockK[$this->k($c)] : 0)) <= 0, 'alts' => []];
+        $outCodes = array_keys(array_filter($out, function ($o) { return $o['out']; }));
+        if (!$outCodes) return $out;
+
+        $outK = []; foreach (array_keys($out) as $oc) $outK[$this->k($oc)] = $oc;
+        $nb = [];   // code en rupture => codes voisins
+        foreach (DB::table('item_equivalents')->whereIn('item_code', $outCodes)->get(['item_code', 'equivalent_code']) as $r) $nb[$this->k($r->item_code)][] = $r->equivalent_code;
+        foreach (DB::table('item_equivalents')->whereIn('equivalent_code', $outCodes)->get(['item_code', 'equivalent_code']) as $r) $nb[$this->k($r->equivalent_code)][] = $r->item_code;
+        $all = []; foreach ($nb as $l) $all = array_merge($all, $l);
+        $all = array_values(array_unique(array_filter($all)));
+        if (!$all) return $out;
+        $det = DB::table('items')->leftJoin('brands', 'brands.id', '=', 'items.brand_id')->whereIn('items.code', array_slice($all, 0, 300))->leftJoin('suppliers', 'suppliers.code', '=', 'items.codefournisseur')->where('items.is_active', 1)
+            ->select('items.code', 'items.name', 'items.sale_price', 'items.cost_price', 'brands.name as brand', 'suppliers.name as supplier', DB::raw('(select coalesce(sum(s.quantity),0) from stocks s where s.item_id = items.id) as stock'))->get()->keyBy(function ($d) { return $this->k($d->code); });
+        foreach ($nb as $c => $list) {
+            $alts = [];
+            foreach (array_unique($list) as $o) {
+                if (!isset($det[$this->k($o)]) || $this->k($o) === $this->k($c)) continue;
+                $d = $det[$this->k($o)];
+                $alts[] = ['code' => $d->code, 'name' => $d->name, 'brand' => $d->brand, 'stock' => round((float) $d->stock, 2), 'supplier' => $d->supplier, 'cost' => $withPrice ? round((float) $d->cost_price, 2) : null, 'price' => $withPrice ? round((float) $d->sale_price, 2) : null];
+            }
+            usort($alts, function ($x, $y) { return [$x['stock'] > 0 ? 0 : 1, $x['stock'] > 0 ? -$x['stock'] : (float) $x['cost']] <=> [$y['stock'] > 0 ? 0 : 1, $y['stock'] > 0 ? -$y['stock'] : (float) $y['cost']]; });
+            if (isset($outK[(string) $c])) $out[$outK[(string) $c]]['alts'] = array_slice($alts, 0, 3);
+        }
+        return $out;
     }
 
     /** Nombre d'équivalents par code (pour les pastilles de la liste articles). */

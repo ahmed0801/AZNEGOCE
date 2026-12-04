@@ -1003,6 +1003,7 @@ Route::post('/equivalents/import', [EquivalentController::class, 'import'])->mid
 Route::get('/equivalents/modele', [EquivalentController::class, 'template'])->name('equivalents.template');
 Route::get('/radar', [RadarController::class, 'index'])->name('radar.index');
 Route::post('/radar/recalculer', [RadarController::class, 'rebuild'])->middleware('throttle:6,1')->name('radar.rebuild');
+Route::post('/equivalents/indices', [EquivalentController::class, 'hints'])->middleware('throttle:300,1')->name('equivalents.hints');
 
 
 

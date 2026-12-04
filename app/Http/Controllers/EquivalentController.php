@@ -59,6 +59,16 @@ class EquivalentController extends Controller
         return response()->json(['counts' => (object) $this->svc()->counts(array_map('strval', $codes))]);
     }
 
+    /** Indices d'équivalents pour les résultats d'une recherche (appel différé, lecture seule). */
+    public function hints(Request $request)
+    {
+        $codes = array_slice((array) $request->input('codes', []), 0, 60);
+        $role = Auth::user()->role;
+        try { $h = $this->svc()->hints(array_map('strval', $codes), !in_array($role, ['livreur'], true)); }
+        catch (\Throwable $e) { \Log::warning('[equivalents] hints ' . $e->getMessage()); $h = []; }
+        return response()->json(['hints' => (object) $h]);
+    }
+
     public function link(Request $request)
     {
         if (!$this->canManage()) return $this->deny();
