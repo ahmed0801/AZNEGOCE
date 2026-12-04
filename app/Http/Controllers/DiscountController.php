@@ -18,9 +18,9 @@ public function store(Request $request)
     // dd($request);
     $request->validate([
         'name' => 'required|string|max:255|unique:discount_groups,name',
-        'rate'    => 'required',
-        'rate_jobber' => 'required|numeric|min:0|max:100',
-            'rate_professionnel' => 'required|numeric|min:0|max:100',
+        'rate'    => 'required_if:type,article|nullable|numeric|min:0|max:100',
+        'rate_jobber' => 'nullable|numeric|min:0|max:100',
+            'rate_professionnel' => 'nullable|numeric|min:0|max:100',
         'type' => 'required|in:article,client',
         'price_tier' => 'nullable|in:general,jobber,professionnel',
         'price_mode' => 'nullable|in:profile,fixed',
@@ -31,9 +31,9 @@ public function store(Request $request)
         'type' => $request->type,
         'price_tier' => $request->type === 'client' && $request->filled('price_tier') ? $request->price_tier : null,
         'price_mode' => $request->type === 'client' && $request->price_mode === 'fixed' ? 'fixed' : 'profile',
-'discount_rate'    => $request->rate,
-'discount_rate_jobber'  => $request->rate_jobber,
-            'discount_rate_professionnel' => $request->rate_professionnel,
+'discount_rate'    => (float) $request->rate,
+'discount_rate_jobber'  => (float) $request->rate_jobber,
+            'discount_rate_professionnel' => (float) $request->rate_professionnel,
 ]);
 
     return back()->with('success', 'Groupe Remise créée avec succès.');
@@ -43,9 +43,9 @@ public function update(Request $request, $id)
 {
     $request->validate([
         'name' => 'required|string|max:255|unique:discount_groups,name,' . $id,
-        'rate' => 'required|numeric|min:0|max:100',
-            'rate_jobber' => 'required|numeric|min:0|max:100',
-            'rate_professionnel' => 'required|numeric|min:0|max:100',
+        'rate' => 'required_if:type,article|nullable|numeric|min:0|max:100',
+            'rate_jobber' => 'nullable|numeric|min:0|max:100',
+            'rate_professionnel' => 'nullable|numeric|min:0|max:100',
         'type' => 'required|in:article,client',
         'price_tier' => 'nullable|in:general,jobber,professionnel',
         'price_mode' => 'nullable|in:profile,fixed',
@@ -66,9 +66,9 @@ public function update(Request $request, $id)
         'type' => $request->type,
         'price_tier' => $request->type === 'client' && $request->filled('price_tier') ? $request->price_tier : null,
         'price_mode' => $request->type === 'client' && $request->price_mode === 'fixed' ? 'fixed' : 'profile',
-'discount_rate'    => $request->rate,
-'discount_rate_jobber'  => $request->rate_jobber,
-            'discount_rate_professionnel' => $request->rate_professionnel,
+'discount_rate'    => (float) $request->rate,
+'discount_rate_jobber'  => (float) $request->rate_jobber,
+            'discount_rate_professionnel' => (float) $request->rate_professionnel,
  ]);
 
     return back()->with('success', 'Groupe Remise mise à jour.');

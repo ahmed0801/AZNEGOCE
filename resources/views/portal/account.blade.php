@@ -13,6 +13,20 @@
     <div class="kpi"><span>Total en cours</span><b>{{ $m($exposure) }}</b><small>Solde + livraisons non facturées</small></div>
   </div>
 
+  @if(!empty($conditions))
+  <div class="sec-h"><h2>Mes conditions commerciales</h2></div>
+  <div class="parts" style="padding:6px 16px 12px;margin-bottom:18px">
+    @foreach($conditions as $cd)
+      <div style="display:flex;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid #EDF1F8">
+        <b style="font-size:1.25rem;color:#1D4ED8;min-width:64px">−{{ rtrim(rtrim(number_format($cd['rate'], 2, ',', ''), '0'), ',') }} %</b>
+        <div style="flex:1"><div style="font-weight:700">{{ $cd['name'] }}</div><div style="font-size:.84rem;color:#5B6B88">{{ $cd['summary'] }}</div></div>
+        @if($cd['ends_at'])<small style="color:#8A5A00">jusqu'au {{ \Carbon\Carbon::parse($cd['ends_at'])->format('d/m/Y') }}</small>@endif
+      </div>
+    @endforeach
+    <small style="display:block;margin-top:8px;color:#6B7A99">Ces remises s'appliquent automatiquement sur le tarif dans le catalogue. Une seule remise est retenue par article : la plus avantageuse.</small>
+  </div>
+  @endif
+
   <div class="sec-h"><h2>Dernières factures</h2><a href="{{ route('portal.account.invoices') }}">Tout voir</a></div>
   @if($invs->isEmpty())<div class="empty"><b>Aucune facture</b>Vos factures apparaîtront ici.</div>@else
   <div class="parts"><table class="ot2"><thead><tr><th>Facture</th><th>Date</th><th>Échéance</th><th class="r">Total TTC</th><th class="r">Reste à payer</th><th></th></tr></thead><tbody>

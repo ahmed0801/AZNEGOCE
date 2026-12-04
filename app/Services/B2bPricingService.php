@@ -74,33 +74,9 @@ class B2bPricingService
         $steps  = [];
         $steps[] = 'Prix tarif HT : ' . $this->fmt($list);
 
-        $rate = 0.0;
-        $isNet = (bool) $item->prix_net;
-        $source = 'none';
-        if ($isNet) {
-            $steps[] = 'Article à prix net : aucune remise.';
-        } else {
-            $group = $item->discountGroup;
-            $articleRate = $this->rateFromGroup($group, $tier);
-            $steps[] = $group
-                ? 'Groupe article « ' . $group->name . ' », colonne ' . $tier . ' (' . $this->tierSource($customer) . ') : −' . $this->fmtRate($articleRate) . ' %'
-                : 'Article sans groupe remise : aucune remise de famille.';
-
-            $rate = $articleRate;
-            $source = $articleRate > 0 ? 'article' : 'none';
-
-            $cg = $customer->discountGroup;
-            if ($cg && $cg->type === DiscountGroup::TYPE_CLIENT && $cg->price_mode === 'fixed') {
-                $fixedRate = $this->rateFromGroup($cg, $tier);
-                $steps[] = 'Taux fixe garanti du groupe client « ' . $cg->name . ' » : −' . $this->fmtRate($fixedRate) . ' %';
-                if ($fixedRate > $articleRate) {
-                    $rate = $fixedRate; $source = 'client_fixed';
-                    $steps[] = 'On retient le taux le plus avantageux : −' . $this->fmtRate($rate) . ' % (taux fixe du groupe client). Pas de cumul.';
-                } else {
-                    $steps[] = 'On retient le taux le plus avantageux : −' . $this->fmtRate($rate) . ' % (remise du groupe article). Pas de cumul.';
-                }
-            }
-        }
+        $dr = $this->discountRate($item, $customer, $tier);
+        $rate = $dr['rate']; $source = $dr['source']; $isNet = $dr['prix_net']; $ruleHit = $dr['rule'];
+        foreach ($dr['steps'] as $st) $steps[] = $st;
 
         $net = round($list * (1 - $rate / 100), 2);
 
@@ -157,6 +133,7 @@ class B2bPricingService
             'list_ht'        => $list,
             'rate'           => $rate,
             'rate_source'    => $source,
+            'rule'           => $promoWins ? null : $ruleHit,
             'effective_rate' => $effective,
             'net_ht'         => $net,
             'tva_rate'       => $tva,
@@ -172,6 +149,64 @@ class B2bPricingService
             'margin_percent' => $margin,
             'steps'          => $steps,
         ];
+    }
+
+    private $resolverInst = null;
+    private function resolver()
+    {
+        return $this->resolverInst ?: ($this->resolverInst = new DiscountResolver());
+    }
+
+    /**
+     * Remise % d'un article pour un client (sans promotion ni garde-fou) : prix net -> 0 ; sinon la PLUS AVANTAGEUSE parmi
+     * groupe article (colonne du profil), taux fixe du groupe client et règles de remise du groupe client. Utilisé par le portail ET la vente interne.
+     * @return array rate, source (none|article|client_fixed|rule), prix_net, rule (null|id,name,rate), steps[]
+     */
+    public function discountRate(Item $item, Customer $customer, $tier = null)
+    {
+        $tier = $tier ?: $this->tierFor($customer);
+        $rate = 0.0; $steps = []; $ruleHit = null;
+        $isNet = (bool) $item->prix_net;
+        $source = 'none';
+        if ($isNet) {
+            $steps[] = 'Article à prix net : aucune remise.';
+        } else {
+            $group = $item->discountGroup;
+            $articleRate = $this->rateFromGroup($group, $tier);
+            $steps[] = $group
+                ? 'Groupe article « ' . $group->name . ' », colonne ' . $tier . ' (' . $this->tierSource($customer) . ') : −' . $this->fmtRate($articleRate) . ' %'
+                : 'Article sans groupe remise : aucune remise de famille.';
+
+            $rate = $articleRate;
+            $source = $articleRate > 0 ? 'article' : 'none';
+
+            $cg = $customer->discountGroup;
+            if ($cg && $cg->type === DiscountGroup::TYPE_CLIENT && $cg->price_mode === 'fixed') {
+                $fixedRate = $this->rateFromGroup($cg, $tier);
+                $steps[] = 'Taux fixe garanti du groupe client « ' . $cg->name . ' » : −' . $this->fmtRate($fixedRate) . ' %';
+                if ($fixedRate > $articleRate) {
+                    $rate = $fixedRate; $source = 'client_fixed';
+                    $steps[] = 'On retient le taux le plus avantageux : −' . $this->fmtRate($rate) . ' % (taux fixe du groupe client). Pas de cumul.';
+                } else {
+                    $steps[] = 'On retient le taux le plus avantageux : −' . $this->fmtRate($rate) . ' % (remise du groupe article). Pas de cumul.';
+                }
+            }
+        }
+
+        // Règles de remise du groupe client (famille, marque, fournisseur…) : si l'une est plus avantageuse, elle remplace les autres. Jamais de cumul.
+        if (!$isNet) {
+            $hit = $this->resolver()->best($item, $customer);
+            if ($hit) {
+                $steps[] = 'Règle de remise « ' . $hit['name'] . ' » (groupe client « ' . optional($customer->discountGroup)->name . ' ») : −' . $this->fmtRate($hit['rate']) . ' %';
+                if ($hit['rate'] > $rate) {
+                    $rate = $hit['rate']; $source = 'rule'; $ruleHit = ['id' => $hit['id'], 'name' => $hit['name'], 'rate' => $hit['rate']];
+                    $steps[] = 'On retient la remise la plus avantageuse : −' . $this->fmtRate($rate) . ' % (règle « ' . $hit['name'] . ' »). Pas de cumul.';
+                } else {
+                    $steps[] = 'Cette règle n\'est pas plus avantageuse que la remise déjà retenue (−' . $this->fmtRate($rate) . ' %).';
+                }
+            }
+        }
+        return ['rate' => $rate, 'source' => $source, 'prix_net' => $isNet, 'rule' => $ruleHit, 'steps' => $steps];
     }
 
     /** @var array|null  item_id => [lignes de promotions en cours] (une seule requête par requête HTTP) */

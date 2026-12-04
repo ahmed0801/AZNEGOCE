@@ -619,6 +619,9 @@
 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createItemModal">
     Créer Un Groupe Remise
 </button>
+@if(in_array(Auth::user()->role, ['admin', 'master'], true))
+<a href="{{ route('discount_rules.index') }}" class="btn btn-outline-primary ms-2">Règles de remise par filtres (famille, marque, fournisseur…)</a>
+@endif
 
 <!-- Modal -->
 <!-- Modal Création -->
@@ -648,37 +651,28 @@
                             </select>
                         </div>
 
-                        <div class="mb-3 col-md-12">
-                            <label class="form-label">Mode de remise sur le portail B2B (groupes « Client » uniquement)</label>
-                            <select name="price_mode" class="form-select">
-                                <option value="profile">Profil : on applique la remise du groupe de chaque article</option>
-                                <option value="fixed">Taux fixe garanti : le plus avantageux entre le taux ci-dessous et la remise du groupe de l'article (jamais cumulés)</option>
-                            </select>
-                            <small class="text-muted">En mode « Taux fixe », les remises Générale / Jobber / Professionnel ci-dessous sont les taux garantis ; la colonne utilisée suit le profil tarifaire (ou le type du client).</small>
-                        </div>
-
-                        <div class="mb-3 col-md-12">
-                            <label class="form-label">Profil tarifaire (portail B2B, groupes « Client » uniquement)</label>
+                        <div class="mb-3 col-md-12 gr-cli">
+                            <label class="form-label">Profil tarifaire (facultatif)</label>
                             <select name="price_tier" class="form-select">
                                 <option value="">Suivre le type du client (particulier / jobber / professionnel)</option>
                                 <option value="general">Remise générale des groupes articles</option>
                                 <option value="jobber">Remise Jobber des groupes articles</option>
                                 <option value="professionnel">Remise Professionnel des groupes articles</option>
                             </select>
-                            <small class="text-muted">Détermine quelle colonne de remise du groupe article s'applique à un client de ce groupe sur le portail.</small>
+                            <small class="text-muted">Par défaut, la remise du groupe article suit le type du client. Choisissez un profil pour forcer la colonne utilisée. Les remises par famille, marque ou fournisseur se règlent dans « Règles de remise ».</small>
                         </div>
 
-                        <div class="mb-3 col-md-6">
+                        <div class="mb-3 col-md-6 gr-art">
                             <label for="rate" class="form-label">Remise générale (%)</label>
                             <input type="number" step="0.01" min="0" max="100" class="form-control" name="rate" required>
                         </div>
 
-                        <div class="mb-3 col-md-6">
+                        <div class="mb-3 col-md-6 gr-art">
                             <label for="rate_jobber" class="form-label">Remise Jobber (%)</label>
                             <input type="number" step="0.01" min="0" max="100" class="form-control" name="rate_jobber" value="0" required>
                         </div>
 
-                        <div class="mb-3 col-md-6">
+                        <div class="mb-3 col-md-6 gr-art">
                             <label for="rate_professionnel" class="form-label">Remise Professionnel (%)</label>
                             <input type="number" step="0.01" min="0" max="100" class="form-control" name="rate_professionnel" value="0" required>
                         </div>
@@ -760,9 +754,10 @@
                     <tr>
                         <td>{{ $groupremise->name }}</td>
                         <td><span class="badge {{ ($groupremise->type ?? 'article') === 'client' ? 'bg-info' : 'bg-secondary' }}">{{ ($groupremise->type ?? 'article') === 'client' ? 'Client' : 'Article' }}</span></td>
+                        @if(($groupremise->type ?? 'article') === 'client' && ($groupremise->price_mode ?? 'profile') !== 'fixed')<td colspan="3" class="text-muted">Remises par règles — <a href="{{ route('discount_rules.index', ['group' => $groupremise->id]) }}">gérer</a></td>@else
                         <td>{{ $groupremise->discount_rate }}</td>
                         <td>{{ $groupremise->discount_rate_jobber ?? 0 }}</td>
-            <td>{{ $groupremise->discount_rate_professionnel ?? 0 }}</td>
+            <td>{{ $groupremise->discount_rate_professionnel ?? 0 }}</td>@endif
                         <td>
                             <!-- Modifier -->
 <!-- Modifier -->
@@ -816,38 +811,38 @@
                             </select>
                             <small class="text-muted">Modifiable uniquement tant que le groupe n'est utilisé par aucun article ni client.</small>
                         </div>
-
-                        <div class="mb-3 col-md-12">
-                            <label class="form-label">Mode de remise sur le portail B2B (groupes « Client » uniquement)</label>
-                            <select name="price_mode" class="form-select">
-                                <option value="profile" {{ ($groupremise->price_mode ?? 'profile') !== 'fixed' ? 'selected' : '' }}>Profil : on applique la remise du groupe de chaque article</option>
-                                <option value="fixed" {{ ($groupremise->price_mode ?? 'profile') === 'fixed' ? 'selected' : '' }}>Taux fixe garanti : le plus avantageux entre le taux ci-dessous et la remise du groupe de l'article (jamais cumulés)</option>
-                            </select>
-                            <small class="text-muted">En mode « Taux fixe », les remises Générale / Jobber / Professionnel ci-dessous sont les taux garantis ; la colonne utilisée suit le profil tarifaire (ou le type du client).</small>
+                        @if(($groupremise->price_mode ?? 'profile') === 'fixed')
+                        <div class="mb-3 col-md-12 gr-cli">
+                            <div class="alert alert-warning py-2 mb-0" style="font-size:.85rem">
+                                <input type="hidden" name="price_mode" value="fixed">
+                                <b>Ancien taux fixe encore actif.</b> Ce groupe garantit les remises Générale / Jobber / Professionnel ci-dessous selon le profil du client.
+                                Pour simplifier, créez plutôt une <a href="{{ route('discount_rules.index', ['group' => $groupremise->id]) }}">règle « toute la gamme »</a>, puis mettez les 3 remises à 0.
+                            </div>
                         </div>
+                        @endif
 
-                        <div class="mb-3 col-md-12">
-                            <label class="form-label">Profil tarifaire (portail B2B, groupes « Client » uniquement)</label>
+                        <div class="mb-3 col-md-12 gr-cli">
+                            <label class="form-label">Profil tarifaire (facultatif)</label>
                             <select name="price_tier" class="form-select">
                                 <option value="">Suivre le type du client (particulier / jobber / professionnel)</option>
                                 <option value="general" {{ ($groupremise->price_tier ?? '') === 'general' ? 'selected' : '' }}>Remise générale des groupes articles</option>
                                 <option value="jobber" {{ ($groupremise->price_tier ?? '') === 'jobber' ? 'selected' : '' }}>Remise Jobber des groupes articles</option>
                                 <option value="professionnel" {{ ($groupremise->price_tier ?? '') === 'professionnel' ? 'selected' : '' }}>Remise Professionnel des groupes articles</option>
                             </select>
-                            <small class="text-muted">Détermine quelle colonne de remise du groupe article s'applique à un client de ce groupe sur le portail.</small>
+                            <small class="text-muted">Par défaut, la remise du groupe article suit le type du client. Choisissez un profil pour forcer la colonne utilisée. Les remises par famille, marque ou fournisseur se règlent dans « Règles de remise ».</small>
                         </div>
 
-                        <div class="mb-3 col-md-6">
+                        <div class="mb-3 col-md-6 {{ ($groupremise->price_mode ?? 'profile') === 'fixed' ? '' : 'gr-art' }}">
                             <label class="form-label">Remise générale (%)</label>
                             <input type="number" step="0.01" min="0" max="100" name="rate" class="form-control" value="{{ $groupremise->discount_rate }}" required>
                         </div>
 
-                        <div class="mb-3 col-md-6">
+                        <div class="mb-3 col-md-6 {{ ($groupremise->price_mode ?? 'profile') === 'fixed' ? '' : 'gr-art' }}">
                             <label class="form-label">Remise Jobber (%)</label>
                             <input type="number" step="0.01" min="0" max="100" name="rate_jobber" class="form-control" value="{{ $groupremise->discount_rate_jobber ?? 0 }}" required>
                         </div>
 
-                        <div class="mb-3 col-md-6">
+                        <div class="mb-3 col-md-6 {{ ($groupremise->price_mode ?? 'profile') === 'fixed' ? '' : 'gr-art' }}">
                             <label class="form-label">Remise Professionnel (%)</label>
                             <input type="number" step="0.01" min="0" max="100" name="rate_professionnel" class="form-control" value="{{ $groupremise->discount_rate_professionnel ?? 0 }}" required>
                         </div>
@@ -977,5 +972,19 @@ document.getElementById("searchItemInput").addEventListener("keyup", function() 
 
 
 
-  </body>
+  <script>
+(function () {
+  function sync(form) {
+    var t = form.querySelector('select[name=type]'); if (!t) return;
+    var cli = t.value === 'client';
+    form.querySelectorAll('.gr-art').forEach(function (e) { e.style.display = cli ? 'none' : ''; e.querySelectorAll('input').forEach(function (i) { i.disabled = cli; }); });
+    form.querySelectorAll('.gr-cli').forEach(function (e) { e.style.display = cli ? '' : 'none'; e.querySelectorAll('select,input').forEach(function (i) { i.disabled = !cli; }); });
+  }
+  document.querySelectorAll('form').forEach(function (f) {
+    var t = f.querySelector('select[name=type]'); if (!t) return;
+    t.addEventListener('change', function () { sync(f); }); sync(f);
+  });
+})();
+</script>
+</body>
 </html>

@@ -12,7 +12,7 @@
       <div class="net">{{ number_format($p['net_ht'], 2, ',', ' ') }}<small>€ HT</small></div>
       <div class="ttc">{{ number_format($p['net_ttc'], 2, ',', ' ') }} € TTC</div>
       @if($p['discount'] > 0 && $p['list_ht'] > $p['net_ht'])
-        <div class="was" style="justify-content:flex-start">Tarif public <s>{{ number_format($p['list_ht'], 2, ',', ' ') }} €</s><span class="tag off">−{{ rtrim(rtrim(number_format($p['discount'], 1, ',', ''), '0'), ',') }} %</span></div>
+        <div class="was" style="justify-content:flex-start">Tarif public <s>{{ number_format($p['list_ht'], 2, ',', ' ') }} €</s><span class="tag off"{!! !empty($p['rule']) ? ' title="Votre remise : '.e($p['rule']).'"' : '' !!}>−{{ rtrim(rtrim(number_format($p['discount'], 1, ',', ''), '0'), ',') }} %</span></div>
       @elseif(!empty($p['prix_net']))<div class="was" style="justify-content:flex-start"><span class="tag pn">Prix net</span></div>@endif
       @if(!empty($p['promo']))<div class="was" style="justify-content:flex-start"><span class="tag promo">Promo jusqu'au {{ $p['promo']['ends'] }}</span></div>@endif
     </div>

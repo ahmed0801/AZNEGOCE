@@ -54,6 +54,7 @@ use App\Http\Controllers\VoiceCommandController;
 use App\Http\Controllers\B2bSettingController;
 use App\Http\Controllers\CustomerB2bController;
 use App\Http\Controllers\B2bPricingController;
+use App\Http\Controllers\DiscountRuleController;
 use App\Http\Controllers\EquivalentController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\NegobotController;
@@ -1013,6 +1014,24 @@ Route::get('/equivalents/modele', [EquivalentController::class, 'template'])->na
 Route::get('/radar', [RadarController::class, 'index'])->name('radar.index');
 Route::post('/radar/recalculer', [RadarController::class, 'rebuild'])->middleware('throttle:20,1')->name('radar.rebuild');
 Route::post('/equivalents/indices', [EquivalentController::class, 'hints'])->middleware('throttle:300,1')->name('equivalents.hints');
+
+
+
+// ── Règles de remise par groupe client : à coller dans le groupe « auth » de web.php ──
+// + en haut de web.php :  use App\Http\Controllers\DiscountRuleController;
+Route::get('/remises/regles', [DiscountRuleController::class, 'index'])->name('discount_rules.index');
+Route::post('/remises/regles', [DiscountRuleController::class, 'store'])->name('discount_rules.store');
+Route::post('/remises/regles/estimer', [DiscountRuleController::class, 'estimate'])->middleware('throttle:120,1')->name('discount_rules.estimate');
+Route::get('/remises/regles/simuler', [DiscountRuleController::class, 'simulate'])->middleware('throttle:60,1')->name('discount_rules.simulate');
+Route::get('/remises/regles/clients', [DiscountRuleController::class, 'customers'])->middleware('throttle:120,1')->name('discount_rules.customers');
+Route::put('/remises/regles/{id}', [DiscountRuleController::class, 'update'])->whereNumber('id')->name('discount_rules.update');
+Route::delete('/remises/regles/{id}', [DiscountRuleController::class, 'destroy'])->whereNumber('id')->name('discount_rules.destroy');
+Route::post('/remises/regles/{id}/basculer', [DiscountRuleController::class, 'toggle'])->whereNumber('id')->name('discount_rules.toggle');
+// Vente interne et fiche article (tous les utilisateurs connectés)
+Route::post('/remises/taux', [DiscountRuleController::class, 'rates'])->middleware('throttle:240,1')->name('discount_rules.rates');
+Route::get('/remises/article', [DiscountRuleController::class, 'article'])->middleware('throttle:120,1')->name('discount_rules.article');
+
+
 
 
 

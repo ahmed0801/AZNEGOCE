@@ -202,6 +202,7 @@
 
         .modal-md { max-width: 1000px; }
     </style>
+<script src="{{ asset('assets/js/sales-discount-rules.js') }}"></script>
 </head>
 <body>
     <div class="wrapper sidebar_minimize">
@@ -882,6 +883,7 @@ function recalcAllLines() {
         n++;
     });
     updateGlobalTotals();
+    if (window.azRules && cd) window.azRules.apply($('#lines_body tr'), { customerId: cd.id, fallback: function ($r) { var rr = $r.data('rates'); if (rr) $r.find('.remise').val(discountFor(rr, type).toFixed(2)); }, done: function ($r) { updateLineTotals($r, tva); updatePurchaseMargin($r); updateGlobalTotals(); } });
     return n;
 }
 
@@ -1256,6 +1258,7 @@ function addItemLine(item, opts) {
     updatePurchaseMargin($newRow);
     updateLineTotals($newRow, tvaRate);
     updateGlobalTotals();
+    if (window.azRules && !v && customerId) window.azRules.apply($newRow, { customerId: customerId, done: function ($r) { updateLineTotals($r, tvaRate); updatePurchaseMargin($r); updateGlobalTotals(); } });
 
     if (!restore) {
         $('#search_item').val('');

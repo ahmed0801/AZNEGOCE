@@ -1236,7 +1236,7 @@
                 <tr>
 <td>
     {{ $item->code }}<br>
-    <button type="button" class="js-eqm" data-code="{{ $item->code }}" title="Équivalents de cet article">⇄</button><br>
+    <button type="button" class="js-eqm" data-code="{{ $item->code }}" title="Équivalents de cet article">⇄</button><button type="button" class="dsm-b js-dsm" data-code="{{ $item->code }}" title="Remises par groupe client">%</button><br>
     @if ($item->is_active)
         <span class="badge bg-success badge-very-sm">🟢 actif</span>
     @else
@@ -2074,6 +2074,7 @@ $(document).ready(function() {
 @if(\Illuminate\Support\Facades\Route::has('equivalents.index'))
 <script>window.EQ_CFG = {!! json_encode(['page' => route('equivalents.index'), 'search' => route('equivalents.search'), 'show' => route('equivalents.show'), 'counts' => route('equivalents.counts'), 'link' => route('equivalents.link'), 'unlink' => route('equivalents.unlink')]) !!};</script>
 <script charset="utf-8" src="{{ asset('assets/js/equivalents-modal.js') }}?v=1" defer></script>
+<script charset="utf-8" src="{{ asset('assets/js/discount-modal.js') }}?v=1" defer></script>
 @endif
 </body>
 </html>

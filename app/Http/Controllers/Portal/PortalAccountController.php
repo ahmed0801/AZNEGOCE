@@ -87,6 +87,7 @@ class PortalAccountController extends Controller
             'solde' => (float) ($c->solde ?? 0), 'open' => $open, 'late' => $late, 'nLate' => $nLate, 'nUnpaid' => $unpaid->count(),
             'dnTotal' => $dnTotal, 'dnCount' => $dnCount, 'exposure' => (float) ($c->solde ?? 0) + $dnTotal,
             'invs' => $invs, 'dns' => $dns,
+            'conditions' => ($s->show_prices && $cs->show_prices && $c->discount_group_id) ? (new \App\Services\DiscountResolver())->publicRules($c) : [],
         ]);
     }
 

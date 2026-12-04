@@ -399,6 +399,7 @@ class PortalCatalogService
                     'list_ht'  => $price['list_ht'],
                     'discount' => $price['effective_rate'],
                     'prix_net' => $price['prix_net'],
+                    'rule'     => !empty($price['rule']) ? $price['rule']['name'] : null,
                     'promo'    => !empty($price['promo']) ? [
                         'promo_id' => $price['promo']['promo_id'], 'name' => $price['promo']['name'], 'ends_at' => $price['promo']['ends_at'],
                         'ends' => date('d/m', strtotime($price['promo']['ends_at'])), 'remaining' => $price['promo']['remaining'],
