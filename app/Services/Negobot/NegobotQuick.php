@@ -2,6 +2,9 @@
 
 namespace App\Services\Negobot;
 
+use App\Services\CounterService;
+use App\Services\EquivalentService;
+use App\Services\RadarService;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -30,6 +33,8 @@ class NegobotQuick
             ['cmd' => '/alertes', 'desc' => 'Articles sous le seuil de stock (ou /alertes rupture)'],
             ['cmd' => '/stock ', 'desc' => 'Chercher un article : /stock plaquette clio'],
             ['cmd' => '/article ', 'desc' => 'Fiche complète d\'un article : /article CODE'],
+            ['cmd' => '/comptoir ', 'desc' => 'Mode comptoir : stock, équivalents, à proposer avec (/comptoir CODE @CLIENT)'],
+            ['cmd' => '/equivalent ', 'desc' => 'Équivalents d\'un article : /equivalent CODE'],
         ];
         if ($this->customers()) { $c[] = ['cmd' => '/client ', 'desc' => 'Chercher un client : /client nom ou code']; $c[] = ['cmd' => '/devis', 'desc' => 'Derniers devis']; }
         $c[] = ['cmd' => '/commandes', 'desc' => 'Dernières commandes de vente'];
@@ -37,6 +42,7 @@ class NegobotQuick
         if ($this->customers()) $c[] = ['cmd' => '/factures', 'desc' => 'Dernières factures de vente'];
         if ($this->finance()) { $c[] = ['cmd' => '/impayes', 'desc' => 'Factures non réglées, échues en premier']; $c[] = ['cmd' => '/ca', 'desc' => 'Chiffre d\'affaires : /ca jour | mois | annee']; }
         if ($this->finance() || $this->role === 'preparateur') $c[] = ['cmd' => '/reappro', 'desc' => 'Articles à recommander'];
+        if (\App\Services\RadarService::sectionsFor($this->role)) $c[] = ['cmd' => '/radar', 'desc' => 'Points d\'attention : relances, ruptures, devis, impayés…'];
         $c[] = ['cmd' => '/aide', 'desc' => 'Toutes les commandes'];
         return $c;
     }
@@ -64,6 +70,9 @@ class NegobotQuick
             case 'impayes': case 'impaye': return $this->unpaid();
             case 'ca': return $this->ca($arg);
             case 'reappro': case 'recommander': return $this->reorder();
+            case 'comptoir': case 'c': return (new CounterService($this->role))->run($arg);
+            case 'equivalent': case 'equivalents': case 'eq': return $this->equivalents($arg);
+            case 'radar': return $this->radar();
         }
         return null;
     }
@@ -224,6 +233,41 @@ class NegobotQuick
         return "### À recommander\n" . $this->table($rows) . "\n_" . (isset($r['note']) ? $r['note'] : '') . '_';
     }
 
+    private function equivalents($arg)
+    {
+        if ($arg === '') return "Indiquez le code : `/equivalent CODE`.";
+        $svc = new EquivalentService(); $it = $svc->find($arg);
+        if (!$it) return $this->searchArticles($arg);
+        $eq = $svc->listFor($it->code);
+        if (!$eq) return "Aucun équivalent enregistré pour **" . $it->code . "**. Ajoutez-en sur `/equivalents?code=" . $it->code . "`.";
+        $rows = array_map(function ($e) { return ['code' => $e['code'], 'designation' => $e['name'], 'marque' => $e['brand'], 'stock' => $e['stock'], 'prix_vente_ht' => $this->role === 'preparateur' ? null : $e['price']]; }, array_slice($eq, 0, 12));
+        if ($this->role === 'preparateur') return "### Équivalents de " . $it->code . "\n" . $this->table($rows, ['code', 'designation', 'marque', 'stock']);
+        return "### Équivalents de " . $it->code . ' — ' . $it->name . "\n" . $this->table($rows);
+    }
+
+    private function radar()
+    {
+        $svc = new RadarService();
+        try { $snap = $svc->snapshot(); } catch (\Throwable $e) { return "⚠️ Le Radar n'a pas pu être calculé."; }
+        if (!$snap) return "⚠️ Le Radar n'est pas encore installé (migration `radar_snapshots`).";
+        $f = RadarService::filterFor($snap, $this->role);
+        $titles = RadarService::sectionsFor($this->role);
+        $o = "### Radar — mis à jour " . date('d/m H:i', strtotime($f['built_at'])) . "\nVue complète : `/radar` dans le menu ou page **Radar**.\n";
+        foreach ($f['sections'] as $k => $sec) {
+            $o .= "\n**" . $titles[$k] . "** : " . (int) $sec['count'] . (isset($sec['total']) && $this->finance() ? ' (' . $this->cell($sec['total']) . ' € TTC)' : '') . (isset($sec['value']) && $this->finance() ? ' (' . $this->cell($sec['value']) . ' € immobilisés)' : '') . "\n";
+            $top = array_slice($sec['rows'], 0, 3);
+            foreach ($top as $r) {
+                if ($k === 'relance') $o .= '- ' . $r['code'] . ' ' . $r['name'] . ' — dernière commande il y a ' . $r['days'] . " j\n";
+                elseif ($k === 'ruptures') $o .= '- ' . $r['code'] . ' ' . $r['name'] . ' — ' . $this->cell($r['stock']) . ' en stock, ' . $this->cell($r['days_left']) . " j de couverture\n";
+                elseif ($k === 'devis') $o .= '- ' . $r['num'] . ' ' . $r['name'] . ' — il y a ' . $r['days'] . " j\n";
+                elseif ($k === 'impayes') $o .= '- ' . $r['num'] . ' ' . $r['name'] . ' — ' . $r['days'] . " j de retard\n";
+                elseif ($k === 'marge') $o .= '- ' . $r['code'] . ' ' . $r['name'] . ' — marge ' . $this->cell($r['marge']) . " %\n";
+                elseif ($k === 'dormant') $o .= '- ' . $r['code'] . ' ' . $r['name'] . ' — ' . $this->cell($r['qty']) . " en stock sans vente\n";
+            }
+        }
+        return $o;
+    }
+
     // ─────────── pastilles d'alerte du bouton flottant (sans IA, cache 5 min) ───────────
     public function pulse()
     {
@@ -240,6 +284,13 @@ class NegobotQuick
             $d = $this->tools->run('list_documents', ['type' => 'devis', 'from' => date('Y-m-d'), 'limit' => 1]);
             if (!isset($d['error']) && (int) $d['total_correspondant'] > 0) $items[] = ['label' => 'devis créé(s) aujourd\'hui', 'n' => (int) $d['total_correspondant'], 'tone' => 'info', 'cmd' => '/devis'];
         }
+        try {
+            $pk = (new RadarService())->peek();
+            if ($pk) {
+                $f = RadarService::filterFor($pk, $this->role); $lab = ['relance' => 'client(s) à relancer', 'ruptures' => 'rupture(s) prévisible(s)', 'devis' => 'devis sans suite'];
+                foreach (['ruptures', 'relance', 'devis'] as $k) if (isset($f['sections'][$k]) && (int) $f['sections'][$k]['count'] > 0) $items[] = ['label' => $lab[$k], 'n' => (int) $f['sections'][$k]['count'], 'tone' => $k === 'ruptures' ? 'bad' : 'info', 'cmd' => '/radar'];
+            }
+        } catch (\Throwable $e) {}
         try { Cache::put($roleKey, $items, 300); } catch (\Throwable $e) {}
         return $items;
     }

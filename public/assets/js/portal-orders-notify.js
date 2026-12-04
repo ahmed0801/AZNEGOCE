@@ -138,10 +138,13 @@
 (function () {
     function add() {
         var ul = document.querySelector('#stock .nav-collapse');
-        if (!ul || ul.querySelector('a[href="/inventaires"]')) return;
-        var li = document.createElement('li');
-        li.innerHTML = '<a href="/inventaires"><span class="sub-item">Inventaires</span></a>';
-        ul.appendChild(li);
+        if (!ul) return;
+        [['/inventaires', 'Inventaires'], ['/equivalents', 'Équivalents'], ['/radar', 'Radar']].forEach(function (l) {
+            if (ul.querySelector('a[href="' + l[0] + '"]')) return;
+            var li = document.createElement('li');
+            li.innerHTML = '<a href="' + l[0] + '"><span class="sub-item">' + l[1] + '</span></a>';
+            ul.appendChild(li);
+        });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
 })();

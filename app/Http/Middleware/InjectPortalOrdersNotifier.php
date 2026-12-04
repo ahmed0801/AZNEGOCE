@@ -34,7 +34,7 @@ class InjectPortalOrdersNotifier
             $html = $response->getContent();
             if (!is_string($html) || stripos($html, '</body>') === false) return $response;
 
-            $tag = ($noBell || strpos($html, 'portal-orders-notify.js') !== false) ? '' : '<script charset="utf-8" src="' . e(asset('assets/js/portal-orders-notify.js')) . '?v=6" defer data-feed="' . e(route('b2b.orders.count')) . '" data-page="' . e(route('b2b.orders')) . '" data-qfeed="' . e(route('b2b.quotes.count')) . '" data-qpage="' . e(route('b2b.quotes')) . '"></script>';
+            $tag = ($noBell || strpos($html, 'portal-orders-notify.js') !== false) ? '' : '<script charset="utf-8" src="' . e(asset('assets/js/portal-orders-notify.js')) . '?v=7" defer data-feed="' . e(route('b2b.orders.count')) . '" data-page="' . e(route('b2b.orders')) . '" data-qfeed="' . e(route('b2b.quotes.count')) . '" data-qpage="' . e(route('b2b.quotes')) . '"></script>';
             // Bulle NEGOBOT (assistant IA) : seulement si la clé API est configurée, et pas pour le livreur
             if ((string) config('negobot.api_key') !== '' && \Illuminate\Support\Facades\Route::has('negobot.page') && Auth::user()->role !== 'livreur' && strpos($html, 'negobot-widget.js') === false) {
                 $tag .= '<script charset="utf-8" src="' . e(asset('assets/js/negobot-widget.js')) . '?v=2" data-url="' . e(route('negobot.page', [], false)) . '"' . (\Illuminate\Support\Facades\Route::has('negobot.pulse') ? ' data-pulse="' . e(route('negobot.pulse', [], false)) . '"' : '') . ' defer></script>';

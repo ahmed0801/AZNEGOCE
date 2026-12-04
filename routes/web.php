@@ -54,6 +54,7 @@ use App\Http\Controllers\VoiceCommandController;
 use App\Http\Controllers\B2bSettingController;
 use App\Http\Controllers\CustomerB2bController;
 use App\Http\Controllers\B2bPricingController;
+use App\Http\Controllers\EquivalentController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\NegobotController;
 use App\Http\Controllers\Portal\PortalAuthController;
@@ -72,6 +73,7 @@ use App\Http\Controllers\PortalPilotageController;
 use App\Http\Controllers\PortalPromotionAdminController;
 use App\Http\Controllers\PortalQuoteAdminController;
 use App\Http\Controllers\PreparateurController;
+use App\Http\Controllers\RadarController;
 use App\Models\Arrivage;
 use App\Models\Brand;
 use App\Models\Invoice;
@@ -983,6 +985,26 @@ Route::post('/negobot/ask', [NegobotController::class, 'ask'])->middleware('thro
 Route::redirect('/voice', '/negobot');
 Route::get('/negobot/pulse', [NegobotController::class, 'pulse'])->middleware('throttle:30,1')->name('negobot.pulse');
 Route::post('/negobot/quick', [NegobotController::class, 'quick'])->middleware('throttle:60,1')->name('negobot.quick');
+
+
+// ── Équivalents d'articles, Radar : à coller dans le groupe « auth » de web.php ──
+// + en haut de web.php :
+//   use App\Http\Controllers\EquivalentController;
+//   use App\Http\Controllers\RadarController;
+Route::get('/equivalents', [EquivalentController::class, 'index'])->name('equivalents.index');
+Route::get('/equivalents/recherche', [EquivalentController::class, 'search'])->middleware('throttle:240,1')->name('equivalents.search');
+Route::get('/equivalents/article', [EquivalentController::class, 'show'])->middleware('throttle:240,1')->name('equivalents.show');
+Route::post('/equivalents/compteurs', [EquivalentController::class, 'counts'])->middleware('throttle:120,1')->name('equivalents.counts');
+Route::post('/equivalents/lier', [EquivalentController::class, 'link'])->middleware('throttle:120,1')->name('equivalents.link');
+Route::post('/equivalents/delier', [EquivalentController::class, 'unlink'])->middleware('throttle:120,1')->name('equivalents.unlink');
+Route::get('/equivalents/suggestions', [EquivalentController::class, 'suggest'])->middleware('throttle:6,1')->name('equivalents.suggest');
+Route::post('/equivalents/suggestions', [EquivalentController::class, 'applySuggestions'])->middleware('throttle:20,1')->name('equivalents.apply');
+Route::post('/equivalents/import', [EquivalentController::class, 'import'])->middleware('throttle:10,1')->name('equivalents.import');
+Route::get('/equivalents/modele', [EquivalentController::class, 'template'])->name('equivalents.template');
+Route::get('/radar', [RadarController::class, 'index'])->name('radar.index');
+Route::post('/radar/recalculer', [RadarController::class, 'rebuild'])->middleware('throttle:6,1')->name('radar.rebuild');
+
+
 
 
 

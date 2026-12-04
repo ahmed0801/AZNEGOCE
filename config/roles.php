@@ -13,7 +13,7 @@ return [
         'home'   => 'preparateur.home',
         'strict' => (bool) env('PREPARATEUR_STRICT', false),
         'allow'  => [
-            'preparateur.*', 'negobot.*',
+            'preparateur.*', 'negobot.*', 'equivalents.index', 'equivalents.search', 'equivalents.show', 'equivalents.counts', 'radar.index', 'radar.rebuild',
             // Achats : consulter / traiter les commandes fournisseurs et les réceptionner
             'purchases.*', 'purchase_docs.*', 'receptions.*',
             // Ventes : commandes à préparer et bons de livraison (préparation, pointage, expédition)
