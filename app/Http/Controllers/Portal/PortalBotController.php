@@ -25,11 +25,26 @@ class PortalBotController extends Controller
 
     public function ask(Request $request)
     {
+        try {
+            return $this->run($request);
+        } catch (\Throwable $e) {
+            \Log::error('[negobot-portail] ' . get_class($e) . ' : ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+            return response()->json(['ok' => true, 'via' => 'error', 'cards' => [], 'chips' => [],
+                'answer' => "Je n'ai pas pu traiter cette demande pour le moment. Contactez-nous ou faites une demande de devis depuis le portail." . (config('app.debug') ? "\n\n`" . get_class($e) . ' : ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')`' : '')]);
+        }
+    }
+
+    private function run(Request $request)
+    {
         if (!config('negobot.portal_enabled', true)) return response()->json(['ok' => false, 'message' => "L'assistant est indisponible."], 404);
         $u = $request->attributes->get('portal_user');
         $cs = $request->attributes->get('portal_customer_settings');
         $s = $request->attributes->get('portal_settings');
-        if (!$u || !$cs || !$s || $s->quotesOnly()) return response()->json(['ok' => false, 'message' => "L'assistant est indisponible."], 404);
+        if (!$u || !$cs || !$s) {
+            \Log::warning("[negobot-portail] route hors du groupe PortalAuth : la session du portail n'est pas chargée (voir routes/portal_assistant_routes.php.txt).");
+            return response()->json(['ok' => true, 'via' => 'error', 'cards' => [], 'chips' => [], 'answer' => "L'assistant n'est pas correctement installé (route hors du groupe PortalAuth)."]);
+        }
+        if ($s->quotesOnly()) return response()->json(['ok' => true, 'via' => 'off', 'cards' => [], 'chips' => [], 'answer' => "L'assistant est indisponible sur ce portail."]);
 
         $message = trim(mb_substr(strip_tags((string) $request->input('message', '')), 0, 300));
         if ($message === '') return response()->json(['ok' => false, 'message' => 'Message vide.'], 422);

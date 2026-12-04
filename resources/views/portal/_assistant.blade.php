@@ -117,7 +117,7 @@
         return r.json();
       })
       .then(function (j) {
-        typing(false); var a = (j && j.answer) || "Je n'ai pas pu répondre. Réessayez.";
+        typing(false); var a = (j && (j.answer || j.message)) || "Je n'ai pas pu répondre. Réessayez.";
         bubble('bot', md(a)); cards(j.cards); chips(j.chips);
         hist.push({role: 'assistant', content: a.slice(0, 500)}); save();
       })
