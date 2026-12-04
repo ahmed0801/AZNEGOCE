@@ -997,14 +997,13 @@ Route::get('/equivalents/article', [EquivalentController::class, 'show'])->middl
 Route::post('/equivalents/compteurs', [EquivalentController::class, 'counts'])->middleware('throttle:120,1')->name('equivalents.counts');
 Route::post('/equivalents/lier', [EquivalentController::class, 'link'])->middleware('throttle:120,1')->name('equivalents.link');
 Route::post('/equivalents/delier', [EquivalentController::class, 'unlink'])->middleware('throttle:120,1')->name('equivalents.unlink');
-Route::get('/equivalents/suggestions', [EquivalentController::class, 'suggest'])->middleware('throttle:6,1')->name('equivalents.suggest');
-Route::post('/equivalents/suggestions', [EquivalentController::class, 'applySuggestions'])->middleware('throttle:20,1')->name('equivalents.apply');
+Route::get('/equivalents/suggestions', [EquivalentController::class, 'suggest'])->middleware('throttle:30,1')->name('equivalents.suggest');
+Route::post('/equivalents/suggestions', [EquivalentController::class, 'applySuggestions'])->middleware('throttle:60,1')->name('equivalents.apply');
 Route::post('/equivalents/import', [EquivalentController::class, 'import'])->middleware('throttle:10,1')->name('equivalents.import');
 Route::get('/equivalents/modele', [EquivalentController::class, 'template'])->name('equivalents.template');
 Route::get('/radar', [RadarController::class, 'index'])->name('radar.index');
-Route::post('/radar/recalculer', [RadarController::class, 'rebuild'])->middleware('throttle:6,1')->name('radar.rebuild');
+Route::post('/radar/recalculer', [RadarController::class, 'rebuild'])->middleware('throttle:20,1')->name('radar.rebuild');
 Route::post('/equivalents/indices', [EquivalentController::class, 'hints'])->middleware('throttle:300,1')->name('equivalents.hints');
-
 
 
 
