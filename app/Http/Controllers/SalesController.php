@@ -1572,11 +1572,19 @@ public function validateOrder($id)
 
         if ($request->filled('query')) {
             $searchTerm = $request->query('query');
-            $query->where(function ($q) use ($searchTerm) {
-                $q->Where('code', 'like', $searchTerm . '%')   // match "1234."
-                  ->orWhere('name', 'like',$searchTerm . '%');
+            $searchTerm = trim((string) $searchTerm);
+            if (mb_strlen($searchTerm) < 4) {
+                // 1 à 3 caractères : correspondance EXACTE (code ou code-barres) -> index, quelques lignes au plus, aucune explosion de résultats
+                $query->where(function ($q) use ($searchTerm) {
+                    $q->where('code', $searchTerm)->orWhere('barcode', $searchTerm);
+                });
+            } else {
+                $query->where(function ($q) use ($searchTerm) {
+                    $q->Where('code', 'like', $searchTerm . '%')   // match "1234."
+                      ->orWhere('name', 'like',$searchTerm . '%');
 
-            });
+                });
+            }
         }
         if ($request->filled('brand_id')) {
             $query->where('brand_id', $request->input('brand_id'));

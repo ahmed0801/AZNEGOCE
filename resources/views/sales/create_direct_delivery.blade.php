@@ -1275,7 +1275,7 @@ function runSearch() {
     searchTimerPending = false;
     var p = searchParams();
     if (searchXhr) { searchXhr.abort(); searchXhr = null; }
-    if (p.query.length < 4 && !p.category_id && !p.subcategory_id) {
+    if (p.query.length < 3 && !p.category_id && !p.subcategory_id) {
         resetResults(); resetFacets(); return;
     }
     var seq = ++searchSeq;
@@ -1371,7 +1371,7 @@ $('#search_item').on('keydown', function (e) {
         e.preventDefault();
         if (searchTimerPending || searchXhr) { pendingEnter = true; scheduleSearch(true); return; }   // saisie rapide / scanner : on attend les résultats
         if (!$items.length) {
-            if (($('#search_item').val() || '').trim().length >= 4) { pendingEnter = true; scheduleSearch(true); }
+            if (($('#search_item').val() || '').trim().length >= 3) { pendingEnter = true; scheduleSearch(true); }
             return;
         }
         $items.eq(activeIdx >= 0 ? activeIdx : 0).trigger('click');
