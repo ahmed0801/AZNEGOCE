@@ -139,7 +139,7 @@
     function add() {
         var ul = document.querySelector('#stock .nav-collapse');
         if (!ul) return;
-        [['/inventaires', 'Inventaires'], ['/equivalents', 'Équivalents'], ['/radar', 'Radar']].forEach(function (l) {
+        [['/inventaires', 'Inventaires'], ['/equivalents', 'Équivalents'], ['/radar', 'Radar'], ['/stock/integration', 'Intégration stock']].forEach(function (l) {
             if (ul.querySelector('a[href="' + l[0] + '"]')) return;
             var li = document.createElement('li');
             li.innerHTML = '<a href="' + l[0] + '"><span class="sub-item">' + l[1] + '</span></a>';

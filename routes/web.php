@@ -76,6 +76,7 @@ use App\Http\Controllers\PortalPromotionAdminController;
 use App\Http\Controllers\PortalQuoteAdminController;
 use App\Http\Controllers\PreparateurController;
 use App\Http\Controllers\RadarController;
+use App\Http\Controllers\StockIntegrationController;
 use App\Models\Arrivage;
 use App\Models\Brand;
 use App\Models\Invoice;
@@ -1031,6 +1032,14 @@ Route::post('/remises/regles/{id}/basculer', [DiscountRuleController::class, 'to
 Route::post('/remises/taux', [DiscountRuleController::class, 'rates'])->middleware('throttle:240,1')->name('discount_rules.rates');
 Route::get('/remises/article', [DiscountRuleController::class, 'article'])->middleware('throttle:120,1')->name('discount_rules.article');
 
+
+
+// ── Intégration stock : à coller dans le groupe « auth » de web.php ──
+Route::get('/stock/integration', [StockIntegrationController::class, 'index'])->name('stock_integration.index');
+Route::get('/stock/integration/modele', [StockIntegrationController::class, 'template'])->name('stock_integration.template');
+Route::post('/stock/integration/apercu', [StockIntegrationController::class, 'preview'])->middleware('throttle:20,1')->name('stock_integration.preview');
+Route::post('/stock/integration/appliquer', [StockIntegrationController::class, 'apply'])->middleware('throttle:10,1')->name('stock_integration.apply');
+Route::post('/stock/integration/{id}/annuler', [StockIntegrationController::class, 'cancel'])->whereNumber('id')->middleware('throttle:10,1')->name('stock_integration.cancel');
 
 
 

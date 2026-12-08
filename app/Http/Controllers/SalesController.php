@@ -1575,14 +1575,17 @@ public function validateOrder($id)
             $searchTerm = trim((string) $searchTerm);
             if (mb_strlen($searchTerm) < 4) {
                 // 1 à 3 caractères : correspondance EXACTE (code ou code-barres) -> index, quelques lignes au plus, aucune explosion de résultats
-                $query->where(function ($q) use ($searchTerm) {
+                $normQ = \App\Services\RefNormalizer::ready() ? \App\Services\RefNormalizer::norm($searchTerm) : '';
+                $query->where(function ($q) use ($searchTerm, $normQ) {
                     $q->where('code', $searchTerm)->orWhere('barcode', $searchTerm);
+                    if ($normQ !== '') $q->orWhere('code_norm', $normQ);          // « 111 02 » = « 111-02 » : références normalisées
                 });
             } else {
-                $query->where(function ($q) use ($searchTerm) {
+                $normQ = \App\Services\RefNormalizer::ready() ? \App\Services\RefNormalizer::norm($searchTerm) : '';
+                $query->where(function ($q) use ($searchTerm, $normQ) {
                     $q->Where('code', 'like', $searchTerm . '%')   // match "1234."
                       ->orWhere('name', 'like',$searchTerm . '%');
-
+                    if (mb_strlen($normQ) >= 4) $q->orWhere('code_norm', 'like', $normQ . '%');   // préfixe indexé, sans espaces ni tirets
                 });
             }
         }

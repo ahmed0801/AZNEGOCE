@@ -264,6 +264,7 @@
                             <li><a href="/articles"><span class="sub-item">Articles</span></a></li>
                             <li><a href="/planification-tournee"><span class="sub-item">Suivi Livraisons</span></a></li>
                             <li><a href="/inventaires"><span class="sub-item">Inventaires</span></a></li>
+                            @if(in_array(Auth::user()->role, ['admin', 'master'], true))<li><a href="/stock/integration"><span class="sub-item">Intégration stock</span></a></li>@endif
                         </ul>
                     </div>
                 </li>
