@@ -1,6 +1,5 @@
 <?php
 
-use App\Services\RefNormalizer;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -10,10 +9,18 @@ class StockIntegration extends Migration
 {
     public function up()
     {
-        if (!Schema::hasColumn('items', 'code_norm')) {
-            Schema::table('items', function (Blueprint $t) { $t->string('code_norm', 80)->nullable()->index(); });
+        // code_norm = colonne CALCULÉE par MySQL (voir migration du portail) : on ne l'écrit jamais. Absente (vieux MySQL) : on la crée avec la même formule.
+        try {
+            if (!Schema::hasColumn('items', 'code_norm')) {
+                $e = "COALESCE(code,'')";
+                foreach ([' ', '-', '.', '/', '_'] as $ch) $e = "REPLACE($e,'$ch','')";
+                DB::statement('ALTER TABLE items ADD COLUMN code_norm VARCHAR(255) GENERATED ALWAYS AS (UPPER(' . $e . ')) STORED');
+            }
+            $has = DB::select("SELECT COUNT(*) c FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'items' AND column_name = 'code_norm'");
+            if (!$has || (int) $has[0]->c === 0) DB::statement('ALTER TABLE items ADD INDEX items_code_norm_idx (code_norm(100))');   // accélère la recherche par référence
+        } catch (\Throwable $e) {
+            echo "ATTENTION : index/colonne code_norm non créés (" . $e->getMessage() . ")\n";
         }
-        RefNormalizer::backfill();
 
         if (!Schema::hasTable('stock_integrations')) {
             Schema::create('stock_integrations', function (Blueprint $t) {
@@ -53,6 +60,5 @@ class StockIntegration extends Migration
     {
         Schema::dropIfExists('stock_integration_lines');
         Schema::dropIfExists('stock_integrations');
-        if (Schema::hasColumn('items', 'code_norm')) Schema::table('items', function (Blueprint $t) { $t->dropColumn('code_norm'); });
     }
 }

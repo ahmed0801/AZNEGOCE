@@ -40,8 +40,10 @@ class StockIntegrationService
 
     private static function hkey($h)
     {
-        $s = RefNormalizer::norm($h);
-        return strtolower($s);
+        $s = trim((string) $h);
+        if (function_exists('transliterator_transliterate')) { $t = @transliterator_transliterate('Any-Latin; Latin-ASCII', $s); if (is_string($t) && $t !== '') $s = $t; }
+        elseif (function_exists('iconv')) { $t = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s); if (is_string($t) && $t !== '') $s = $t; }
+        return strtolower(preg_replace('/[^A-Za-z0-9]/', '', $s));
     }
 
     /** Transforme les lignes brutes (première ligne = en-têtes) en lignes associatives. Retourne [rows, erreur|null]. */
@@ -79,7 +81,7 @@ class StockIntegrationService
         $create = !empty($opts['create']); $prices = !empty($opts['prices']);
         $defaultStore = (int) $opts['store_id'];
 
-        $stores = []; foreach (Store::all(['id', 'name']) as $s) $stores[RefNormalizer::norm($s->name)] = $s;
+        $stores = []; foreach (Store::all(['id', 'name']) as $s) $stores[self::hkey($s->name)] = $s;
         $storesById = []; foreach ($stores as $s) $storesById[$s->id] = $s;
 
         // 1) clés de référence, puis articles correspondants (une requête par paquet de 500)
@@ -109,7 +111,7 @@ class StockIntegrationService
             // magasin
             $storeLabel = RefNormalizer::text($r['magasin']);
             if ($storeLabel !== '') {
-                $sk = RefNormalizer::norm($storeLabel);
+                $sk = self::hkey($storeLabel);
                 if (!isset($stores[$sk])) { $err('Magasin inconnu « ' . mb_substr($storeLabel, 0, 40) . ' »'); continue; }
                 $store = $stores[$sk];
             } else {

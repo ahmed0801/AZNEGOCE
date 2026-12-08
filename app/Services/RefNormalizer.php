@@ -6,24 +6,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Référence « normalisée » : majuscules, sans accents, uniquement lettres et chiffres.
- * « 111-02-2227 », « 111 02 2227 » et « 1110222 27 » donnent la même clé « 111022227 ».
- * La clé est stockée dans items.code_norm (indexée) : retrouver un article par référence ne dépend plus des espaces, tirets, points ou de la casse.
+ * Référence « normalisée », IDENTIQUE à la colonne items.code_norm (calculée par MySQL) :
+ * majuscules, sans espaces, tirets, points, barres ni tirets bas. « 111-02-2227 », « 111 02 2227 » et « 111.02.2227 » donnent « 111022227 ».
+ * La colonne est générée par MySQL : on ne l'écrit jamais, on ne fait que la lire (comparaison).
  */
 class RefNormalizer
 {
     public static function norm($v)
     {
-        $s = self::text($v);
-        if ($s === '') return '';
-        if (function_exists('transliterator_transliterate')) {
-            $t = @transliterator_transliterate('Any-Latin; Latin-ASCII', $s);
-            if (is_string($t) && $t !== '') $s = $t;
-        } elseif (function_exists('iconv')) {
-            $t = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
-            if (is_string($t) && $t !== '') $s = $t;
-        }
-        return mb_substr(preg_replace('/[^A-Z0-9]/', '', strtoupper($s)), 0, 80);
+        return mb_substr(mb_strtoupper(str_replace([' ', '-', '.', '/', '_'], '', self::text($v))), 0, 255);
     }
 
     /** Texte d'une cellule : les nombres Excel (111022227 ou 1.11022227E+8) redeviennent des chiffres sans notation scientifique. */
@@ -47,15 +38,6 @@ class RefNormalizer
         return self::$ready;
     }
 
-    /** Remplit code_norm des articles où il manque (nouveaux articles insérés sans passer par le modèle). Retourne le nombre corrigé. */
-    public static function backfill($max = 200000)
-    {
-        $n = 0;
-        while ($n < $max) {
-            $rows = DB::table('items')->whereNull('code_norm')->orderBy('id')->limit(1000)->get(['id', 'code']);
-            if ($rows->isEmpty()) break;
-            foreach ($rows as $r) { DB::table('items')->where('id', $r->id)->update(['code_norm' => self::norm($r->code) ?: '-']); $n++; }
-        }
-        return $n;
-    }
+    /** Conservé pour compatibilité : code_norm est calculée par MySQL, rien à remplir. */
+    public static function backfill($max = 0) { return 0; }
 }
