@@ -80,7 +80,7 @@
     sel.addEventListener('click', function () {
         var s = selText; sel.style.display = 'none';
         var code = /^[A-Za-z0-9][A-Za-z0-9\-_. \/]{2,30}$/.test(s) && !/\s{2,}/.test(s) && s.split(' ').length <= 3;
-        toggle(true); post({ type: 'nb:ask', text: code ? 'Donne-moi toutes les infos sur « ' + s + ' » (article, client ou document).' : 'Que peux-tu me dire sur « ' + s + ' » ?', send: code });
+        toggle(true); post({ type: 'nb:ask', text: code ? '/info ' + s : 'Que peux-tu me dire sur « ' + s + ' » ?', send: code });
     });
 
     // Pastille d'alertes (calcul côté serveur, sans IA)

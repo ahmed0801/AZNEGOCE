@@ -58,6 +58,7 @@ class NegobotService
             . "9bis. Si un article demandé est en rupture ou insuffisant, appelle get_article et propose ses équivalents EN STOCK (code, marque, prix, stock) ; s'il n'a aucun équivalent enregistré, dis-le et indique la page /equivalents. Les commandes rapides (/comptoir, /radar, /briefing, /alertes…) existent : suggère-les pour des consultations simples.\n"
             . "9. Économise le quota : appelle un outil seulement s'il apporte une donnée utile, jamais le même deux fois ; privilégie une réponse en un seul tour d'outils.\n"
             . ($this->ctx !== '' ? "10. " . $this->ctx . "\n" : '')
+            . "10bis. Un nom ou une référence isolé (ex. « NISSENS ») peut être un article, un client, une MARQUE, un FOURNISSEUR ou un document : appelle d'abord l'outil lookup (un seul appel couvre marques, fournisseurs, articles et clients). Si lookup est vide, utilise web_search avant de conclure ; ne réponds jamais « introuvable » après un seul essai. Distingue clairement ce qui vient de NOTRE ERP et ce qui vient d'internet.\n"
             . "11. Hors métier (pièces auto, gestion commerciale, ERP) : réponds brièvement si c'est anodin, sinon recentre poliment.";
     }
 

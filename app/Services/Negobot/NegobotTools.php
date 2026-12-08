@@ -36,6 +36,10 @@ class NegobotTools
 
         $defs[] = ['name' => 'search_articles', 'description' => "Cherche des articles du catalogue par code, désignation, code-barres ou référence TecDoc (plusieurs mots = tous doivent correspondre). Renvoie code, désignation, marque, famille, prix de vente HT, stock total, emplacement.",
             'input_schema' => $obj(['query' => $s('string', 'Mots à chercher, ex: « plaquette frein clio » ou « 04465-02 »'), 'in_stock_only' => $s('boolean', 'Ne garder que les articles en stock'), 'limit' => $s('integer', 'Maximum 15')], ['query'])];
+        $defs[] = ['name' => 'lookup', 'description' => "RECHERCHE UNIVERSELLE en UN seul appel : cherche un nom ou une référence à la fois dans les marques, fournisseurs, articles" . ($this->customers() ? ' et clients' : '') . ". À utiliser en premier pour tout terme isolé ou ambigu (ex: « NISSENS », « 111-02-2227 »). Si le résultat est vide, passe à web_search.",
+            'input_schema' => $obj(['query' => $s('string', 'Nom, code ou référence')], ['query'])];
+        $defs[] = ['name' => 'search_brands_suppliers', 'description' => "Cherche une MARQUE ou un FOURNISSEUR par nom ou code (ex: « NISSENS »). Renvoie, pour la marque : nombre d'articles, en stock, stock total, familles principales ; pour le fournisseur : code, coordonnées, nombre d'articles rattachés. À utiliser dès qu'un nom n'est ni un article ni un client.",
+            'input_schema' => $obj(['query' => $s('string', 'Nom ou code de la marque / du fournisseur')], ['query'])];
         $defs[] = ['name' => 'get_article', 'description' => "Fiche détaillée d'un article (code exact ou code-barres) : stock par magasin, seuils, emplacement, équivalences, ventes des 12 derniers mois, derniers mouvements" . ($this->finance() ? ', prix d\'achat et marge.' : '.'),
             'input_schema' => $obj(['code' => $s('string', 'Code article exact, code-barres ou référence TecDoc')], ['code'])];
         $defs[] = ['name' => 'stock_alerts', 'description' => "Articles en alerte de stock : sous le seuil minimum (low), en rupture avec seuil défini (out) ou stock négatif (negative).",
@@ -76,7 +80,7 @@ class NegobotTools
     public function label($name)
     {
         $m = ['search_articles' => 'catalogue', 'get_article' => 'fiche article', 'stock_alerts' => 'alertes de stock', 'search_customers' => 'clients', 'get_customer' => 'fiche client',
-            'list_documents' => 'documents', 'get_document' => 'détail document', 'sales_stats' => 'statistiques de vente', 'unpaid_invoices' => 'impayés', 'reorder_suggestions' => 'réapprovisionnement', 'web_search' => 'recherche web'];
+            'list_documents' => 'documents', 'get_document' => 'détail document', 'sales_stats' => 'statistiques de vente', 'unpaid_invoices' => 'impayés', 'reorder_suggestions' => 'réapprovisionnement', 'web_search' => 'recherche web', 'search_brands_suppliers' => 'marques et fournisseurs', 'lookup' => 'recherche globale'];
         return isset($m[$name]) ? $m[$name] : $name;
     }
 
@@ -97,6 +101,8 @@ class NegobotTools
         try {
             switch ($name) {
                 case 'search_articles': return $this->searchArticles($a);
+                case 'search_brands_suppliers': return $this->searchBrandsSuppliers($a);
+                case 'lookup': return $this->lookup($a);
                 case 'get_article': return $this->getArticle($a);
                 case 'stock_alerts': return $this->stockAlerts($a);
                 case 'search_customers': return $this->need($this->customers()) ?: $this->searchCustomers($a);
@@ -162,18 +168,68 @@ class NegobotTools
     {
         $terms = $this->terms(isset($a['query']) ? $a['query'] : '');
         if (!$terms) return ['error' => 'Requête vide.'];
+        $hasNorm = \App\Services\RefNormalizer::ready();
         $q = DB::table('items')->leftJoin('brands', 'brands.id', '=', 'items.brand_id')->leftJoin('item_categories', 'item_categories.id', '=', 'items.category_id')
-            ->leftJoin('stocks', 'stocks.item_id', '=', 'items.id');
+            ->leftJoin('suppliers', 'suppliers.code', '=', 'items.codefournisseur')->leftJoin('stocks', 'stocks.item_id', '=', 'items.id');
         foreach ($terms as $t) {
-            $l = $this->like($t);
-            $q->where(function ($w) use ($l) { $w->where('items.code', 'like', $l)->orWhere('items.name', 'like', $l)->orWhere('items.barcode', 'like', $l)->orWhere('items.Ref_TecDoc', 'like', $l); });
+            $l = $this->like($t); $n = \App\Services\RefNormalizer::norm($t);
+            // code, désignation, code-barres, TecDoc, MARQUE, FAMILLE, FOURNISSEUR (nom ou code) et référence normalisée (sans espaces ni tirets)
+            $q->where(function ($w) use ($l, $n, $hasNorm, $t) {
+                $w->where('items.code', 'like', $l)->orWhere('items.name', 'like', $l)->orWhere('items.barcode', 'like', $l)->orWhere('items.Ref_TecDoc', 'like', $l)
+                  ->orWhere('brands.name', 'like', $l)->orWhere('item_categories.name', 'like', $l)->orWhere('suppliers.name', 'like', $l)
+                  ->orWhere('items.codefournisseur', trim($t))->orWhere('items.codefournisseur_2', trim($t))->orWhere('items.codefournisseur_3', trim($t));
+                if ($hasNorm && mb_strlen($n) >= 3) $w->orWhere('items.code_norm', 'like', $n . '%');
+            });
         }
         if (!empty($a['in_stock_only'])) $q->havingRaw('COALESCE(SUM(stocks.quantity), 0) > 0');
-        $sel = ['items.id', 'items.code', 'items.name', 'items.sale_price', 'items.location', 'items.is_active', DB::raw('MAX(brands.name) as brand'), DB::raw('MAX(item_categories.name) as category'), DB::raw('COALESCE(SUM(stocks.quantity), 0) as stock')];
+        $sel = ['items.id', 'items.code', 'items.name', 'items.sale_price', 'items.location', 'items.is_active', DB::raw('MAX(brands.name) as brand'), DB::raw('MAX(item_categories.name) as category'), DB::raw('MAX(suppliers.name) as supplier'), DB::raw('COALESCE(SUM(stocks.quantity), 0) as stock')];
         $rows = $q->select($sel)->groupBy('items.id')->orderByRaw('items.code = ? DESC', [trim(implode(' ', $terms))])->orderByRaw('stock DESC')->orderBy('items.code')->limit($this->lim($a, 15))->get();
-        return ['count' => $rows->count(), 'note' => 'Prix de vente HT (tarif public).', 'articles' => $rows->map(function ($r) {
-            return ['code' => $r->code, 'designation' => $r->name, 'marque' => $r->brand, 'famille' => $r->category, 'prix_vente_ht' => $this->n($r->sale_price), 'stock_total' => $this->n($r->stock), 'emplacement' => $r->location, 'actif' => (bool) $r->is_active];
+        $out = ['count' => $rows->count(), 'note' => 'Prix de vente HT (tarif public). La recherche couvre code, désignation, code-barres, TecDoc, marque, famille et fournisseur ; les références sont comparées sans espaces ni tirets.', 'articles' => $rows->map(function ($r) {
+            return ['code' => $r->code, 'designation' => $r->name, 'marque' => $r->brand, 'famille' => $r->category, 'fournisseur' => $r->supplier, 'prix_vente_ht' => $this->n($r->sale_price), 'stock_total' => $this->n($r->stock), 'emplacement' => $r->location, 'actif' => (bool) $r->is_active];
         })->all()];
+        if ($rows->isEmpty()) $out['conseil'] = "Aucun article. Essaie search_brands_suppliers (marque ou fournisseur), search_customers (client), moins de mots, ou web_search si c'est une référence constructeur ou un sujet externe. Ne conclus pas « introuvable » avant d'avoir essayé au moins un de ces outils.";
+        return $out;
+    }
+
+    /** Recherche universelle compacte : marques / fournisseurs + 8 articles + 5 clients, en un seul appel (économise les allers-retours avec le modèle). */
+    private function lookup(array $a)
+    {
+        $t = trim((string) (isset($a['query']) ? $a['query'] : ''));
+        if (mb_strlen($t) < 2) return ['error' => 'Requête trop courte.'];
+        $bs = $this->searchBrandsSuppliers(['query' => $t]); unset($bs['conseil']);
+        $ar = $this->searchArticles(['query' => $t, 'limit' => 8]);
+        $out = ['marques' => $bs['marques'], 'fournisseurs' => $bs['fournisseurs'], 'articles' => isset($ar['articles']) ? $ar['articles'] : [], 'nb_articles_affiches' => isset($ar['count']) ? $ar['count'] : 0];
+        if ($this->customers()) { $cu = $this->searchCustomers(['query' => $t, 'limit' => 5]); $out['clients'] = isset($cu['clients']) ? $cu['clients'] : []; }
+        $empty = !$out['marques'] && !$out['fournisseurs'] && !$out['articles'] && empty($out['clients']);
+        $out['conseil'] = $empty ? "Rien dans l'ERP pour « $t ». Utilise web_search (nom du métier, référence constructeur…) avant de conclure." : "Pour le détail : get_article (code exact), get_customer, ou search_articles avec plus de mots.";
+        return $out;
+    }
+
+    /** Marque et/ou fournisseur par nom ou code : volumes d'articles et de stock (sans prix d'achat), coordonnées réservées aux profils autorisés. */
+    private function searchBrandsSuppliers(array $a)
+    {
+        $t = trim((string) (isset($a['query']) ? $a['query'] : ''));
+        if (mb_strlen($t) < 2) return ['error' => 'Requête trop courte.'];
+        $l = $this->like($t);
+        $stockSql = '(select coalesce(sum(s.quantity),0) from stocks s where s.item_id = items.id)';
+        $res = ['marques' => [], 'fournisseurs' => []];
+        foreach (DB::table('brands')->where('name', 'like', $l)->orderByRaw('name = ? DESC', [$t])->orderBy('name')->limit(5)->get(['id', 'name']) as $b) {
+            $base = DB::table('items')->where('brand_id', $b->id);
+            $cats = DB::table('items')->join('item_categories', 'item_categories.id', '=', 'items.category_id')->where('items.brand_id', $b->id)->select('item_categories.name', DB::raw('COUNT(*) as n'))->groupBy('item_categories.name')->orderByDesc('n')->limit(5)->get();
+            $res['marques'][] = ['marque' => $b->name, 'articles' => (clone $base)->count(), 'articles_actifs' => (clone $base)->where('is_active', 1)->count(),
+                'articles_en_stock' => (clone $base)->whereRaw($stockSql . ' > 0')->count(), 'stock_total' => $this->n((clone $base)->sum(DB::raw($stockSql))),
+                'familles_principales' => $cats->map(function ($c) { return $c->name . ' (' . $c->n . ')'; })->all()];
+        }
+        foreach (DB::table('suppliers')->where(function ($w) use ($l, $t) { $w->where('name', 'like', $l)->orWhere('code', $t); })->orderByRaw('name = ? DESC', [$t])->orderBy('name')->limit(5)->get() as $su) {
+            $base = DB::table('items')->where(function ($w) use ($su) { $w->where('codefournisseur', $su->code)->orWhere('codefournisseur_2', $su->code)->orWhere('codefournisseur_3', $su->code); });
+            $row = ['fournisseur' => $su->name, 'code' => $su->code, 'articles_rattaches' => (clone $base)->count(), 'articles_en_stock' => (clone $base)->whereRaw($stockSql . ' > 0')->count()];
+            if ($this->customers()) { $row['ville'] = $su->city; $row['pays'] = $su->country; $row['telephone'] = $su->phone1; $row['email'] = $su->email; }
+            if ($this->finance()) $row['solde'] = $this->n($su->solde);
+            $res['fournisseurs'][] = $row;
+        }
+        if (!$res['marques'] && !$res['fournisseurs']) $res['conseil'] = "Aucune marque ni fournisseur de ce nom. Essaie search_articles ou, si c'est un nom du métier, web_search.";
+        else $res['conseil'] = "Pour voir les articles de cette marque / de ce fournisseur, appelle search_articles avec son nom (la recherche couvre marque et fournisseur).";
+        return $res;
     }
 
     private function findItem($code)

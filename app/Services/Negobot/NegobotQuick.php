@@ -31,6 +31,7 @@ class NegobotQuick
         $c = [
             ['cmd' => '/briefing', 'desc' => "Le point du jour : alertes, documents récents" . ($this->finance() ? ', impayés, CA' : '')],
             ['cmd' => '/alertes', 'desc' => 'Articles sous le seuil de stock (ou /alertes rupture)'],
+            ['cmd' => '/info ', 'desc' => 'Tout sur un nom ou une référence (marque, fournisseur, article, client) : /info NISSENS'],
             ['cmd' => '/stock ', 'desc' => 'Chercher un article : /stock plaquette clio'],
             ['cmd' => '/article ', 'desc' => 'Fiche complète d\'un article : /article CODE'],
             ['cmd' => '/comptoir ', 'desc' => 'Mode comptoir : stock, équivalents, à proposer avec (/comptoir CODE @CLIENT)'],
@@ -60,6 +61,7 @@ class NegobotQuick
             case 'aide': case 'help': case '?': return $this->help();
             case 'briefing': case 'point': return $this->briefing();
             case 'alertes': case 'alerte': return $this->alerts($arg);
+            case 'info': case 'chercher': case 'cherche': return $this->info($arg);
             case 'stock': case 'articles': case 'recherche': return $this->searchArticles($arg);
             case 'article': case 'ref': return $this->article($arg);
             case 'client': case 'clients': return $this->client($arg);
@@ -150,6 +152,21 @@ class NegobotQuick
         $t = ['low' => 'sous le seuil minimum', 'out' => 'en rupture (seuil défini)', 'negative' => 'à stock négatif'][$k];
         if (empty($r['articles'])) return "✅ Aucun article $t.";
         return "### Articles $t — " . (int) $r['total'] . ((int) $r['total'] > count($r['articles']) ? ' (30 premiers)' : '') . "\n" . $this->table($r['articles']);
+    }
+
+    /** /info X : marques, fournisseurs, articles et clients en une réponse, SANS appel au modèle (aucun quota consommé). */
+    private function info($arg)
+    {
+        if (mb_strlen($arg) < 2) return "Indiquez un nom ou une référence : `/info NISSENS`, `/info 111-02-2227`.";
+        $r = $this->tools->run('lookup', ['query' => $arg]);
+        if ($e = $this->err($r)) return $e;
+        $o = "### « $arg » dans l'ERP\n"; $found = false;
+        if (!empty($r['marques'])) { $found = true; $o .= "\n**Marque**\n" . $this->table(array_map(function ($m) { return ['marque' => $m['marque'], 'articles' => $m['articles'], 'actifs' => $m['articles_actifs'], 'en stock' => $m['articles_en_stock'], 'stock total' => $m['stock_total'], 'familles' => implode(', ', $m['familles_principales'])]; }, $r['marques'])); }
+        if (!empty($r['fournisseurs'])) { $found = true; $o .= "\n**Fournisseur**\n" . $this->table(array_map(function ($f) { return array_diff_key($f, ['solde' => 1]) + (isset($f['solde']) ? ['solde' => $f['solde']] : []); }, $r['fournisseurs'])); }
+        if (!empty($r['articles'])) { $found = true; $o .= "\n**Articles** (" . count($r['articles']) . " premiers)\n" . $this->table($r['articles'], ['code', 'designation', 'marque', 'fournisseur', 'prix_vente_ht', 'stock_total']) . "\nTous les articles : `/stock $arg` · détail : `/article CODE`\n"; }
+        if (!empty($r['clients'])) { $found = true; $o .= "\n**Clients**\n" . $this->table($r['clients'], ['code', 'nom', 'ville', 'tel', 'solde']); }
+        if (!$found) return "Rien dans l'ERP pour « $arg ». Demandez-moi en langage naturel (ex. « cherche « $arg » sur le web ») pour élargir la recherche.";
+        return $o;
     }
 
     private function searchArticles($arg)
