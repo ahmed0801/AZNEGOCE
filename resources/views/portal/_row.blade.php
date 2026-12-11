@@ -1,6 +1,6 @@
 <div class="row" data-id="{{ $r['id'] }}">
   <div class="info">
-    <div class="ref">{{ $r['code'] }}</div>
+    <div class="ref">{{ $r['code'] }}@if(!empty($r['ref_appel'])) <small style="font-weight:600;opacity:.75" title="Référence d'appel">↪ {{ $r['ref_appel'] }}</small>@endif</div>
     <div class="nm2">{{ $r['name'] }}</div>
     <div class="meta">
       @if($r['brand'])<span class="br">{{ $r['brand'] }}</span>@endif

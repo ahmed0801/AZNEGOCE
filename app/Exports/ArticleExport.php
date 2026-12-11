@@ -86,6 +86,7 @@ class ArticleExport implements FromCollection, WithHeadings
                 'Magasin' => $item->store ? $item->store->name : '',
                 'Emplacement' => $item->location ?? '',
                 'Statut' => $item->is_active ? 'Actif' : 'Bloqué',
+                'Référence d\'appel' => $item->ref_appel ?? '',
             ];
         });
     }
@@ -94,7 +95,7 @@ class ArticleExport implements FromCollection, WithHeadings
     {
         return [
             'Code', 'Nom', 'Marque', 'Famille', 'Sous-famille', 'Prix Achat HT', 'Remise Achat (%)', 'Prix Vente HT', 'Groupe Remise', 'Prix Net',
-            'Fournisseur', 'Code Fournisseur', 'Stock', 'Magasin', 'Emplacement', 'Statut',
+            'Fournisseur', 'Code Fournisseur', 'Stock', 'Magasin', 'Emplacement', 'Statut', 'Référence d\'appel',
         ];
     }
 }

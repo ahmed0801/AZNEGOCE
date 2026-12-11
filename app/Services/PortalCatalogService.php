@@ -103,6 +103,7 @@ class PortalCatalogService
             if ($norm !== '') {
                 if ($this->hasNormColumns()) {
                     $w->orWhere('items.search_refs', 'LIKE', '%' . $this->likeEscape($norm) . '%');
+                    \App\Services\RefNormalizer::appel($w, 'items.ref_appel_norm', $norm, true);   // références d'appel
                 } else {
                     $w->orWhere('items.code', 'LIKE', '%' . $this->likeEscape($q) . '%')
                       ->orWhere('items.Ref_TecDoc', 'LIKE', '%' . $this->likeEscape($q) . '%')
@@ -388,6 +389,7 @@ class PortalCatalogService
                 'code'     => $it->code,
                 'name'     => $it->name,
                 'brand'    => optional($it->brand)->name,
+                'ref_appel' => \App\Services\RefNormalizer::hasAppelCol() && trim((string) $it->ref_appel) !== '' ? trim((string) $it->ref_appel) : null,
                 'category' => optional($it->category)->name,
                 'unit'     => optional($it->unit)->name,
                 // jamais le code fournisseur (identifie vos sources d'achat) : uniquement la référence TecDoc

@@ -30,6 +30,7 @@
 @if(!empty($r['description']))<p style="color:var(--ink2);margin:0 0 16px;white-space:pre-line">{{ $r['description'] }}</p>@endif
 <dl class="dl">
   <dt>Référence</dt><dd class="mono">{{ $r['code'] }}</dd>
+  @if(!empty($r['ref_appel']))<dt>Réf. d'appel</dt><dd class="mono">{{ $r['ref_appel'] }}</dd>@endif
   @if($r['brand'])<dt>Marque</dt><dd>{{ $r['brand'] }}</dd>@endif
   @if($r['category'])<dt>Catégorie</dt><dd>{{ $r['category'] }}</dd>@endif
   @if(!empty($r['tecdoc']))<dt>Réf. TecDoc</dt><dd class="mono">{{ $r['tecdoc'] }}</dd>@endif

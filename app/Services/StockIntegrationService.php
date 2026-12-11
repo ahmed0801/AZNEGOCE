@@ -90,10 +90,17 @@ class StockIntegrationService
             $k = RefNormalizer::norm($r['reference']); if ($k !== '') $norms[$k] = true;
             $t = RefNormalizer::text($r['reference']); if (preg_match('/^\d{8,14}$/', $t)) $digits[$t] = true;
         }
-        $byNorm = []; $byBarcode = [];
+        $byNorm = []; $byBarcode = []; $byAppel = [];
         $cols = ['id', 'code', 'name', 'code_norm', 'barcode', 'cost_price', 'sale_price', 'prix_net', 'is_active'];
         foreach (array_chunk(array_map('strval', array_keys($norms)), 500) as $ch) foreach (Item::whereIn('code_norm', $ch)->get($cols) as $it) $byNorm[$it->code_norm][] = $it;
         foreach (array_chunk(array_map('strval', array_keys($digits)), 500) as $ch) foreach (Item::whereIn('barcode', $ch)->get($cols) as $it) $byBarcode[$it->barcode][] = $it;
+
+        // références d'appel (seulement celles qui ne correspondent à aucun article) : on lit une fois les articles qui en ont, sans requête par ligne
+        if ($norms && RefNormalizer::hasAppel()) {
+            foreach (Item::where('ref_appel_norm', '<>', '')->get(array_merge($cols, ['ref_appel_norm'])) as $it) {
+                foreach (explode(',', (string) $it->ref_appel_norm) as $tok) if ($tok !== '' && isset($norms[$tok]) && !isset($byNorm[$tok])) $byAppel[$tok][$it->id] = $it;
+            }
+        }
 
         // 2) une entrée par (article ou nouvelle référence) + magasin
         $agg = []; $order = [];
@@ -123,6 +130,8 @@ class StockIntegrationService
             $items = isset($byNorm[$norm]) ? $byNorm[$norm] : [];
             $viaBarcode = false;
             if (!$items && isset($byBarcode[$ref])) { $items = $byBarcode[$ref]; $viaBarcode = true; }
+            $viaAppel = false;
+            if (!$items && isset($byAppel[$norm])) { $items = array_values($byAppel[$norm]); $viaAppel = true; }
             if (count($items) > 1) { $err('Référence ambiguë : ' . count($items) . ' articles (' . implode(', ', array_map(function ($i) { return $i->code; }, array_slice($items, 0, 3))) . ')'); continue; }
 
             $pa = self::number($r['prix_achat']); $pv = self::number($r['prix_vente']);
@@ -140,6 +149,7 @@ class StockIntegrationService
                 $agg[$key] = $base + ['qty' => 0.0, 'store_id' => $store->id, 'store' => $store->name, 'item' => $item, 'new' => $isNew, 'name' => $name, 'pa' => null, 'pv' => null];
                 $agg[$key]['rows'] = []; $order[] = $key;
                 if ($viaBarcode) $agg[$key]['flags'][] = 'via code-barres';
+                if ($viaAppel) $agg[$key]['flags'][] = 'via réf. d\'appel';
                 if ($item && !$item->is_active) $agg[$key]['flags'][] = 'article inactif';
             }
             $a = &$agg[$key];

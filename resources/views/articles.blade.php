@@ -845,6 +845,7 @@
 <div class="s-4"><label class="af-l">Unité</label><select name="unit_id" id="unit_id" class="form-select form-select-sm">@foreach($units as $unit)<option value="{{ $unit->id }}">{{ $unit->label ?? $unit->code }}</option>@endforeach</select></div>
 <div class="s-4"><label class="af-l">TVA</label><select name="tva_group_id" id="tva_group_id" class="form-select form-select-sm">@foreach($tvaGroups as $tva)<option value="{{ $tva->id }}">{{ $tva->name }} ({{ $tva->rate }}%)</option>@endforeach</select></div>
 <div class="s-4"><label class="af-l">Code-barres</label><input type="text" name="barcode" id="barcode" class="form-control form-control-sm"></div>
+<div class="s-4"><label class="af-l">Référence d'appel</label><input type="text" name="ref_appel" maxlength="100" class="form-control form-control-sm" placeholder="Ex : ABC-123" title="Référence sous laquelle on demande cette pièce (ancien code, OE, code court) : elle est retrouvée par la recherche, affichée en vente et sur le portail"></div>
 <div class="s-4"><label class="af-l">Magasin</label><select name="store_id" class="form-select form-select-sm">@foreach($stores as $store)<option value="{{ $store->id }}">{{ $store->name }}</option>@endforeach</select></div>
 <div class="s-4"><label class="af-l">Emplacement</label><input type="text" name="location" class="form-control form-control-sm" placeholder="Ex : Rayon A2"></div>
 <div class="s-12"><label class="af-l">Description technique</label><textarea name="description" class="form-control form-control-sm" rows="2"></textarea></div>
@@ -1236,6 +1237,7 @@
                 <tr>
 <td>
     {{ $item->code }}<br>
+    @if(!empty($item->ref_appel))<small style="color:#6B7A99;font-weight:600" title="Référence d'appel">↪ {{ \Illuminate\Support\Str::limit($item->ref_appel, 40) }}</small><br>@endif
     <button type="button" class="js-eqm" data-code="{{ $item->code }}" title="Équivalents de cet article">⇄</button><button type="button" class="dsm-b js-dsm" data-code="{{ $item->code }}" title="Remises par groupe client">%</button><br>
     @if ($item->is_active)
         <span class="badge bg-success badge-very-sm">🟢 actif</span>
@@ -1547,6 +1549,7 @@
 <div class="s-4"><label class="af-l">Unité</label><select name="unit_id" class="form-select form-select-sm" disabled><option value="">-- Choisir --</option>@foreach($units as $unit)<option value="{{ $unit->id }}" {{ $item->unit_id == $unit->id ? 'selected' : '' }}>{{ $unit->label }}</option>@endforeach</select></div>
 <div class="s-4"><label class="af-l">TVA</label><select name="tva_group_id" class="form-select form-select-sm" disabled><option value="">-- Choisir --</option>@foreach($tvaGroups as $tva)<option value="{{ $tva->id }}" {{ $item->tva_group_id == $tva->id ? 'selected' : '' }}>{{ $tva->name }} ({{ $tva->rate }}%)</option>@endforeach</select></div>
 <div class="s-4"><label class="af-l">Code-barres</label><input type="text" name="barcode" class="form-control form-control-sm" value="{{ $item->barcode }}" disabled></div>
+<div class="s-4"><label class="af-l">Référence d'appel</label><input type="text" name="ref_appel" maxlength="100" class="form-control form-control-sm" value="{{ $item->ref_appel }}" placeholder="Ex : ABC-123, 04465 02" title="Autres références sous lesquelles on demande cette pièce (séparées par des virgules)" disabled></div>
 <div class="s-4"><label class="af-l">Magasin</label><select name="store_id" class="form-select form-select-sm" disabled><option value="">-- Choisir --</option>@foreach($stores as $store)<option value="{{ $store->id }}" {{ $item->store_id == $store->id ? 'selected' : '' }}>{{ $store->name }}</option>@endforeach</select></div>
 <div class="s-4"><label class="af-l">Emplacement</label><input type="text" name="location" class="form-control form-control-sm" value="{{ $item->location }}" placeholder="Ex : Rayon A2" disabled></div>
 <div class="s-12"><label class="af-l">Description technique</label><textarea name="description" class="form-control form-control-sm" rows="2" disabled>{{ $item->description }}</textarea></div>

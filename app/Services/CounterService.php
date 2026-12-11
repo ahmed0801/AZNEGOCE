@@ -36,12 +36,12 @@ class CounterService
         if (preg_match('/\s@(\S+)\s*$/u', ' ' . $input, $m)) { $custCode = $m[1]; $input = trim(preg_replace('/\s?@\S+\s*$/u', '', $input)); }
         if ($input === '') return "Indiquez l'article : `/comptoir plaquette clio`, `/comptoir CODE`, ou avec un client : `/comptoir CODE @CL00018`.";
 
-        $exact = $this->base()->where(function ($w) use ($input) { $w->where('items.code', $input)->orWhere('items.barcode', $input)->orWhere('items.Ref_TecDoc', $input); })->orderByRaw('items.code = ? DESC', [$input])->first();
+        $exact = $this->base()->where(function ($w) use ($input) { $w->where('items.code', $input)->orWhere('items.barcode', $input)->orWhere('items.Ref_TecDoc', $input); \App\Services\RefNormalizer::appel($w, 'items.ref_appel_norm', \App\Services\RefNormalizer::norm($input), false); })->orderByRaw('items.code = ? DESC', [$input])->first();
         if ($exact) return $this->card($exact, $custCode);
 
         $terms = array_slice(preg_split('/\s+/u', $input, -1, PREG_SPLIT_NO_EMPTY), 0, 5);
         $q = $this->base()->where('items.is_active', 1);
-        foreach ($terms as $t) { $l = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $t) . '%'; $q->where(function ($w) use ($l) { $w->where('items.code', 'like', $l)->orWhere('items.name', 'like', $l)->orWhere('items.Ref_TecDoc', 'like', $l); }); }
+        foreach ($terms as $t) { $l = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $t) . '%'; $q->where(function ($w) use ($l) { $w->where('items.code', 'like', $l)->orWhere('items.name', 'like', $l)->orWhere('items.Ref_TecDoc', 'like', $l); if (mb_strlen($t) >= 3) \App\Services\RefNormalizer::appel($w, 'items.ref_appel_norm', \App\Services\RefNormalizer::norm($t), true); }); }
         $rows = $q->orderByRaw($this->stockExpr() . ' > 0 DESC')->orderBy('items.name')->limit(8)->get();
         if ($rows->isEmpty()) return "Aucun article pour « $input ». Essayez moins de mots, ou une partie du code.";
         if ($rows->count() === 1) return $this->card($rows[0], $custCode);

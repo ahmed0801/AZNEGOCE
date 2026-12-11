@@ -280,6 +280,7 @@ class PortalPromotionAdminController extends Controller
         $rows = Item::with('brand')->where(function ($w) use ($term, $n, $like) {
             $w->where('code', $term)->orWhere('code', $n)->orWhere('barcode', $term)->orWhere('Ref_TecDoc', $term)->orWhere('codefournisseur', $term)
               ->orWhere('code', 'like', $like . '%')->orWhere('name', 'like', '%' . $like . '%');
+            \App\Services\RefNormalizer::appel($w, 'ref_appel_norm', \App\Services\RefNormalizer::norm($term), true);
         })->orderByRaw('CASE WHEN code = ? THEN 0 WHEN code LIKE ? THEN 1 ELSE 2 END', [$term, $like . '%'])->limit(12)->get();
         return response()->json(['rows' => $rows->map(function ($it) { return $this->itemRow($it); })->all()]);
     }
@@ -292,6 +293,7 @@ class PortalPromotionAdminController extends Controller
         $vals = array_values(array_unique([trim($ref), $n]));
         $rows = Item::with('brand')->where(function ($w) use ($vals) {
             $w->whereIn('code', $vals)->orWhereIn('barcode', $vals)->orWhereIn('Ref_TecDoc', $vals)->orWhereIn('codefournisseur', $vals);
+            \App\Services\RefNormalizer::appel($w, 'ref_appel_norm', \App\Services\RefNormalizer::norm($vals[0]), false);
         })->limit(2)->get();
         if ($rows->count() > 1) return [null, 'plusieurs articles'];
         if ($rows->count() === 0) return [null, 'introuvable'];

@@ -16,7 +16,7 @@ class Item extends Model
     'codefournisseur_2', 'cost_price_2', 'remise_achat_2',
     'codefournisseur_3', 'cost_price_3', 'remise_achat_3'
     , 'sale_price','tva_group_id',
-        'stock_min', 'stock_max', 'store_id', 'location', 'is_active','codefournisseur','Poids','Hauteur','Longueur','Largeur','Ref_TecDoc','Code_pays','Code_douane','discount_group_id','prix_net'
+        'stock_min', 'stock_max', 'store_id', 'location', 'is_active','codefournisseur','Poids','Hauteur','Longueur','Largeur','Ref_TecDoc','Code_pays','Code_douane','discount_group_id','prix_net','ref_appel'
     ];
 
     protected $casts = ['prix_net' => 'boolean'];

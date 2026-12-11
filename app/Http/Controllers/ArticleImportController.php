@@ -32,7 +32,7 @@ class ArticleImportController extends Controller
             'supplier_2', 'cost_price_2', 'remise_achat_2',
             'supplier_3', 'cost_price_3', 'remise_achat_3',
             'Poids', 'Hauteur', 'Longueur', 'Largeur',
-            'Ref_TecDoc', 'Code_pays', 'Code_douane', 'discount_group', 'prix_net'
+            'Ref_TecDoc', 'Code_pays', 'Code_douane', 'discount_group', 'prix_net', 'ref_appel'
         ];
 
         $spreadsheet = new Spreadsheet();
@@ -63,6 +63,7 @@ class ArticleImportController extends Controller
             '', '', '',                 // Ref_TecDoc, Code_pays, Code_douane
             'R0',                       // discount_group
             'Non',                      // prix_net (Oui / Non) : Oui = prix protégé des imports
+            '',                         // ref_appel (référence d'appel, une seule)
         ];
         if (count($example) !== count($columns)) {
             throw new \RuntimeException('Modèle Excel : la ligne exemple ne correspond pas aux colonnes.');

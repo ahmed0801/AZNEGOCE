@@ -179,6 +179,7 @@ class NegobotTools
                   ->orWhere('brands.name', 'like', $l)->orWhere('item_categories.name', 'like', $l)->orWhere('suppliers.name', 'like', $l)
                   ->orWhere('items.codefournisseur', trim($t))->orWhere('items.codefournisseur_2', trim($t))->orWhere('items.codefournisseur_3', trim($t));
                 if ($hasNorm && mb_strlen($n) >= 3) $w->orWhere('items.code_norm', 'like', $n . '%');
+                if (mb_strlen($n) >= 3) \App\Services\RefNormalizer::appel($w, 'items.ref_appel_norm', $n, true);
             });
         }
         if (!empty($a['in_stock_only'])) $q->havingRaw('COALESCE(SUM(stocks.quantity), 0) > 0');
@@ -235,7 +236,12 @@ class NegobotTools
     private function findItem($code)
     {
         $code = trim((string) $code);
-        return DB::table('items')->where('code', $code)->orWhere('barcode', $code)->orWhere('Ref_TecDoc', $code)->orderByRaw('code = ? DESC', [$code])->first();
+        $found = DB::table('items')->where('code', $code)->orWhere('barcode', $code)->orWhere('Ref_TecDoc', $code)->orderByRaw('code = ? DESC', [$code])->first();
+        if (!$found && \App\Services\RefNormalizer::hasAppel()) {          // référence d'appel exacte (un seul article, sinon ambigu)
+            $rows = DB::table('items')->where(function ($w) use ($code) { \App\Services\RefNormalizer::appel($w, 'ref_appel_norm', \App\Services\RefNormalizer::norm($code), false); })->limit(2)->get();
+            if ($rows->count() === 1) $found = $rows[0];
+        }
+        return $found;
     }
 
     private function getArticle(array $a)

@@ -334,7 +334,6 @@
                             <li><a href="/delivery_notes/returns/list"><span class="sub-item">Retours Vente</span></a></li>
                             <li><a href="/salesinvoices"><span class="sub-item">Factures</span></a></li>
                             <li><a href="/salesnotes/list"><span class="sub-item">Avoirs</span></a></li>
-                            <li><a href="{{ route('sales.stats') }}"><span class="sub-item">Statistiques ventes</span></a></li>
                         </ul>
                     </div>
                 </li>
@@ -396,8 +395,6 @@
                         </ul>
                     </div>
                 </li>
-
-                @include('partials.portal_orders_menu')
 
                 <!-- Paramètres -->
                 <li class="nav-item">
@@ -643,6 +640,7 @@
                                         ['col'=>'Ref_TecDoc',     'label'=>'R&eacute;f&eacute;rence TecDoc (catalogue pi&egrave;ces)', 'ex'=>'TEC123456', 'req'=>false],
                                         ['col'=>'Code_pays',      'label'=>'Code pays d\'origine',                             'ex'=>'FR',                'req'=>false],
                                         ['col'=>'Code_douane',    'label'=>'Code douanier (nomenclature)',                      'ex'=>'87089900',          'req'=>false],
+                                        ['col'=>'ref_appel',      'label'=>'R&eacute;f&eacute;rence d\'appel (une seule, retrouv&eacute;e par la recherche)', 'ex'=>'ABC-123', 'req'=>false],
                                     ];
                                     @endphp
                                     @foreach($guide as $i => $g)

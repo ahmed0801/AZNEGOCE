@@ -38,6 +38,32 @@ class RefNormalizer
         return self::$ready;
     }
 
+    private static $appelCol = null, $appelNorm = null;
+
+    /** La colonne ref_appel existe-t-elle (migration passée) ? */
+    public static function hasAppelCol()
+    {
+        if (self::$appelCol === null) { try { self::$appelCol = Schema::hasColumn('items', 'ref_appel'); } catch (\Throwable $e) { self::$appelCol = false; } }
+        return self::$appelCol;
+    }
+
+    public static function hasAppel()
+    {
+        if (self::$appelNorm === null) { try { self::$appelNorm = Schema::hasColumn('items', 'ref_appel_norm'); } catch (\Throwable $e) { self::$appelNorm = false; } }
+        return self::$appelNorm;
+    }
+
+    /**
+     * Ajoute (en OU) la recherche dans la référence d'appel : $w = requête ou groupe, $col = colonne ref_appel_norm, $norm = référence normalisée.
+     * Une seule référence par article : égalité (ou début de référence si $prefix) — conditions indexées, sans « % » en tête.
+     */
+    public static function appel($w, $col, $norm, $prefix = false)
+    {
+        if ($norm === '' || !self::hasAppel()) return $w;
+        if ($prefix) return $w->orWhere($col, 'like', str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $norm) . '%');
+        return $w->orWhere($col, $norm);
+    }
+
     /** Conservé pour compatibilité : code_norm est calculée par MySQL, rien à remplir. */
     public static function backfill($max = 0) { return 0; }
 }

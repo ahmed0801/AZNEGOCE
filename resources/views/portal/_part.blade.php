@@ -7,6 +7,7 @@
   <div class="c-ref">
     <button type="button" class="plate js-open" data-id="{{ $r['id'] }}" title="Voir la fiche">{{ $r['code'] }}</button>
     @if($r['brand'])<span class="brand">{{ $r['brand'] }}</span>@endif
+    @if(!empty($r['ref_appel']))<span class="brand" style="display:block;font-weight:600" title="Référence d'appel">↪ {{ $r['ref_appel'] }}</span>@endif
   </div>
   <div class="c-main">
     <button type="button" class="name js-open" data-id="{{ $r['id'] }}">{{ $r['name'] }}</button>

@@ -1579,13 +1579,14 @@ public function validateOrder($id)
                 $query->where(function ($q) use ($searchTerm, $normQ) {
                     $q->where('code', $searchTerm)->orWhere('barcode', $searchTerm);
                     if ($normQ !== '') $q->orWhere('code_norm', $normQ);          // « 111 02 » = « 111-02 » : références normalisées
+                    \App\Services\RefNormalizer::appel($q, 'ref_appel_norm', $normQ, false);   // références d'appel
                 });
             } else {
                 $normQ = \App\Services\RefNormalizer::ready() ? \App\Services\RefNormalizer::norm($searchTerm) : '';
                 $query->where(function ($q) use ($searchTerm, $normQ) {
                     $q->Where('code', 'like', $searchTerm . '%')   // match "1234."
                       ->orWhere('name', 'like',$searchTerm . '%');
-                    if (mb_strlen($normQ) >= 4) $q->orWhere('code_norm', 'like', $normQ . '%');   // préfixe indexé, sans espaces ni tirets
+                    if (mb_strlen($normQ) >= 4) { $q->orWhere('code_norm', 'like', $normQ . '%'); \App\Services\RefNormalizer::appel($q, 'ref_appel_norm', $normQ, true); }   // préfixe indexé, sans espaces ni tirets
                 });
             }
         }
@@ -1634,6 +1635,7 @@ public function validateOrder($id)
             'Longueur' => $item->Longueur,
             'Largeur' => $item->Largeur,
             'Ref_TecDoc' => $item->Ref_TecDoc,
+            'ref_appel' => \App\Services\RefNormalizer::hasAppelCol() ? $item->ref_appel : null,
             'Code_pays' => $item->Code_pays,
             'Code_douane' => $item->Code_douane,
             ];

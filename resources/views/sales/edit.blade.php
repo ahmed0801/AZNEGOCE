@@ -1061,6 +1061,7 @@ function renderResults() {
         var stock = parseFloat(it.stock_quantity) || 0;
         if (onlyStock && !(stock > 0)) return;
         shown++;
+        var refBadge = it.ref_appel ? '<span class="badge text-bg-warning ms-1" style="font-size:0.7rem;" title="Référence d\'appel">↪ ' + esc(it.ref_appel) + '</span>' : '';
         var brandBadge = it.brand ? '<span class="badge text-bg-primary ms-1" style="font-size:0.7rem;">🏷 ' + esc(it.brand) + '</span>' : '';
         var famName = it.category_id ? (CATS[String(it.category_id)] || '') : '';
         var subName = it.subcategory_id ? (SUBS[String(it.subcategory_id)] || '') : '';
@@ -1073,7 +1074,7 @@ function renderResults() {
             '<div class="sr-item" data-idx="' + i + '">' +
               '<span class="sr-main"><span class="badge rounded-pill text-bg-light"><b>' + esc(it.code) + '</b>' +
               '<button type="button" class="btn btn-xs btn-outline-secondary copy-code px-1 py-0" data-code="' + esc(it.code) + '" title="Copier"><i class="fas fa-copy"></i></button></span>' +
-              brandBadge + famBadge + ' &#8660; <span class="sr-name">' + esc(it.name) + '</span> : <span class="sr-price">' + esc(it.sale_price) + ' € HT</span></span>' +
+              refBadge + brandBadge + famBadge + ' &#8660; <span class="sr-name">' + esc(it.name) + '</span> : <span class="sr-price">' + esc(it.sale_price) + ' € HT</span></span>' +
               '<span class="sr-sub">' + stockHtml + '</span>' +
             '</div>'
         );
@@ -1154,7 +1155,7 @@ $(document).on('click', '.voir-details', function (e) {
     var html = r('Code', item.code) + r('Nom', item.name) + r('Prix Achat', (item.cost_price || '-') + ' € HT') + r('Prix Vente', (item.sale_price || '-') + ' € HT') +
         r('Stock', item.stock_quantity || 0) + r('Famille', CATS[String(item.category_id)] || '-') + r('Sous-famille', SUBS[String(item.subcategory_id)] || '-') +
         r('Poids', item.Poids) + r('Hauteur', item.Hauteur) + r('Longueur', item.Longueur) + r('Largeur', item.Largeur) +
-        r('Réf TecDoc', item.Ref_TecDoc) + r('Code Pays', item.Code_pays) + r('Code Douane', item.Code_douane) +
+        r('Réf d\'appel', item.ref_appel) + r('Réf TecDoc', item.Ref_TecDoc) + r('Code Pays', item.Code_pays) + r('Code Douane', item.Code_douane) +
         r('Fournisseur', item.supplier) + r('Marque', item.brand) + r('Emplacement', item.location) + r('État', item.is_active ? '✅ Actif' : '❌ Inactif');
     $('#itemDetailsBody').html(html);
     $('#itemDetailsModal').modal('show');

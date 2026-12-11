@@ -203,6 +203,7 @@ class PortalQuoteAdminController extends Controller
         $vals = array_values(array_unique([$ref, $n]));
         $rows = Item::with('brand')->where(function ($w) use ($vals) {
             $w->whereIn('code', $vals)->orWhereIn('barcode', $vals)->orWhereIn('Ref_TecDoc', $vals)->orWhereIn('codefournisseur', $vals);
+            \App\Services\RefNormalizer::appel($w, 'ref_appel_norm', \App\Services\RefNormalizer::norm($vals[0]), false);
         })->limit(2)->get();
         if ($rows->count() !== 1) return null;
         return $this->itemPayload($rows->first(), $customer, $qty);
@@ -219,6 +220,7 @@ class PortalQuoteAdminController extends Controller
         $qb = Item::with('brand')->where(function ($w) use ($term, $n, $like) {
             $w->where('code', $term)->orWhere('code', $n)->orWhere('barcode', $term)->orWhere('Ref_TecDoc', $term)->orWhere('codefournisseur', $term)
               ->orWhere('code', 'like', $like . '%')->orWhere('name', 'like', '%' . $like . '%');
+            \App\Services\RefNormalizer::appel($w, 'ref_appel_norm', \App\Services\RefNormalizer::norm($term), true);
         })->orderByRaw('CASE WHEN code = ? THEN 0 WHEN code LIKE ? THEN 1 ELSE 2 END', [$term, $like . '%'])->limit(12);
         $rows = $qb->get()->map(function ($it) use ($customer, $qty) { return $this->itemPayload($it, $customer, $qty); })->all();
         return response()->json(['rows' => $rows]);

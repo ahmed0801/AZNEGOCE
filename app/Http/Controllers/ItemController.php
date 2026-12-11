@@ -39,6 +39,7 @@ $query = Item::with(['category', 'subcategory', 'brand', 'tvaGroup', 'store', 's
         $query->where(function ($q) use ($request) {
             $q->where('name', 'like', "{$request->search}%")
               ->orWhere('code','like',$request->search);
+            \App\Services\RefNormalizer::appel($q, 'ref_appel_norm', \App\Services\RefNormalizer::norm($request->search), mb_strlen(\App\Services\RefNormalizer::norm($request->search)) >= 4);
 
         });
     }
@@ -159,6 +160,7 @@ public function store(Request $request)
         'unit_id'        => 'nullable|exists:units,id',
         'tva_group_id'   => 'nullable|exists:tva_groups,id',
         'barcode'        => 'nullable|string|max:255',
+        'ref_appel'      => 'nullable|string|max:100',
         'cost_price'     => 'nullable|numeric|min:0',
         'sale_price'     => 'nullable|numeric|min:0',
         'stock_min'      => 'nullable|integer|min:0',
@@ -222,7 +224,7 @@ public function store(Request $request)
         'cost_price_3'      => $validated['cost_price_3'] ?? 0.00,
         'remise_achat_3'    => $validated['remise_achat_3'] ?? 0.00,
 
-    ]);
+    ] + (\App\Services\RefNormalizer::hasAppelCol() ? ['ref_appel' => isset($validated['ref_appel']) && trim($validated['ref_appel']) !== '' ? trim($validated['ref_appel']) : null] : []));
 
     // 4️⃣ Redirection avec message précisant le code final
     return redirect()
@@ -264,6 +266,7 @@ public function update(Request $request, $id)
         'unit_id'      => 'nullable|exists:units,id',
         'tva_group_id' => 'nullable|exists:tva_groups,id',
         'barcode'      => 'nullable|string|max:255',
+        'ref_appel'    => 'nullable|string|max:100',
         'cost_price'   => 'nullable|numeric|min:0',
         'sale_price'   => 'nullable|numeric|min:0',
         'stock_min'    => 'nullable|integer|min:0',
@@ -291,6 +294,8 @@ public function update(Request $request, $id)
         $validated['subcategory_id'] = $this->resolveSubcategoryId($validated);
     }
 
+    if (!\App\Services\RefNormalizer::hasAppelCol()) unset($validated['ref_appel']);   // migration pas encore passée : on ignore le champ
+    elseif (array_key_exists('ref_appel', $validated)) $validated['ref_appel'] = trim((string) $validated['ref_appel']) ?: null;
     $item->update($validated);
 
     return redirect()->back()->with('success', 'Article mis à jour avec succès.');
@@ -305,8 +310,11 @@ public function search(Request $request)
     $search = $request->input('term');
 
     $items = Item::query()
-        ->where('code', 'like', "%{$search}%")
-        ->orWhere('name', 'like', "%{$search}%")
+        ->where(function ($q) use ($search) {
+            $q->where('code', 'like', "%{$search}%")
+              ->orWhere('name', 'like', "%{$search}%");
+            \App\Services\RefNormalizer::appel($q, 'ref_appel_norm', \App\Services\RefNormalizer::norm($search), true);
+        })
         ->limit(100)
         ->get();
 
@@ -327,8 +335,11 @@ public function searchforstock(Request $request)
     $search = $request->input('term');
 
     $items = Item::query()
-        ->where('code', 'like', "{$search}%")
-        ->orWhere('name', 'like', "{$search}%")
+        ->where(function ($q) use ($search) {
+            $q->where('code', 'like', "{$search}%")
+              ->orWhere('name', 'like', "{$search}%");
+            \App\Services\RefNormalizer::appel($q, 'ref_appel_norm', \App\Services\RefNormalizer::norm($search), true);
+        })
         ->limit(30)
         ->get();
 
