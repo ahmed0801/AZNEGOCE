@@ -755,6 +755,7 @@
                                     ['key'=>'ref_tecdoc',    'label'=>'Réf TecDoc',    'icon'=>'fa-wrench'],
                                     ['key'=>'code_pays',     'label'=>'Code pays',     'icon'=>'fa-globe'],
                                     ['key'=>'code_douane',   'label'=>'Code douane',   'icon'=>'fa-box'],
+                                    ['key'=>'ref_appel',     'label'=>'Réf d\'appel',  'icon'=>'fa-link'],
                                 ];
                                 @endphp
                                 @foreach($generalCols as $c)

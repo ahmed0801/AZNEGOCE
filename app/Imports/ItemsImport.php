@@ -340,7 +340,11 @@ class ItemsImport implements ToCollection, WithHeadingRow
             'code_douane' => 'Code_douane',
             'ref_appel'   => 'ref_appel',
         ] as $excelKey => $dbKey) {
-            if ($dbKey === 'ref_appel' && !\App\Services\RefNormalizer::hasAppelCol()) continue;
+            if ($dbKey === 'ref_appel') {
+                if (!\App\Services\RefNormalizer::hasAppelCol()) continue;
+                // en-têtes acceptés : ref_appel, ref d'appel, référence d'appel, reference_appel…
+                foreach (['reference_dappel', 'ref_dappel', 'reference_appel', 'refappel', 'ref_d_appel', 'reference_d_appel'] as $alt) if (!isset($row['ref_appel']) && isset($row[$alt])) $row['ref_appel'] = $row[$alt];
+            }
             if ($col($excelKey) && isset($row[$excelKey]) && trim((string)$row[$excelKey]) !== '') {
                 $data[$dbKey] = $row[$excelKey];
             } elseif (!$isUpdate) {

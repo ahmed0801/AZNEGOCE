@@ -1609,15 +1609,23 @@ public function validateOrder($id)
                 ->orWhere('barcode', 'like', '%' . $request->input('reference') . '%');
         }
 
-        $items = $query->take(50)->get()->map(function ($item) {
+        // Fournisseurs indexés par code normalisé (espaces / casse) : sert de secours quand la relation stricte code = code ne trouve rien
+        $supMap = [];
+        foreach (Supplier::all(['id', 'code', 'name']) as $sp) $supMap[strtoupper(trim((string) $sp->code))] = $sp;
+        $items = $query->take(50)->get()->map(function ($item) use ($supMap) {
+            $sup = $item->supplier;
+            if (!$sup) foreach (['codefournisseur', 'codefournisseur_2', 'codefournisseur_3'] as $cf) {
+                $k = strtoupper(trim((string) $item->{$cf}));
+                if ($k !== '' && isset($supMap[$k])) { $sup = $supMap[$k]; break; }
+            }
             return [
                 'code' => $item->code,
                 'name' => $item->name,
                 'location' => $item->location,
                 'description' => $item->description,
                 'brand' => $item->brand->name ?? null,
-                'supplier' => $item->supplier->name ?? null,
-                'supplier_id'   => $item->supplier->id ?? null,        // ← LIGNE À AJOUTER
+                'supplier' => $sup->name ?? null,
+                'supplier_id'   => $sup->id ?? null,
                 'stock_quantity' => $item->getStockQuantityAttribute(),
                 'cost_price' => $item->cost_price,
                 'remise_achat' => $item->remise_achat, // ← AJOUTER ICI
