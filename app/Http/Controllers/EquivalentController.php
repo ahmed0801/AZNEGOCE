@@ -33,7 +33,7 @@ class EquivalentController extends Controller
         $query = DB::table('items')->leftJoin('brands', 'brands.id', '=', 'items.brand_id');
         foreach ($terms as $t) {
             $l = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $t) . '%';
-            $query->where(function ($w) use ($l) { $w->where('items.code', 'like', $l)->orWhere('items.name', 'like', $l)->orWhere('items.barcode', 'like', $l)->orWhere('items.Ref_TecDoc', 'like', $l); if (mb_strlen($t) >= 3) \App\Services\RefNormalizer::appel($w, 'items.ref_appel_norm', \App\Services\RefNormalizer::norm($t), true); });
+            $query->where(function ($w) use ($l, $t) { $w->where('items.code', 'like', $l)->orWhere('items.name', 'like', $l)->orWhere('items.barcode', 'like', $l)->orWhere('items.Ref_TecDoc', 'like', $l); if (mb_strlen($t) >= 3) \App\Services\RefNormalizer::appel($w, 'items.ref_appel_norm', \App\Services\RefNormalizer::norm($t), true); });
         }
         $rows = $query->select('items.code', 'items.name', 'items.sale_price', 'brands.name as brand', DB::raw('(select coalesce(sum(s.quantity),0) from stocks s where s.item_id = items.id) as stock'))
             ->orderByRaw('items.code = ? DESC', [$q])->orderBy('items.name')->limit(12)->get();

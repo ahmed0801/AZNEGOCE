@@ -15,15 +15,15 @@
     var st = document.createElement('style');
     st.textContent = '.eqm-b{border:1px solid #cfe0ff;background:#EEF4FF;color:#1D4ED8;border-radius:999px;font-size:11px;font-weight:700;padding:1px 8px;cursor:pointer;margin-top:3px;display:inline-block;line-height:18px}.eqm-b:hover{background:#DCE8FF}.eqm-b.z{background:#f3f5f9;color:#7c89a4;border-color:#e3e8f2}'
         + '#eqm-o{position:fixed;inset:0;z-index:20000;background:rgba(16,24,40,.5);display:none;align-items:center;justify-content:center;padding:14px}#eqm-o.on{display:flex}'
-        + '#eqm{background:#fff;border-radius:16px;width:760px;max-width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(16,24,40,.4);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1E2D4A;overflow:hidden}'
+        + '#eqm{background:#fff;border-radius:16px;width:980px;max-width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(16,24,40,.4);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1E2D4A;overflow:hidden}'
         + '#eqm .h{padding:13px 18px;background:linear-gradient(120deg,#16233E,#1E3A6B 70%,#2563EB 150%);color:#fff;display:flex;gap:10px;align-items:center}#eqm .h b{font-size:1rem}#eqm .h small{opacity:.8;display:block;font-size:.76rem}#eqm .h .sp{flex:1}'
         + '#eqm .h button,#eqm .h a{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:9px;padding:6px 11px;cursor:pointer;font-size:.8rem;font-weight:700;text-decoration:none}'
         + '#eqm .bd{padding:14px 18px;overflow:auto}#eqm table{width:100%;border-collapse:collapse;font-size:.86rem}#eqm th{background:#F1F5FB;text-align:left;padding:7px 9px;font-size:.76rem;color:#44536f}#eqm td{padding:8px 9px;border-top:1px solid #eef1f6}#eqm .r{text-align:right}'
         + '#eqm .p{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.73rem;font-weight:700}#eqm .ok{background:#DDF7EC;color:#056644}#eqm .no{background:#FFE4E4;color:#9B1C1C}#eqm .gr{background:#EEF2F8;color:#516080}'
         + '#eqm .e{text-align:center;color:#6B7A99;padding:22px 8px}#eqm .m{padding:9px 12px;border-radius:10px;font-size:.85rem;margin:8px 0}#eqm .m.er{background:#FFE4E4;color:#9B1C1C}#eqm .m.ok{background:#DDF7EC;color:#056644}'
         + '#eqm .ad{border-top:1px dashed #e3e9f3;margin-top:12px;padding-top:12px;position:relative}#eqm input[type=text]{width:100%;font:inherit;border:1px solid #cfd8e8;border-radius:10px;padding:8px 11px}'
-        + '#eqm .dd{position:absolute;left:0;right:0;top:calc(100% - 4px);background:#fff;border:1px solid #e3e9f3;border-radius:12px;box-shadow:0 14px 34px rgba(30,45,74,.2);max-height:230px;overflow:auto;display:none;z-index:5}#eqm .dd.on{display:block}'
-        + '#eqm .dd button{display:flex;gap:8px;width:100%;text-align:left;border:0;background:none;padding:8px 11px;cursor:pointer;font:inherit;border-bottom:1px solid #f0f3f9}#eqm .dd button:hover{background:#EEF4FF}#eqm .dd .c{font-weight:700;min-width:100px}#eqm .dd .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#44536f}#eqm .dd .s{color:#6B7A99;font-size:.76rem;white-space:nowrap}'
+        + '#eqm .dd{position:static;margin-top:8px;background:#fff;border:1px solid #e3e9f3;border-radius:12px;box-shadow:0 6px 18px rgba(30,45,74,.12);max-height:300px;overflow:auto;display:none}#eqm .dd.on{display:block}'
+        + '#eqm .dd button{display:flex;gap:8px;width:100%;text-align:left;border:0;background:none;padding:8px 11px;cursor:pointer;font:inherit;border-bottom:1px solid #f0f3f9}#eqm .dd button:hover{background:#EEF4FF}#eqm .dd .c{white-space:nowrap;font-weight:700;min-width:100px}#eqm .dd .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#44536f}#eqm .dd .s{color:#6B7A99;font-size:.76rem;white-space:nowrap}'
         + '#eqm .rm{border:0;background:#FFE9E9;color:#B42318;border-radius:8px;padding:4px 9px;cursor:pointer;font-size:.76rem;font-weight:700}';
     document.head.appendChild(st);
 
@@ -63,7 +63,7 @@
             l.forEach(function (it) { var b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<span class="c">' + esc(it.code) + '</span><span class="n">' + esc(it.name) + '</span><span class="s">' + (it.stock > 0 ? qty(it.stock) + ' en stock' : 'rupture') + ' · ' + money(it.price) + ' €</span>';
                 b.onmousedown = function (e) { e.preventDefault(); dd.classList.remove('on'); q.value = '';
                     post(C.link, {code: cur.code, other: it.code}).then(function (r) { render(r.equivalents); refresh(cur.code, r.equivalents.length); msg(r.status === 'exists' ? '' : 'ok', r.status === 'exists' ? 'Déjà équivalents.' : r.added + ' équivalence(s) créée(s).'); }).catch(function (e) { msg('er', esc(e.message)); }); };
-                dd.appendChild(b); }); dd.classList.add('on'); }).catch(function () {}); }, 220);
+                dd.appendChild(b); }); dd.classList.add('on'); try { dd.scrollIntoView({block: 'nearest'}); } catch (e) {} }).catch(function () {}); }, 220);
     });
 
     function scan() {
