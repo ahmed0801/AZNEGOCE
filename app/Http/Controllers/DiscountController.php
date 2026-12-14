@@ -29,7 +29,7 @@ public function store(Request $request)
     DiscountGroup::create([ 
         'name' => $request->name,
         'type' => $request->type,
-        'price_tier' => $request->type === 'client' && $request->filled('price_tier') ? $request->price_tier : null,
+        'price_tier' => null /* profil tarifaire supprimé : on suit toujours le type du client */,
         'price_mode' => $request->type === 'client' && $request->price_mode === 'fixed' ? 'fixed' : 'profile',
 'discount_rate'    => (float) $request->rate,
 'discount_rate_jobber'  => (float) $request->rate_jobber,
@@ -64,7 +64,7 @@ public function update(Request $request, $id)
 
     $category->update([ 'name' => $request->name,
         'type' => $request->type,
-        'price_tier' => $request->type === 'client' && $request->filled('price_tier') ? $request->price_tier : null,
+        'price_tier' => null /* profil tarifaire supprimé : on suit toujours le type du client */,
         'price_mode' => $request->type === 'client' && $request->price_mode === 'fixed' ? 'fixed' : 'profile',
 'discount_rate'    => (float) $request->rate,
 'discount_rate_jobber'  => (float) $request->rate_jobber,

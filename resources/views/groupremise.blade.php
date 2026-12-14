@@ -651,16 +651,6 @@
                             </select>
                         </div>
 
-                        <div class="mb-3 col-md-12 gr-cli">
-                            <label class="form-label">Profil tarifaire (facultatif)</label>
-                            <select name="price_tier" class="form-select">
-                                <option value="">Suivre le type du client (particulier / jobber / professionnel)</option>
-                                <option value="general">Remise générale des groupes articles</option>
-                                <option value="jobber">Remise Jobber des groupes articles</option>
-                                <option value="professionnel">Remise Professionnel des groupes articles</option>
-                            </select>
-                            <small class="text-muted">Par défaut, la remise du groupe article suit le type du client. Choisissez un profil pour forcer la colonne utilisée. Les remises par famille, marque ou fournisseur se règlent dans « Règles de remise ».</small>
-                        </div>
 
                         <div class="mb-3 col-md-6 gr-art">
                             <label for="rate" class="form-label">Remise générale (%)</label>
@@ -821,16 +811,6 @@
                         </div>
                         @endif
 
-                        <div class="mb-3 col-md-12 gr-cli">
-                            <label class="form-label">Profil tarifaire (facultatif)</label>
-                            <select name="price_tier" class="form-select">
-                                <option value="">Suivre le type du client (particulier / jobber / professionnel)</option>
-                                <option value="general" {{ ($groupremise->price_tier ?? '') === 'general' ? 'selected' : '' }}>Remise générale des groupes articles</option>
-                                <option value="jobber" {{ ($groupremise->price_tier ?? '') === 'jobber' ? 'selected' : '' }}>Remise Jobber des groupes articles</option>
-                                <option value="professionnel" {{ ($groupremise->price_tier ?? '') === 'professionnel' ? 'selected' : '' }}>Remise Professionnel des groupes articles</option>
-                            </select>
-                            <small class="text-muted">Par défaut, la remise du groupe article suit le type du client. Choisissez un profil pour forcer la colonne utilisée. Les remises par famille, marque ou fournisseur se règlent dans « Règles de remise ».</small>
-                        </div>
 
                         <div class="mb-3 col-md-6 {{ ($groupremise->price_mode ?? 'profile') === 'fixed' ? '' : 'gr-art' }}">
                             <label class="form-label">Remise générale (%)</label>

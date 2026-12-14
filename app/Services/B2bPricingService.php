@@ -37,10 +37,7 @@ class B2bPricingService
     /** Colonne de remise (general | jobber | professionnel) qui s'applique à ce client. */
     public function tierFor(Customer $customer)
     {
-        $g = $customer->discountGroup;
-        if ($g && $g->type === DiscountGroup::TYPE_CLIENT && in_array($g->price_tier, self::TIERS, true)) {
-            return $g->price_tier;
-        }
+        // le « profil tarifaire » du groupe client n'existe plus : la colonne suit toujours le type du client
         $t = strtolower((string) $customer->type);
         if ($t === 'jobber') return 'jobber';
         if ($t === 'professionnel') return 'professionnel';
@@ -49,10 +46,7 @@ class B2bPricingService
 
     public function tierSource(Customer $customer)
     {
-        $g = $customer->discountGroup;
-        return ($g && $g->type === DiscountGroup::TYPE_CLIENT && in_array($g->price_tier, self::TIERS, true))
-            ? 'groupe client « ' . $g->name . ' »'
-            : 'type du client (' . ($customer->type ?: 'particulier') . ')';
+        return 'type du client (' . ($customer->type ?: 'particulier') . ')';
     }
 
     private function rateFromGroup($group, $tier)
