@@ -34,6 +34,9 @@ class SalesInvoicesComptableExport implements WithMultipleSheets
     public function __construct(Request $request)
     {
         $this->request = $request;
+        // gros exports (année complète) : pas de limite de temps, mémoire élargie
+        @set_time_limit(0);
+        @ini_set('memory_limit', '2048M');
     }
 
     public function sheets(): array
@@ -64,7 +67,9 @@ class SalesInvoicesStandardSheet implements FromArray, WithTitle, WithStyles, Wi
 
     private function loadInvoices()
     {
-        $query = Invoice::with(['customer', 'lines', 'vehicle', 'deliveryNotes', 'salesReturns'])
+        $query = Invoice::with(['customer', 'vehicle'])
+            ->withCount(['lines', 'deliveryNotes', 'salesReturns'])
+            ->withSum('lines', 'total_ligne_ht')
             ->orderBy('updated_at', 'desc');
         $this->applyFilters($query);
         return $query->get();
@@ -116,10 +121,10 @@ class SalesInvoicesStandardSheet implements FromArray, WithTitle, WithStyles, Wi
                 number_format($tva, 2, ',', ' '),
                 number_format($inv->total_ttc ?? 0, 2, ',', ' '),
                 number_format($inv->tva_rate ?? 0, 2, ',', ' ') . '%',
-                $inv->lines ? $inv->lines->count() : 0,
-                number_format($inv->lines ? $inv->lines->sum('total_ligne_ht') : 0, 2, ',', ' '),
-                $inv->deliveryNotes ? $inv->deliveryNotes->count() : 0,
-                $inv->salesReturns  ? $inv->salesReturns->count()  : 0,
+                (int) ($inv->lines_count ?? 0),
+                number_format((float) ($inv->lines_sum_total_ligne_ht ?? 0), 2, ',', ' '),
+                (int) ($inv->delivery_notes_count ?? 0),
+                (int) ($inv->sales_returns_count ?? 0),
                 $inv->numclient ?? '-',
                 $inv->created_at ? Carbon::parse($inv->created_at)->format('d/m/Y') : '-',
                 $inv->updated_at ? Carbon::parse($inv->updated_at)->format('d/m/Y') : '-',
@@ -148,12 +153,44 @@ class SalesInvoicesStandardSheet implements FromArray, WithTitle, WithStyles, Wi
                     $sheet->getColumnDimension($col)->setAutoSize(true);
                 $sheet->freezePane('A2');
                 $last = count($this->invoices) + 1;
-                for ($r = 2; $r <= $last; $r++) {
+                // lignes alternées : uniquement jusqu'à 3000 lignes (au-delà c'est très lourd et sans intérêt)
+                for ($r = 2; $r <= min($last, 3000); $r++) {
                     $color = ($r % 2 === 0) ? 'F5F9FF' : 'FFFFFF';
                     $event->sheet->getStyle('A'.$r.':R'.$r)->applyFromArray([
                         'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $color]],
                     ]);
                 }
+
+                // ── Ligne TOTAL ──
+                $totalHT  = $this->invoices->sum(fn($i) => $i->total_ht  ?? 0);
+                $totalTTC = $this->invoices->sum(fn($i) => $i->total_ttc ?? 0);
+                $totalTVA = round($totalTTC - $totalHT, 2);
+                $totalRow = $last + 1;
+
+                $sheet->setCellValue('A'.$totalRow, 'TOTAL GÉNÉRAL');
+                $sheet->setCellValue('H'.$totalRow, number_format($totalHT,  2, ',', ' '));
+                $sheet->setCellValue('I'.$totalRow, number_format($totalTVA, 2, ',', ' '));
+                $sheet->setCellValue('J'.$totalRow, number_format($totalTTC, 2, ',', ' '));
+                $sheet->setCellValue('P'.$totalRow, count($this->invoices) . ' factures');
+
+                $event->sheet->getStyle('A'.$totalRow.':R'.$totalRow)->applyFromArray([
+                    'font' => ['bold' => true, 'color' => ['rgb' => '1F4E79']],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E7F3FF']],
+                    'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '1F4E79']]],
+                ]);
+                $event->sheet->getStyle('H'.$totalRow.':J'.$totalRow)->applyFromArray([
+                    'font' => ['bold' => true, 'color' => ['rgb' => 'C00000']],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT],
+                ]);
+
+                // ── Footer ──
+                $footerRow = $totalRow + 2;
+                $sheet->setCellValue('A'.$footerRow, 'Exporté le ' . Carbon::now()->format('d/m/Y à H:i') . ' — AZ ERP');
+                $sheet->mergeCells('A'.$footerRow.':R'.$footerRow);
+                $event->sheet->getStyle('A'.$footerRow)->applyFromArray([
+                    'font' => ['italic' => true, 'size' => 9, 'color' => ['rgb' => '888888']],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+                ]);
             },
         ];
     }
@@ -253,15 +290,19 @@ class SalesInvoicesEcritureComptableSheet implements FromArray, WithTitle, WithS
             $this->sectionRows[] = ['type' => 'journal_header', 'row' => $currentRow++];
 
             // Compte produit HT  → Crédit (vente)
-            $rows[] = ['VE', '70702000', '', $ht,  $date, $numdoc];
+            $htF  = number_format($ht,  2, ',', ' ');
+            $tvaF = number_format($tva, 2, ',', ' ');
+            $ttcF = number_format($ttc, 2, ',', ' ');
+
+            $rows[] = ['VE', '70702000', '', $htF,  $date, $numdoc];
             $this->sectionRows[] = ['type' => 'journal_line', 'row' => $currentRow++];
 
             // Compte TVA collectée → Crédit
-            $rows[] = ['VE', '44571000', '', $tva, $date, $numdoc];
+            $rows[] = ['VE', '44571000', '', $tvaF, $date, $numdoc];
             $this->sectionRows[] = ['type' => 'journal_line', 'row' => $currentRow++];
 
             // Compte client (9CB) → Débit
-            $rows[] = ['VE', '9CB', $ttc, '', $date, $numdoc];
+            $rows[] = ['VE', '9CB', $ttcF, '', $date, $numdoc];
             $this->sectionRows[] = ['type' => 'journal_line', 'row' => $currentRow++];
 
             // Ligne vide séparatrice

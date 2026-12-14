@@ -34,6 +34,9 @@ class SalesNotesComptableExport implements WithMultipleSheets
     public function __construct(Request $request)
     {
         $this->request = $request;
+        // gros exports (année complète) : pas de limite de temps, mémoire élargie
+        @set_time_limit(0);
+        @ini_set('memory_limit', '2048M');
     }
 
     public function sheets(): array
@@ -64,7 +67,8 @@ class SalesNotesStandardSheet implements FromArray, WithTitle, WithStyles, WithE
 
     private function loadNotes()
     {
-        $query = SalesNote::with(['customer', 'lines.item', 'salesInvoice', 'salesReturn'])
+        $query = SalesNote::with(['customer', 'salesInvoice', 'salesReturn'])
+            ->withCount('lines')
             ->orderBy('updated_at', 'desc');
         $this->applyFilters($query);
         return $query->get();
@@ -117,7 +121,7 @@ class SalesNotesStandardSheet implements FromArray, WithTitle, WithStyles, WithE
                 number_format($tva,                2, ',', ' '),
                 number_format($note->total_ttc ?? 0, 2, ',', ' '),
                 number_format($note->tva_rate  ?? 0, 2, ',', ' ') . '%',
-                $note->lines ? $note->lines->count() : 0,
+                (int) ($note->lines_count ?? 0),
                 $note->numclient ?? '-',
                 $note->created_at ? Carbon::parse($note->created_at)->format('d/m/Y') : '-',
                 $note->updated_at ? Carbon::parse($note->updated_at)->format('d/m/Y') : '-',
@@ -148,7 +152,8 @@ class SalesNotesStandardSheet implements FromArray, WithTitle, WithStyles, WithE
                 $sheet->freezePane('A2');
 
                 $last = count($this->notes) + 1;
-                for ($r = 2; $r <= $last; $r++) {
+                // lignes alternées : uniquement jusqu'à 3000 lignes (au-delà c'est très lourd et sans intérêt)
+                for ($r = 2; $r <= min($last, 3000); $r++) {
                     $color = ($r % 2 === 0) ? 'FFF5F5' : 'FFFFFF';
                     $event->sheet->getStyle('A'.$r.':O'.$r)->applyFromArray([
                         'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $color]],

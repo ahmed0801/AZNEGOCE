@@ -16,6 +16,10 @@ class AnalyticsExportController extends Controller
     // ══════════════════════════════════════════════════════════
     public function export(Request $request)
     {
+        // période longue (année complète) : pas de limite de temps, mémoire élargie
+        @set_time_limit(0);
+        @ini_set('memory_limit', '2048M');
+
         $format = $request->input('format', 'excel');
         $type   = $request->input('type',   'vendeurs');
 
