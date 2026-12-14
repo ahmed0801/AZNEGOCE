@@ -639,8 +639,8 @@
 
                     <div class="row">
                         <div class="mb-3 col-md-6">
-                            <label for="name" class="form-label">Nom du groupe</label>
-                            <input type="text" class="form-control" id="name" name="name" required>
+                            <label for="gr_new_name" class="form-label">Nom du groupe</label>
+                            <input type="text" class="form-control" id="gr_new_name" name="name" required>
                         </div>
 
                         <div class="mb-3 col-md-6">
@@ -653,18 +653,18 @@
 
 
                         <div class="mb-3 col-md-6 gr-art">
-                            <label for="rate" class="form-label">Remise générale (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" class="form-control" name="rate" required>
+                            <label for="gr_new_rate" class="form-label">Remise générale (%)</label>
+                            <input type="number" step="0.01" min="0" max="100" class="form-control" id="gr_new_rate" name="rate" required>
                         </div>
 
                         <div class="mb-3 col-md-6 gr-art">
-                            <label for="rate_jobber" class="form-label">Remise Jobber (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" class="form-control" name="rate_jobber" value="0" required>
+                            <label for="gr_new_rate_jobber" class="form-label">Remise Jobber (%)</label>
+                            <input type="number" step="0.01" min="0" max="100" class="form-control" id="gr_new_rate_jobber" name="rate_jobber" value="0" required>
                         </div>
 
                         <div class="mb-3 col-md-6 gr-art">
-                            <label for="rate_professionnel" class="form-label">Remise Professionnel (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" class="form-control" name="rate_professionnel" value="0" required>
+                            <label for="gr_new_rate_pro" class="form-label">Remise Professionnel (%)</label>
+                            <input type="number" step="0.01" min="0" max="100" class="form-control" id="gr_new_rate_pro" name="rate_professionnel" value="0" required>
                         </div>
                     </div>
 
@@ -812,19 +812,19 @@
                         @endif
 
 
-                        <div class="mb-3 col-md-6 gr-art">
+                        <div class="mb-3 col-md-6 gr-art"{!! (($groupremise->type ?? 'article') === 'client') ? ' style="display:none"' : '' !!}>
                             <label class="form-label">Remise générale (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" name="rate" class="form-control" value="{{ $groupremise->discount_rate }}" required>
+                            <input type="number" step="0.01" min="0" max="100" name="rate"{{ (($groupremise->type ?? 'article') === 'client') ? ' disabled' : '' }} class="form-control" value="{{ $groupremise->discount_rate }}" required>
                         </div>
 
-                        <div class="mb-3 col-md-6 gr-art">
+                        <div class="mb-3 col-md-6 gr-art"{!! (($groupremise->type ?? 'article') === 'client') ? ' style="display:none"' : '' !!}>
                             <label class="form-label">Remise Jobber (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" name="rate_jobber" class="form-control" value="{{ $groupremise->discount_rate_jobber ?? 0 }}" required>
+                            <input type="number" step="0.01" min="0" max="100" name="rate_jobber"{{ (($groupremise->type ?? 'article') === 'client') ? ' disabled' : '' }} class="form-control" value="{{ $groupremise->discount_rate_jobber ?? 0 }}" required>
                         </div>
 
-                        <div class="mb-3 col-md-6 gr-art">
+                        <div class="mb-3 col-md-6 gr-art"{!! (($groupremise->type ?? 'article') === 'client') ? ' style="display:none"' : '' !!}>
                             <label class="form-label">Remise Professionnel (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" name="rate_professionnel" class="form-control" value="{{ $groupremise->discount_rate_professionnel ?? 0 }}" required>
+                            <input type="number" step="0.01" min="0" max="100" name="rate_professionnel"{{ (($groupremise->type ?? 'article') === 'client') ? ' disabled' : '' }} class="form-control" value="{{ $groupremise->discount_rate_professionnel ?? 0 }}" required>
                         </div>
                     </div>
 
