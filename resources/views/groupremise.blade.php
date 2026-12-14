@@ -958,6 +958,12 @@ document.getElementById("searchItemInput").addEventListener("keyup", function() 
     var t = form.querySelector('select[name=type]'); if (!t) return;
     var cli = t.value === 'client';
     form.querySelectorAll('.gr-art').forEach(function (e) { e.style.display = cli ? 'none' : ''; e.querySelectorAll('input').forEach(function (i) { i.disabled = cli; }); });
+    // sécurité : on masque aussi directement les 3 champs par leur nom (indépendant des classes du formulaire)
+    ['rate', 'rate_jobber', 'rate_professionnel'].forEach(function (n) {
+      var inp = form.querySelector('input[name=' + n + ']'); if (!inp) return;
+      var box = inp.closest('.mb-3') || inp.parentNode;
+      box.style.display = cli ? 'none' : ''; inp.disabled = cli;
+    });
     form.querySelectorAll('.gr-cli').forEach(function (e) { e.style.display = cli ? '' : 'none'; e.querySelectorAll('select,input').forEach(function (i) { i.disabled = !cli; }); });
   }
   function syncAll() {
