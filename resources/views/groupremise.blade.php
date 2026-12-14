@@ -960,10 +960,17 @@ document.getElementById("searchItemInput").addEventListener("keyup", function() 
     form.querySelectorAll('.gr-art').forEach(function (e) { e.style.display = cli ? 'none' : ''; e.querySelectorAll('input').forEach(function (i) { i.disabled = cli; }); });
     form.querySelectorAll('.gr-cli').forEach(function (e) { e.style.display = cli ? '' : 'none'; e.querySelectorAll('select,input').forEach(function (i) { i.disabled = !cli; }); });
   }
-  document.querySelectorAll('form').forEach(function (f) {
-    var t = f.querySelector('select[name=type]'); if (!t) return;
-    t.addEventListener('change', function () { sync(f); }); sync(f);
+  function syncAll() {
+    document.querySelectorAll('form').forEach(function (f) { if (f.querySelector('select[name=type]')) sync(f); });
+  }
+  // délégation : fonctionne aussi pour les formulaires ajoutés / déplacés par DataTables ou affichés dans une modale
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (t && t.matches && t.matches('select[name=type]') && t.form) sync(t.form);
   });
+  document.addEventListener('click', function () { setTimeout(syncAll, 30); }, true);   // ouverture d'une modale
+  if (window.jQuery) { window.jQuery(document).on('show.bs.modal shown.bs.modal', function () { syncAll(); }); }
+  syncAll();
+  window.addEventListener('load', syncAll);
 })();
 </script>
 </body>
