@@ -801,28 +801,28 @@
                             </select>
                             <small class="text-muted">Modifiable uniquement tant que le groupe n'est utilisé par aucun article ni client.</small>
                         </div>
-                        @if(($groupremise->price_mode ?? 'profile') === 'fixed')
+                        @if(($groupremise->price_mode ?? 'profile') === 'fixed' && ((float) $groupremise->discount_rate + (float) ($groupremise->discount_rate_jobber ?? 0) + (float) ($groupremise->discount_rate_professionnel ?? 0)) > 0)
                         <div class="mb-3 col-md-12 gr-cli">
                             <div class="alert alert-warning py-2 mb-0" style="font-size:.85rem">
                                 <input type="hidden" name="price_mode" value="fixed">
-                                <b>Ancien taux fixe encore actif.</b> Ce groupe garantit les remises Générale / Jobber / Professionnel ci-dessous selon le profil du client.
-                                Pour simplifier, créez plutôt une <a href="{{ route('discount_rules.index', ['group' => $groupremise->id]) }}">règle « toute la gamme »</a>, puis mettez les 3 remises à 0.
+                                <b>Ancien taux fixe encore actif</b> ({{ rtrim(rtrim(number_format($groupremise->discount_rate, 2, ',', ''), '0'), ',') }} % / {{ rtrim(rtrim(number_format($groupremise->discount_rate_jobber ?? 0, 2, ',', ''), '0'), ',') }} % / {{ rtrim(rtrim(number_format($groupremise->discount_rate_professionnel ?? 0, 2, ',', ''), '0'), ',') }} %).
+                                Remplacez-le par une <a href="{{ route('discount_rules.index', ['group' => $groupremise->id]) }}">règle « toute la gamme »</a>.
                             </div>
                         </div>
                         @endif
 
 
-                        <div class="mb-3 col-md-6 {{ ($groupremise->price_mode ?? 'profile') === 'fixed' ? '' : 'gr-art' }}">
+                        <div class="mb-3 col-md-6 gr-art">
                             <label class="form-label">Remise générale (%)</label>
                             <input type="number" step="0.01" min="0" max="100" name="rate" class="form-control" value="{{ $groupremise->discount_rate }}" required>
                         </div>
 
-                        <div class="mb-3 col-md-6 {{ ($groupremise->price_mode ?? 'profile') === 'fixed' ? '' : 'gr-art' }}">
+                        <div class="mb-3 col-md-6 gr-art">
                             <label class="form-label">Remise Jobber (%)</label>
                             <input type="number" step="0.01" min="0" max="100" name="rate_jobber" class="form-control" value="{{ $groupremise->discount_rate_jobber ?? 0 }}" required>
                         </div>
 
-                        <div class="mb-3 col-md-6 {{ ($groupremise->price_mode ?? 'profile') === 'fixed' ? '' : 'gr-art' }}">
+                        <div class="mb-3 col-md-6 gr-art">
                             <label class="form-label">Remise Professionnel (%)</label>
                             <input type="number" step="0.01" min="0" max="100" name="rate_professionnel" class="form-control" value="{{ $groupremise->discount_rate_professionnel ?? 0 }}" required>
                         </div>

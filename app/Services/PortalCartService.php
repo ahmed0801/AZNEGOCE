@@ -54,7 +54,7 @@ class PortalCartService
     /** Article en rupture dont le prix est masqué (réglage du portail) : ni vu chiffré, ni commandable. */
     private function oosBlocked(Item $item)
     {
-        if ($this->s->showsOosPrices()) return false;
+        if ($this->s->showsOosPrices() && $this->s->allowsOosOrders()) return false;
         return (float) DB::table('stocks')->where('item_id', $item->id)->sum('quantity') <= 0;
     }
 
@@ -100,7 +100,7 @@ class PortalCartService
 
         $showPrices = $this->s->show_prices && $this->cs->show_prices;
         $checkStock = $this->s->show_stock && $this->s->stock_display !== 'hidden';
-        $oosHide = !$this->s->showsOosPrices();
+        $oosHide = !$this->s->showsOosPrices() || !$this->s->allowsOosOrders();
         $lines = []; $ht = 0.0; $tva = 0.0; $count = 0; $units = 0;
 
         foreach ($rows as $r) {

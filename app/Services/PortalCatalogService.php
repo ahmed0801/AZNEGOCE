@@ -373,6 +373,7 @@ class PortalCatalogService
 
         $showPrices = $this->s->show_prices && $cs->show_prices;
         $oosHide = !$this->s->showsOosPrices();
+        $oosNoBuy = !$this->s->allowsOosOrders();
         $zm = $this->s->zero_price_mode ?: 'both';
         $zHide = in_array($zm, ['hide', 'both'], true); $zBlock = in_array($zm, ['block', 'both'], true);
         $out = [];
@@ -382,9 +383,10 @@ class PortalCatalogService
             if ($zero && $zHide) $price = null;
             $oos = $oosHide && (float) $it->stock_qty <= 0;     // réglage « prix des articles en rupture » désactivé -> prix masqué, achat impossible
             if ($oos) $price = null;
+            $oosBlock = $oos || ($oosNoBuy && (float) $it->stock_qty <= 0);   // réglage « commande en rupture » désactivé : prix visible mais pas d'achat
             $out[] = [
                 'id'       => $it->id,
-                'can_buy'  => !($zero && $zBlock) && !$oos,
+                'can_buy'  => !($zero && $zBlock) && !$oosBlock,
                 'oos_hidden' => $oos,
                 'code'     => $it->code,
                 'name'     => $it->name,

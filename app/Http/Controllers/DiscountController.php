@@ -66,9 +66,10 @@ public function update(Request $request, $id)
         'type' => $request->type,
         'price_tier' => null /* profil tarifaire supprimé : on suit toujours le type du client */,
         'price_mode' => $request->type === 'client' && $request->price_mode === 'fixed' ? 'fixed' : 'profile',
-'discount_rate'    => (float) $request->rate,
-'discount_rate_jobber'  => (float) $request->rate_jobber,
-            'discount_rate_professionnel' => (float) $request->rate_professionnel,
+// groupe client : les 3 champs sont masqués -> on conserve les valeurs existantes (ancien taux fixe éventuel)
+            'discount_rate'    => $request->has('rate') ? (float) $request->rate : (float) $category->discount_rate,
+            'discount_rate_jobber'  => $request->has('rate_jobber') ? (float) $request->rate_jobber : (float) $category->discount_rate_jobber,
+            'discount_rate_professionnel' => $request->has('rate_professionnel') ? (float) $request->rate_professionnel : (float) $category->discount_rate_professionnel,
  ]);
 
     return back()->with('success', 'Groupe Remise mise à jour.');

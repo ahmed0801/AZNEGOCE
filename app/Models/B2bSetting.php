@@ -16,6 +16,7 @@ class B2bSetting extends Model
         'allow_particulier' => 'boolean',
         'show_prices'       => 'boolean',
         'show_prices_oos'   => 'boolean',
+        'allow_oos_orders'  => 'boolean',
         'show_stock'        => 'boolean',
         'auto_print'        => 'boolean',
         'notify_new_order'  => 'boolean',
@@ -26,7 +27,7 @@ class B2bSetting extends Model
     ];
 
     const BOOLEANS = ['portal_enabled', 'auto_validate', 'block_over_credit', 'allow_particulier',
-                      'show_prices', 'show_prices_oos', 'show_stock', 'auto_print', 'notify_new_order', 'margin_guard', 'portal_show_erp_quotes'];
+                      'show_prices', 'show_prices_oos', 'allow_oos_orders', 'show_stock', 'auto_print', 'notify_new_order', 'margin_guard', 'portal_show_erp_quotes'];
 
     /** La ligne unique de paramètres (créée avec les valeurs par défaut au premier appel). */
     public static function current()
@@ -50,6 +51,13 @@ class B2bSetting extends Model
     {
         $v = $this->getAttributes();
         return !array_key_exists('show_prices_oos', $v) || $v['show_prices_oos'] === null || (bool) $v['show_prices_oos'];
+    }
+
+    /** Commande d'articles en rupture autorisée ? (vrai tant que la colonne n'existe pas / n'est pas renseignée) */
+    public function allowsOosOrders()
+    {
+        $v = $this->getAttributes();
+        return !array_key_exists('allow_oos_orders', $v) || $v['allow_oos_orders'] === null || (bool) $v['allow_oos_orders'];
     }
 
     /** Portail « devis seulement » : seules les demandes de devis (+ mot de passe / déconnexion) sont accessibles. */
