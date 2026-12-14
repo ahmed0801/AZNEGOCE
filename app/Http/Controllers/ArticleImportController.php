@@ -111,11 +111,16 @@ class ArticleImportController extends Controller
     public function import(Request $request)
     {
         $request->validate([
-            'file'            => 'required|file|mimes:xlsx,xls,csv|max:10240',
+            'file'            => 'required|file|mimes:xlsx,xls,csv|max:51200',
             'selected_columns' => 'nullable|array',
             'update_mode'     => 'nullable|in:skip,update',
             'skip_net_price'  => 'nullable|in:0,1',
         ]);
+
+        // Gros fichiers (> 10 000 lignes) : pas de limite de temps, mémoire élargie, lecture par paquets (voir ItemsImport)
+        @set_time_limit(0);
+        @ini_set('memory_limit', '1024M');
+        \Illuminate\Support\Facades\DB::disableQueryLog();
 
         $selectedColumns = $request->input('selected_columns', []);
         $updateMode      = $request->input('update_mode', 'update');
@@ -138,6 +143,13 @@ class ArticleImportController extends Controller
                 $msg .= ' ' . count($stats['warnings']) . ' avertissement(s).';
             }
 
+            // on ne garde en session que les 200 premiers messages (évite de saturer la session sur un gros fichier)
+            $total = ['errors' => count($stats['errors']), 'warnings' => count($stats['warnings'])];
+            $stats['errors']   = array_slice($stats['errors'], 0, 200);
+            $stats['warnings'] = array_slice($stats['warnings'], 0, 200);
+            if ($total['errors'] > 200)   $stats['errors'][]   = '… et ' . ($total['errors'] - 200) . ' autre(s) erreur(s) non listée(s).';
+            if ($total['warnings'] > 200) $stats['warnings'][] = '… et ' . ($total['warnings'] - 200) . ' autre(s) avertissement(s) non listé(s).';
+
             return redirect()->back()->with('success', $msg)->with('import_stats', $stats);
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'Erreur lors de l\'import : ' . $e->getMessage());
@@ -150,12 +162,34 @@ class ArticleImportController extends Controller
     public function preview(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:51200',
         ]);
 
-        $file        = $request->file('file');
-        $spreadsheet = IOFactory::load($file->getPathname());
+        @set_time_limit(0);
+        @ini_set('memory_limit', '1024M');
+
+        $file = $request->file('file');
+        $path = $file->getPathname();
+
+        // Lecture légère : seulement l'en-tête + 10 lignes (on ne charge plus tout le fichier en mémoire)
+        $reader = IOFactory::createReaderForFile($path);
+        $totalRows = 0;
+        if (method_exists($reader, 'listWorksheetInfo')) {
+            try {
+                $info = $reader->listWorksheetInfo($path);
+                $totalRows = max(0, (int) ($info[0]['totalRows'] ?? 0) - 1);
+            } catch (\Throwable $e) { $totalRows = 0; }
+        }
+        $reader->setReadDataOnly(true);
+        $reader->setReadFilter(new class implements \PhpOffice\PhpSpreadsheet\Reader\IReadFilter {
+            public function readCell($column, $row, $worksheetName = '') { return $row <= 11; }
+        });
+        $spreadsheet = $reader->load($path);
         $rows        = $spreadsheet->getActiveSheet()->toArray();
+        // le filtre peut laisser des lignes vides jusqu'à la fin de la feuille : on les retire
+        while (!empty($rows) && count(array_filter(end($rows), function ($v) { return trim((string) $v) !== ''; })) === 0) array_pop($rows);
+        $spreadsheet->disconnectWorksheets();
+        unset($spreadsheet);
 
         if (empty($rows)) {
             return response()->json(['error' => 'Fichier vide'], 422);
@@ -190,7 +224,7 @@ class ArticleImportController extends Controller
             $dataPreview[] = array_merge(['row_number' => $i + 1, 'status' => $status], $row);
         }
 
-        $totalRows = count($rows) - 1;
+        if ($totalRows <= 0) $totalRows = max(0, count($rows) - 1);
 
         return response()->json([
             'preview'    => $dataPreview,

@@ -528,7 +528,7 @@
                                 <i class="fas fa-file-excel" style="color:#1a8a4a;"></i>
                             </div>
                             <p><strong>Glissez votre fichier</strong> ou cliquez pour parcourir</p>
-                            <p>.xlsx &middot; .xls &middot; .csv &middot; max 10 Mo</p>
+                            <p>.xlsx &middot; .xls &middot; .csv &middot; max 50 Mo, jusqu'&agrave; ~50&nbsp;000 lignes</p>
                             <div id="fileNameDisplay">
                                 <i class="fas fa-file"></i> <span id="fileNameText"></span>
                             </div>

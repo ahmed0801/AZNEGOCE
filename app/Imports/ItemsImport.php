@@ -14,10 +14,19 @@ use App\Models\ItemSubcategory;
 use App\Services\GoldaNomenclature;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Illuminate\Support\Collection;
 
-class ItemsImport implements ToCollection, WithHeadingRow
+class ItemsImport implements ToCollection, WithHeadingRow, WithChunkReading
 {
+    protected int $rowOffset = 0;   // lignes déjà traitées dans les paquets précédents
+
+    /** Lecture par paquets de 500 lignes : mémoire constante même avec 50 000 lignes */
+    public function chunkSize(): int
+    {
+        return 500;
+    }
+
     protected array $selectedColumns;
     protected string $updateMode;
     protected int $currentLine = 0;
@@ -43,7 +52,11 @@ class ItemsImport implements ToCollection, WithHeadingRow
 
     public function collection(Collection $rows)
     {
-        foreach ($rows as $index => $row) {
+        $base = $this->rowOffset;
+        $this->rowOffset += count($rows);
+        $rows = $rows->values();
+        foreach ($rows as $pos => $row) {
+            $index = $base + $pos;
             // Ignorer lignes vides
             if ($row->filter()->isEmpty()) continue;
 
