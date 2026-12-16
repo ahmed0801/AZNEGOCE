@@ -1,7 +1,7 @@
 @php $st = $r['stock']; $p = $r['price']; $stLabel = $st['label'] ?: ($st['state'] === 'out' ? 'Rupture' : 'Disponible'); @endphp
 <div class="di-top">
   <span class="plate" style="cursor:text">{{ $r['code'] }}</span>
-  @if($r['brand'])<span class="brand">{{ $r['brand'] }}</span>@endif
+  @if($r['brand'])@if(!empty($r['brand_logo']))<img class="brlogo brlogo-lg" src="{{ asset($r['brand_logo']) }}" alt="{{ $r['brand'] }}" title="{{ $r['brand'] }}" decoding="async">@else<span class="brand">{{ $r['brand'] }}</span>@endif @endif
   <span class="stk {{ $st['state'] }}"><i></i>{{ $stLabel }}</span>
 </div>
 <h3 class="di-name" style="font-size:1.45rem;margin-top:0">{{ $r['name'] }}</h3>

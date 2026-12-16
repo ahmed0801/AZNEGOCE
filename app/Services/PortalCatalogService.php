@@ -373,7 +373,6 @@ class PortalCatalogService
 
         $showPrices = $this->s->show_prices && $cs->show_prices;
         $oosHide = !$this->s->showsOosPrices();
-        $oosNoBuy = !$this->s->allowsOosOrders();
         $zm = $this->s->zero_price_mode ?: 'both';
         $zHide = in_array($zm, ['hide', 'both'], true); $zBlock = in_array($zm, ['block', 'both'], true);
         $out = [];
@@ -383,14 +382,14 @@ class PortalCatalogService
             if ($zero && $zHide) $price = null;
             $oos = $oosHide && (float) $it->stock_qty <= 0;     // réglage « prix des articles en rupture » désactivé -> prix masqué, achat impossible
             if ($oos) $price = null;
-            $oosBlock = $oos || ($oosNoBuy && (float) $it->stock_qty <= 0);   // réglage « commande en rupture » désactivé : prix visible mais pas d'achat
             $out[] = [
                 'id'       => $it->id,
-                'can_buy'  => !($zero && $zBlock) && !$oosBlock,
+                'can_buy'  => !($zero && $zBlock) && !$oos,
                 'oos_hidden' => $oos,
                 'code'     => $it->code,
                 'name'     => $it->name,
                 'brand'    => optional($it->brand)->name,
+                'brand_logo' => $this->brandLogos()[(string) $it->brand_id] ?? null,
                 'ref_appel' => \App\Services\RefNormalizer::hasAppelCol() && trim((string) $it->ref_appel) !== '' ? trim((string) $it->ref_appel) : null,
                 'category' => optional($it->category)->name,
                 'unit'     => optional($it->unit)->name,
@@ -457,6 +456,19 @@ class PortalCatalogService
                     $out[] = ['id' => (string) $r->id, 'name' => $r->name, 'logo' => $r->logo_path, 'n' => $n[(string) $r->id]];
                 }
                 return $out;
+            } catch (\Throwable $e) { return []; }
+        });
+    }
+
+    /** Logos des marques vedettes : [brand_id => chemin relatif]. Une seule requête, en cache (aucun coût par article). */
+    public function brandLogos()
+    {
+        return Cache::remember('portal_brand_logos_v1', 600, function () {
+            try {
+                if (!Schema::hasTable('portal_featured_brands')) return [];
+                $o = [];
+                foreach (DB::table('portal_featured_brands')->where('active', 1)->whereNotNull('logo_path')->where('logo_path', '!=', '')->get(['brand_id', 'logo_path']) as $r) $o[(string) $r->brand_id] = $r->logo_path;
+                return $o;
             } catch (\Throwable $e) { return []; }
         });
     }

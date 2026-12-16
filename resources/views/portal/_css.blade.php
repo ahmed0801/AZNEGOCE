@@ -114,6 +114,8 @@ mark{background:color-mix(in srgb,var(--brand) 22%,transparent);color:inherit;bo
 .c-ref{grid-area:ref;display:flex;flex-direction:column;gap:5px;align-items:flex-start;min-width:0}
 .plate{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 .92rem var(--mono);letter-spacing:.02em;padding:6px 11px;border-radius:8px;border:1.5px solid var(--edge);background:var(--wash);color:var(--brand-ink)}
 .plate:hover{background:var(--wash2);border-color:var(--brand)}
+.brlogo{display:block;width:auto;height:auto;max-width:72px;max-height:26px;object-fit:contain;margin:6px 0 0 3px}
+.brlogo-lg{max-width:110px;max-height:40px;margin:0}
 .brand{font-size:.78rem;font-weight:700;color:var(--ink2);padding-left:3px;letter-spacing:.01em}
 .c-main{grid-area:main;min-width:0}
 .name{display:block;border:0;background:none;padding:0;text-align:left;font-weight:600;font-size:1rem;line-height:1.3;color:var(--ink)}
