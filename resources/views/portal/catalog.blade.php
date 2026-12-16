@@ -67,7 +67,7 @@
 
     <section>
       <div class="bar" id="bar" @if($browse) hidden @endif>
-        <div class="bar-l"><span id="countTxt">@if(!$browse)<b>{{ number_format($pager->total(), 0, ',', ' ') }}{{ !empty($capped) ? '+' : '' }}</b> article{{ $pager->total() > 1 ? 's' : '' }}@if(!empty($capped)) <small style="opacity:.7">· affinez avec un filtre ou une référence plus précise</small>@endif@endif</span></div>
+        <div class="bar-l"><span id="countTxt">@if(!$browse)<b>{{ number_format($pager->total(), 0, ',', ' ') }}{{ !empty($capped) ? '+' : '' }}</b> article{{ $pager->total() > 1 ? 's' : '' }}@if(!empty($capped)) <small style="opacity:.7">· affinez avec un filtre ou une référence plus précise</small>@endif @endif</span></div>
         <div class="bar-r">
           <button type="button" class="tbtn fbtn js-sideopen"><svg class="ic"><use href="#i-filter"/></svg>Filtres</button>
           <select class="sel" id="sort" aria-label="Trier">
