@@ -467,7 +467,7 @@ class PortalCatalogService
             try {
                 if (!Schema::hasTable('portal_featured_brands')) return [];
                 $o = [];
-                foreach (DB::table('portal_featured_brands')->where('active', 1)->whereNotNull('logo_path')->where('logo_path', '!=', '')->get(['brand_id', 'logo_path']) as $r) $o[(string) $r->brand_id] = $r->logo_path;
+                foreach (DB::table('portal_featured_brands')->where('active', 1)->whereNotNull('logo_path')->where('logo_path', '!=', '')->get(['brand_id', 'logo_path']) as $r) if (@is_file(public_path($r->logo_path))) $o[(string) $r->brand_id] = $r->logo_path;   // fichier absent -> on garde le nom en texte
                 return $o;
             } catch (\Throwable $e) { return []; }
         });

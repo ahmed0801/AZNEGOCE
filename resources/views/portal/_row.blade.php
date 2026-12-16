@@ -3,7 +3,7 @@
     <div class="ref">{{ $r['code'] }}@if(!empty($r['ref_appel'])) <small style="font-weight:600;opacity:.75" title="Référence d'appel">↪ {{ $r['ref_appel'] }}</small>@endif</div>
     <div class="nm2">{{ $r['name'] }}</div>
     <div class="meta">
-      @if($r['brand'])@if(!empty($r['brand_logo']))<img class="brlogo" src="{{ asset($r['brand_logo']) }}" alt="{{ $r['brand'] }}" title="{{ $r['brand'] }}" loading="lazy" decoding="async">@else<span class="br">{{ $r['brand'] }}</span>@endif @endif
+      @if($r['brand'])@if(!empty($r['brand_logo']))<img class="brlogo" src="{{ asset($r['brand_logo']) }}" alt="{{ $r['brand'] }}" title="{{ $r['brand'] }}" onerror="this.outerHTML='<span class=\'brand\'>'+this.alt.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>'" loading="lazy" decoding="async">@else<span class="br">{{ $r['brand'] }}</span>@endif @endif
       @if($r['category'])<span>{{ $r['category'] }}</span>@endif
       @if(count($r['alt_refs']))<span class="alt">Réf. {{ implode(' · ', $r['alt_refs']) }}</span>@endif
       @if($r['unit'])<span>Unité : {{ $r['unit'] }}</span>@endif

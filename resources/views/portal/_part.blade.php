@@ -6,7 +6,7 @@
 <article class="part {{ $st['state'] === 'out' ? 'is-out' : '' }}" data-id="{{ $r['id'] }}">
   <div class="c-ref">
     <button type="button" class="plate js-open" data-id="{{ $r['id'] }}" title="Voir la fiche">{{ $r['code'] }}</button>
-    @if($r['brand'])@if(!empty($r['brand_logo']))<img class="brlogo" src="{{ asset($r['brand_logo']) }}" alt="{{ $r['brand'] }}" title="{{ $r['brand'] }}" loading="lazy" decoding="async">@else<span class="brand">{{ $r['brand'] }}</span>@endif @endif
+    @if($r['brand'])@if(!empty($r['brand_logo']))<img class="brlogo" src="{{ asset($r['brand_logo']) }}" alt="{{ $r['brand'] }}" title="{{ $r['brand'] }}" onerror="this.outerHTML='<span class=\'brand\'>'+this.alt.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>'" loading="lazy" decoding="async">@else<span class="brand">{{ $r['brand'] }}</span>@endif @endif
     @if(!empty($r['ref_appel']))<span class="brand" style="display:block;font-weight:600" title="Référence d'appel">↪ {{ $r['ref_appel'] }}</span>@endif
   </div>
   <div class="c-main">
