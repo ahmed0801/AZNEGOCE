@@ -20,14 +20,14 @@ class PrintJob extends Model
     public static function enqueue($type, $title, $payloadBinary, $referenceId = null, $copies = null)
     {
         $s = B2bSetting::current();
-        if (empty($s->printer_ip)) {
+        if ($s->printer_name === '__network__' && empty($s->printer_ip)) {
             throw new \RuntimeException("Aucune adresse IP d'imprimante n'est renseignée.");
         }
         return static::create([
             'type'         => $type,
             'title'        => $title,
             'reference_id' => $referenceId,
-            'printer_ip'   => $s->printer_ip,
+            'printer_ip'   => $s->printer_ip ?: '',
             'printer_port' => $s->printer_port ?: 9100,
             'printer_name' => $s->printer_name,
             'copies'       => $copies ?: max(1, (int) $s->print_copies),

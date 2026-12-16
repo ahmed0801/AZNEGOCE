@@ -766,15 +766,16 @@
                             <select name="printer_name" id="printer_name" class="form-select form-control @error('printer_name') is-invalid @enderror">
                                 <option value="">{{ $prDef ? 'Imprimante par défaut du PC (' . $prDef . ')' : 'Imprimante par défaut du PC' }}</option>
                                 @foreach($prList as $pn)<option value="{{ $pn }}" @if($prCur === $pn) selected @endif>{{ $pn }}</option>@endforeach
-                                @if($prCur && !in_array($prCur, $prList, true))<option value="{{ $prCur }}" selected>{{ $prCur }} (non détectée)</option>@endif
+                                <option value="__network__" @if($prCur === '__network__') selected @endif>Imprimante réseau directe (thermique, par adresse IP)</option>
+                                @if($prCur && $prCur !== '__network__' && !in_array($prCur, $prList, true))<option value="{{ $prCur }}" selected>{{ $prCur }} (non détectée)</option>@endif
                             </select>
                             <button type="button" class="btn btn-outline-secondary" id="btnRefreshPrinters" title="Actualiser la liste détectée par l’agent"><i class="fas fa-sync-alt"></i></button>
                         </div>
                         <div class="small text-muted mt-1" id="printerListHint">{{ count($prList) ? count($prList) . ' imprimante(s) détectée(s) sur le PC du magasin.' : 'Aucune imprimante détectée : lancez l’agent sur le PC du magasin, puis actualisez.' }}</div>
                         @error('printer_name')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                     </div>
-                    <div class="col-md-4"><label class="fl">Adresse IP locale</label><input type="text" name="printer_ip" id="printer_ip" class="form-control @error('printer_ip') is-invalid @enderror" value="{{ old('printer_ip', $s->printer_ip) }}" placeholder="192.168.1.50" >@error('printer_ip')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
-                    <div class="col-md-2"><label class="fl">Port</label><input type="number" name="printer_port" id="printer_port" class="form-control @error('printer_port') is-invalid @enderror" value="{{ old('printer_port', $s->printer_port) }}" placeholder="9100" min="1" max="65535">@error('printer_port')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+                    <div class="col-md-4" id="printerIpCol"><label class="fl">Adresse IP locale</label><input type="text" name="printer_ip" id="printer_ip" class="form-control @error('printer_ip') is-invalid @enderror" value="{{ old('printer_ip', $s->printer_ip) }}" placeholder="192.168.1.50" >@error('printer_ip')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+                    <div class="col-md-2" id="printerPortCol"><label class="fl">Port</label><input type="number" name="printer_port" id="printer_port" class="form-control @error('printer_port') is-invalid @enderror" value="{{ old('printer_port', $s->printer_port) }}" placeholder="9100" min="1" max="65535">@error('printer_port')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
                     <div class="col-md-4">
                         <label class="fl">Document imprimé</label>
                         <select name="print_document" class="form-select">
@@ -975,11 +976,20 @@
         var cur = sel.value; list = list || [];
         var h = '<option value="">' + (def ? 'Imprimante par défaut du PC (' + esc(def) + ')' : 'Imprimante par défaut du PC') + '</option>';
         list.forEach(function (n) { h += '<option value="' + esc(n) + '">' + esc(n) + '</option>'; });
-        if (cur && list.indexOf(cur) === -1) h += '<option value="' + esc(cur) + '">' + esc(cur) + ' (non détectée)</option>';
-        sel.innerHTML = h; sel.value = cur;
+        h += '<option value="__network__">Imprimante réseau directe (thermique, par adresse IP)</option>';
+        if (cur && cur !== '__network__' && list.indexOf(cur) === -1) h += '<option value="' + esc(cur) + '">' + esc(cur) + ' (non détectée)</option>';
+        sel.innerHTML = h; sel.value = cur; syncPrinterMode();
         $('printerListHint').textContent = list.length ? list.length + ' imprimante(s) détectée(s) sur le PC du magasin.' : 'Aucune imprimante détectée : lancez l’agent sur le PC du magasin, puis actualisez.';
     }
     function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML.replace(/"/g, '&quot;'); }
+    function syncPrinterMode() {
+        var net = $('printer_name').value === '__network__';
+        var ip = $('printerIpCol'), pt = $('printerPortCol');
+        if (ip) ip.style.display = net ? '' : 'none';
+        if (pt) pt.style.display = net ? '' : 'none';
+    }
+    $('printer_name').addEventListener('change', syncPrinterMode);
+    syncPrinterMode();
     $('btnRefreshPrinters').addEventListener('click', function () {
         fetch({!! json_encode(route('b2b.settings.print_status')) !!}, { credentials: 'same-origin', headers: hdr() })
           .then(function (r) { return r.json(); })

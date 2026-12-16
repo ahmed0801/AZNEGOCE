@@ -54,7 +54,7 @@ class B2bSettingController extends Controller
             'stock_low_threshold' => 'nullable|integer|min:0|max:100000',
             'print_document'      => 'required|in:order,delivery_note',
             'printer_name'        => 'nullable|string|max:100',
-            'printer_ip'          => 'nullable|ip',
+            'printer_ip'          => 'nullable|ip|required_if:printer_name,__network__',
             'printer_port'        => 'nullable|integer|min:1|max:65535',
             'paper_width'         => 'required|in:80mm,58mm,A4',
             'print_copies'        => 'nullable|integer|min:1|max:5',
@@ -63,7 +63,7 @@ class B2bSettingController extends Controller
         ]);
 
         // Si l'impression automatique est active, l'imprimante doit être renseignée
-        if ($request->boolean('auto_print') && empty($data['printer_ip'])) {
+        if ($request->boolean('auto_print') && ($data['printer_name'] ?? '') === '__network__' && empty($data['printer_ip'])) {
             return back()->withInput()->withErrors(['printer_ip' => "Renseignez l'adresse IP de l'imprimante pour activer l'impression automatique."]);
         }
 
@@ -111,11 +111,11 @@ class B2bSettingController extends Controller
     public function testPrinter(Request $request)
     {
         $this->guard();
-        $v = $request->validate(['printer_ip' => 'required|ip', 'printer_port' => 'nullable|integer|min:1|max:65535', 'printer_name' => 'nullable|string|max:150']);
+        $v = $request->validate(['printer_ip' => 'required_if:printer_name,__network__|nullable|ip', 'printer_port' => 'nullable|integer|min:1|max:65535', 'printer_name' => 'nullable|string|max:150']);
 
         $s = B2bSetting::current();
         // le test utilise les valeurs saisies à l'écran, même non enregistrées
-        $isPublic = filter_var($v['printer_ip'], FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        $isPublic = !empty($v['printer_ip']) && filter_var($v['printer_ip'], FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
         if ($isPublic) {
             return response()->json(['ok' => false, 'message' => 'Seules les adresses du réseau local (192.168.x.x, 10.x.x.x, 172.16-31.x.x) sont acceptées.']);
         }
@@ -126,7 +126,7 @@ class B2bSettingController extends Controller
         $job = PrintJob::create([
             'type'         => 'test',
             'title'        => 'Ticket de test',
-            'printer_ip'   => $v['printer_ip'],
+            'printer_ip'   => !empty($v['printer_ip']) ? $v['printer_ip'] : '',
             'printer_port' => !empty($v['printer_port']) ? (int) $v['printer_port'] : 9100,
             'printer_name' => array_key_exists('printer_name', $v) ? $v['printer_name'] : $s->printer_name,
             'copies'       => 1,
