@@ -31,6 +31,8 @@ class PortalCatalogService
     private $userId = 0;
     private static $hasNorm = null;
     private $refStageMemo = [];
+    private $legacy = false;      // vrai = recherche large LIKE '%mot%' (repli quand l'index FULLTEXT ne trouve rien)
+    private static $nameFt = null;
 
     public function __construct(B2bSetting $s = null)
     {
@@ -94,6 +96,52 @@ class PortalCatalogService
 
     // ───────────────────────── requêtes ─────────────────────────
 
+    /** Index FULLTEXT sur items.name présent ? (migration 2026_12_22_120000 ; sinon l'ancienne recherche LIKE continue seule). */
+    private function hasNameFt()
+    {
+        if (self::$nameFt === null) {
+            self::$nameFt = Cache::remember('portal_name_ft', 600, function () {
+                try {
+                    return DB::table('information_schema.statistics')->where('table_schema', DB::raw('DATABASE()'))->where('table_name', 'items')
+                        ->where('column_name', 'name')->where('index_type', 'FULLTEXT')->exists();
+                } catch (\Throwable $e) { return false; }
+            });
+        }
+        return (bool) self::$nameFt;
+    }
+
+    /** Mots de la saisie, découpés sur toute ponctuation : [mots >= 3 lettres (index), mots courts (mot entier)]. */
+    private function ftParts(array $tokens)
+    {
+        $long = []; $short = [];
+        foreach ($tokens as $t) {
+            foreach (preg_split('/[^\p{L}\p{N}]+/u', $t, -1, PREG_SPLIT_NO_EMPTY) as $p) {
+                if (mb_strlen($p) >= 3) $long[] = $p; else $short[] = $p;
+            }
+        }
+        return [array_slice(array_unique($long), 0, 6), array_slice(array_unique($short), 0, 4)];
+    }
+
+    /** Désignation via FULLTEXT : chaque mot = début de mot obligatoire (+filt* +air*) ; mots de 1-2 lettres = mot entier, en filtre sur les résultats déjà trouvés. */
+    private function applyNameFt($qb, array $tokens)
+    {
+        list($long, $short) = $this->ftParts($tokens);
+        $qb->whereRaw('MATCH(items.name) AGAINST (? IN BOOLEAN MODE)', [implode(' ', array_map(function ($p) { return '+' . $p . '*'; }, $long))]);
+        foreach ($short as $p) {
+            $qb->whereRaw("CONCAT(' ', REPLACE(REPLACE(REPLACE(REPLACE(items.name, '-', ' '), '/', ' '), '.', ' '), ',', ' '), ' ') LIKE ?", ['% ' . $this->likeEscape($p) . ' %']);
+        }
+    }
+
+    /** La recherche texte peut-elle passer par FULLTEXT (désignation seule, sans balayage des références) ? */
+    private function ftApplicable($q, array $tokens)
+    {
+        if ($this->legacy || !$this->hasNameFt()) return false;
+        $kind = self::kindOf($q);
+        if ($kind !== 'text' && count($tokens) < 2) return false;     // une référence seule non trouvée par l'étape 1 : recherche large habituelle
+        list($long) = $this->ftParts($tokens);
+        return count($long) > 0;
+    }
+
     /**
      * ÉTAPE 1 de la recherche « référence » : égalité / DÉBUT de référence sur des colonnes INDEXÉES
      * (code_norm, ref_appel_norm, code-barres). Instantané même avec 700 000 articles, contrairement à LIKE '%…%'.
@@ -135,6 +183,8 @@ class PortalCatalogService
         if (!$approx && $this->useRefStage($q)) { $this->applyRefStage($qb, $q); return; }   // référence trouvée : pas de balayage large
         $norm = self::normalizeRef($q);
         $tokens = self::tokens($q);
+
+        if (!$approx && $this->ftApplicable($q, $tokens)) { $this->applyNameFt($qb, $tokens); return; }
 
         $qb->where(function ($w) use ($norm, $tokens, $q, $approx) {
             if ($norm !== '') {
@@ -219,11 +269,8 @@ class PortalCatalogService
         $approx = false;
 
         // total plafonné (COUNT_CAP) et mis en cache 1 min : plus de COUNT complet ni de exists() séparé
-        $total = $this->countCapped($f, false);
-        if ($total === 0 && $q !== '' && count(self::tokens($q)) >= 2) {
-            $total2 = $this->countCapped($f, true);
-            if ($total2 > 0) { $approx = true; $total = $total2; }
-        }
+        $m = $this->resolveMode($f);
+        $approx = $m['approx']; $total = $m['total'];
         $capped = $total > self::COUNT_CAP;
         if ($capped) $total = self::COUNT_CAP;
 
@@ -263,7 +310,7 @@ class PortalCatalogService
     /** Nombre de résultats, plafonné à COUNT_CAP + 1 (donc jamais plus que ça à parcourir), en cache 60 s. */
     private function countCapped(array $f, $approx)
     {
-        $key = 'portal_cnt_' . md5(json_encode([$f['q'] ?? '', $f['brand'] ?? [], $f['category'] ?? [], $f['sub'] ?? [], !empty($f['stock']), !empty($f['fav']) ? $this->customerId : 0, (bool) $approx]));
+        $key = 'portal_cnt_' . md5(json_encode([$f['q'] ?? '', $f['brand'] ?? [], $f['category'] ?? [], $f['sub'] ?? [], !empty($f['stock']), !empty($f['fav']) ? $this->customerId : 0, (bool) $approx, $this->legacy, $this->hasNameFt()]));
         return (int) Cache::remember($key, 60, function () use ($f, $approx) {
             $qb = DB::table('items')->where('items.is_active', 1);
             $this->applyQuery($qb, $f['q'] ?? '', $approx);
@@ -274,12 +321,33 @@ class PortalCatalogService
         });
     }
 
+    /**
+     * Choisit le mode de recherche : 1) normal (référence indexée / FULLTEXT) ; 2) si rien : recherche large LIKE (comme avant) ;
+     * 3) si rien et 2 mots ou plus : résultats approchants. Règle l'état interne ($this->legacy) pour la suite de la requête.
+     */
+    private function resolveMode(array $f)
+    {
+        $q = trim((string) ($f['q'] ?? ''));
+        $this->legacy = false;
+        $total = $this->countCapped($f, false);
+        $approx = false;
+        if ($total === 0 && $q !== '' && $this->hasNameFt() && $this->ftApplicable($q, self::tokens($q))) {
+            $this->legacy = true;
+            $total = $this->countCapped($f, false);
+        }
+        if ($total === 0 && $q !== '' && count(self::tokens($q)) >= 2) {
+            $this->legacy = false;
+            $t2 = $this->countCapped($f, true);
+            if ($t2 > 0) { $approx = true; $total = $t2; }
+        }
+        return ['approx' => $approx, 'total' => $total];
+    }
+
     /** Compteurs de filtres pour la recherche en cours (appel séparé, après l'affichage des résultats). */
     public function facetsFor(array $f)
     {
-        $q = trim((string) ($f['q'] ?? ''));
-        $approx = $q !== '' && count(self::tokens($q)) >= 2 && $this->countCapped($f, false) === 0 && $this->countCapped($f, true) > 0;
-        return $this->facets($f, $approx);
+        $m = $this->resolveMode($f);
+        return $this->facets($f, $m['approx']);
     }
 
     /** Compteurs des filtres (marques, catégories) pour la recherche en cours, chaque filtre ignorant sa propre sélection. */
@@ -288,7 +356,7 @@ class PortalCatalogService
         $opts = $this->filterOptions();
 
         // UN SEUL balayage des articles qui correspondent au texte (au lieu d'un par filtre), puis comptage en mémoire.
-        $key = 'portal_facets_' . md5(json_encode([$f['q'] ?? '', !empty($f['stock']), $approx]));
+        $key = 'portal_facets_' . md5(json_encode([$f['q'] ?? '', !empty($f['stock']), $approx, $this->legacy, $this->hasNameFt()]));
         $rows = Cache::remember($key, 120, function () use ($f, $approx) {
             $qb = DB::table('items')->where('items.is_active', 1);
             if (!empty($f['stock'])) $qb->whereRaw(self::STOCK . ' > 0');
@@ -362,6 +430,7 @@ class PortalCatalogService
             return $qb->orderByRaw('(' . self::STOCK . ' > 0) DESC')->orderBy('items.code')->limit(7)->get();
         };
         $items = $run(false);
+        if ($items->isEmpty() && $this->hasNameFt() && $this->ftApplicable($q, self::tokens($q))) { $this->legacy = true; $items = $run(false); $this->legacy = false; }   // FULLTEXT n'a rien trouvé : recherche large
         if ($items->isEmpty() && count(self::tokens($q)) >= 2) { $items = $run(true); $out['approx'] = true; }
         $out['more'] = $items->count() > 6;                 // « 6+ résultats » : inutile de tout compter pour une suggestion
         $items = $items->take(6);
