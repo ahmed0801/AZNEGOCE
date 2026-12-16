@@ -56,6 +56,7 @@ class PrintAgentController extends Controller
             'ip'      => $job->printer_ip,
             'port'    => (int) $job->printer_port,
             'copies'  => (int) $job->copies,
+            'printer' => (string) B2bSetting::current()->printer_name,   // nom saisi dans l'ERP (utilisé en mode Windows)
             'payload' => $job->payload,   // base64
         ]);
     }
