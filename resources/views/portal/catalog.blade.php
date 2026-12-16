@@ -67,7 +67,7 @@
 
     <section>
       <div class="bar" id="bar" @if($browse) hidden @endif>
-        <div class="bar-l"><span id="countTxt">@if(!$browse)<b>{{ number_format($pager->total(), 0, ',', ' ') }}</b> article{{ $pager->total() > 1 ? 's' : '' }}@endif</span></div>
+        <div class="bar-l"><span id="countTxt">@if(!$browse)<b>{{ number_format($pager->total(), 0, ',', ' ') }}{{ !empty($capped) ? '+' : '' }}</b> article{{ $pager->total() > 1 ? 's' : '' }}@if(!empty($capped)) <small style="opacity:.7">· affinez avec un filtre ou une référence plus précise</small>@endif@endif</span></div>
         <div class="bar-r">
           <button type="button" class="tbtn fbtn js-sideopen"><svg class="ic"><use href="#i-filter"/></svg>Filtres</button>
           <select class="sel" id="sort" aria-label="Trier">
@@ -243,6 +243,15 @@
   }
   function afterRender(first) { applyView(); highlight($res); syncCartMarks(); countUp(); if (!first) stagger(); }
 
+  /* compteurs de filtres : chargés après les résultats (les anciens restent affichés, estompés, le temps du calcul) */
+  var facSeq = 0;
+  function loadFacets() {
+    var my = ++facSeq, box = $('#facets'); if (!box) return;
+    box.style.opacity = '.55';
+    getJson(URL_CAT + '?' + qs({facets: 1})).then(function (j) { if (my !== facSeq) return; box.innerHTML = j.facets; box.style.opacity = ''; })
+      .catch(function () { if (my === facSeq) box.style.opacity = ''; });
+  }
+
   var busyT = null;
   function busyShow(on) { clearTimeout(busyT); if (on) busyT = setTimeout(function () { $('#busy').classList.add('on'); }, 120); else $('#busy').classList.remove('on'); }
   function load(push, keepScroll) {
@@ -255,7 +264,7 @@
     getJson(URL_CAT + '?' + qs({partial: 1})).then(function (j) {
       if (my !== seq) return;
       $res.innerHTML = j.results;
-      if (!j.browse) { $('#facets').innerHTML = j.facets; $('#countTxt').innerHTML = '<b>' + Number(j.total).toLocaleString('fr-FR') + '</b> article' + (j.total > 1 ? 's' : ''); }
+      if (!j.browse) { $('#countTxt').innerHTML = '<b>' + Number(j.total).toLocaleString('fr-FR') + (j.capped ? '+' : '') + '</b> article' + (j.total > 1 ? 's' : '') + (j.capped ? ' <small style="opacity:.7">· affinez avec un filtre ou une référence plus précise</small>' : ''); loadFacets(); }
       $('#shell').classList.remove('loading'); busyShow(false); afterRender();
       if (!keepScroll) window.scrollTo({top: 0, behavior: 'smooth'});
     }).catch(function (e) { if (my === seq) { $('#shell').classList.remove('loading'); busyShow(false); if (e.message !== 'session') toast('Chargement impossible. Vérifiez votre connexion.', {err: true}); } });
@@ -312,7 +321,7 @@
   function spinSug(on) { $('#sgSpin').hidden = !on; $('.omni-box').classList.toggle('is-busy', on); }
   function suggest() {
     var v = $q.value.trim(); syncBox();
-    if (v.length < 2) { $('#kind').hidden = true; if (document.activeElement === $q) renderIdle(); return; }
+    if (v.length < 3) { $('#kind').hidden = true; if (document.activeElement === $q) renderIdle(); return; }
     var my = ++sgSeq; spinSug(true);
     getJson(URL_SUG + '?q=' + encodeURIComponent(v)).then(function (j) { if (my === sgSeq) spinSug(false); if (my === sgSeq && document.activeElement === $q) renderSug(j, v); }).catch(function () { if (my === sgSeq) spinSug(false); });
   }
@@ -322,8 +331,8 @@
     go({q: v, brand: [], category: [], fav: false}); $q.blur();
   }
 
-  $q.addEventListener('input', function () { clearTimeout(sgTimer); sgTimer = setTimeout(suggest, 200); syncBox(); });
-  $q.addEventListener('focus', function () { if ($q.value.trim().length >= 2) suggest(); else renderIdle(); });
+  $q.addEventListener('input', function () { clearTimeout(sgTimer); sgTimer = setTimeout(suggest, 300); syncBox(); });
+  $q.addEventListener('focus', function () { if ($q.value.trim().length >= 3) suggest(); else renderIdle(); });
   $q.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); active = (active + 1) % items.length; highlightActive(); }
     else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); active = (active - 1 + items.length) % items.length; highlightActive(); }
@@ -595,7 +604,7 @@
   /* ───────── démarrage ───────── */
   document.getElementById('homeLink').addEventListener('click', function (e) { e.preventDefault(); resetAll(); });
   if (window.matchMedia('(max-width:760px)').matches) $q.placeholder = 'Chercher une pièce';
-  renderChips(); syncBox(); setCart(cart); $('#cartBtn').classList.remove('bump'); afterRender(true);
+  renderChips(); syncBox(); setCart(cart); $('#cartBtn').classList.remove('bump'); afterRender(true); if (!isBrowse()) loadFacets();
   typePlaceholder();
   /* ── Mes véhicules : ajout par plaque (le bloc est rechargé avec les résultats, d'où la délégation) ── */
   document.addEventListener('submit', function (e) {

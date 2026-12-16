@@ -39,12 +39,9 @@ class PortalCatalogController extends Controller
         return array_slice(array_values(array_unique($out)), 0, 30);
     }
 
-    public function index(Request $request)
+    private function filtersFrom(Request $request)
     {
-        $c = $this->ctx($request);
-        $svc = $this->service($c);
-
-        $filters = [
+        return [
             'q'        => mb_substr(trim((string) $request->query('q', '')), 0, 120),
             'brand'    => $this->ids($request->query('brand', [])),
             'category' => $this->ids($request->query('category', [])),
@@ -53,6 +50,21 @@ class PortalCatalogController extends Controller
             'fav'      => $request->boolean('fav'),
             'sort'     => in_array($request->query('sort'), ['price_asc', 'price_desc', 'stock', 'ref'], true) ? $request->query('sort') : 'relevance',
         ];
+    }
+
+    public function index(Request $request)
+    {
+        $c = $this->ctx($request);
+        $svc = $this->service($c);
+
+        // compteurs de filtres (marques / familles) : appel séparé, déclenché par la page APRÈS l'affichage des résultats
+        if ($request->boolean('facets')) {
+            $filters = $this->filtersFrom($request);
+            $data = $c + ['filters' => $filters, 'favCount' => DB::table('portal_favorites')->where('customer_id', $c['customer']->id)->count(), 'facets' => $svc->facetsFor($filters)];
+            return response()->json(['facets' => view('portal._facets', $data)->render()])->header('X-Server-Ms', $this->ms());
+        }
+
+        $filters = $this->filtersFrom($request);
         $all = $request->boolean('all');
         $browse = !$all && $filters['q'] === '' && !$filters['brand'] && !$filters['category'] && !$filters['sub'] && !$filters['stock'] && !$filters['fav'];
 
@@ -88,8 +100,8 @@ class PortalCatalogController extends Controller
             return response()->json([
                 'browse'  => $browse,
                 'results' => view('portal._results', $data)->render(),
-                'facets'  => $browse ? '' : view('portal._facets', $data)->render(),
                 'total'   => $browse ? null : $data['pager']->total(),
+                'capped'  => $browse ? false : !empty($data['capped']),
             ])->header('X-Server-Ms', $this->ms());
         }
         return view('portal.catalog', $data);

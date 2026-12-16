@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\Schema;
 class PortalCatalogService
 {
     const PER_PAGE = 24;
+    /** Au-delà, on n'affiche plus le total exact (« 10 000+ articles ») : évite de compter des centaines de milliers de lignes. */
+    const COUNT_CAP = 10000;
     /** Stock total d'un article : sous-requête corrélée (évalue seulement les articles trouvés, au lieu d'agréger tout le stock à chaque recherche). */
     const STOCK = '(SELECT COALESCE(SUM(sx.quantity), 0) FROM stocks sx WHERE sx.item_id = items.id)';
 
@@ -28,6 +30,7 @@ class PortalCatalogService
     private $customerId = 0;
     private $userId = 0;
     private static $hasNorm = null;
+    private $refStageMemo = [];
 
     public function __construct(B2bSetting $s = null)
     {
@@ -91,11 +94,45 @@ class PortalCatalogService
 
     // ───────────────────────── requêtes ─────────────────────────
 
+    /**
+     * ÉTAPE 1 de la recherche « référence » : égalité / DÉBUT de référence sur des colonnes INDEXÉES
+     * (code_norm, ref_appel_norm, code-barres). Instantané même avec 700 000 articles, contrairement à LIKE '%…%'.
+     */
+    private function applyRefStage($qb, $q)
+    {
+        $norm = self::normalizeRef($q);
+        $bar = preg_replace('/\s+/', '', trim((string) $q));
+        $qb->where(function ($w) use ($norm, $bar) {
+            $w->orWhere('items.code_norm', 'LIKE', $this->likeEscape($norm) . '%');
+            \App\Services\RefNormalizer::appel($w, 'items.ref_appel_norm', $norm, true);
+            if ($bar !== '' && ctype_digit($bar) && strlen($bar) >= 8 && strlen($bar) <= 14) $w->orWhere('items.barcode', $bar);
+        });
+    }
+
+    /** Vrai si la saisie ressemble à une référence ET que l'étape 1 (indexée) trouve au moins un article. Sinon : recherche large habituelle. */
+    private function useRefStage($q)
+    {
+        $q = trim((string) $q);
+        if ($q === '' || !$this->hasNormColumns()) return false;
+        if (isset($this->refStageMemo[$q])) return $this->refStageMemo[$q];
+        $ok = false;
+        $kind = self::kindOf($q);
+        if ($kind === 'ref' || $kind === 'barcode') {
+            try {
+                $probe = DB::table('items')->where('items.is_active', 1);
+                $this->applyRefStage($probe, $q);
+                $ok = $probe->limit(1)->exists();
+            } catch (\Throwable $e) { $ok = false; }
+        }
+        return $this->refStageMemo[$q] = $ok;
+    }
+
     /** Condition « texte » (références + désignation) appliquée à un builder Eloquent ou Query. */
     private function applyQuery($qb, $q, $approx = false)
     {
         $q = trim((string) $q);
         if ($q === '') return;
+        if (!$approx && $this->useRefStage($q)) { $this->applyRefStage($qb, $q); return; }   // référence trouvée : pas de balayage large
         $norm = self::normalizeRef($q);
         $tokens = self::tokens($q);
 
@@ -181,14 +218,16 @@ class PortalCatalogService
         $q = trim((string) ($f['q'] ?? ''));
         $approx = false;
 
-        // la pagination fait déjà le comptage : on ne compte plus une seconde fois « pour voir »
-        $tryApprox = $q !== '' && count(self::tokens($q)) >= 2;
-        $qb = $this->searchQuery($f, false);
-        if ($tryApprox && !(clone $qb)->limit(1)->exists()) {
-            $approx = true;
-            $qb = $this->searchQuery($f, true);
+        // total plafonné (COUNT_CAP) et mis en cache 1 min : plus de COUNT complet ni de exists() séparé
+        $total = $this->countCapped($f, false);
+        if ($total === 0 && $q !== '' && count(self::tokens($q)) >= 2) {
+            $total2 = $this->countCapped($f, true);
+            if ($total2 > 0) { $approx = true; $total = $total2; }
         }
+        $capped = $total > self::COUNT_CAP;
+        if ($capped) $total = self::COUNT_CAP;
 
+        $qb = $this->searchQuery($f, $approx);
         switch ($f['sort'] ?? 'relevance') {
             case 'price_asc':  $qb->orderBy('items.sale_price'); break;
             case 'price_desc': $qb->orderByDesc('items.sale_price'); break;
@@ -196,12 +235,14 @@ class PortalCatalogService
             case 'ref':        $qb->orderBy('items.code'); break;
             default:
                 if ($q !== '') $this->relevanceOrder($qb, $q, $approx);
-                $qb->orderByRaw('(' . self::STOCK . ' > 0) DESC');   // ce qu'on peut livrer d'abord
+                // « en stock d'abord » : calculé seulement si la liste est raisonnable (sinon on trierait le stock de dizaines de milliers d'articles)
+                if (!$capped) $qb->orderByRaw('(' . self::STOCK . ' > 0) DESC');
         }
         $qb->orderBy('items.code');
 
-        $pager = $qb->paginate(self::PER_PAGE, ['*'], 'page', $page);
-        $items = $pager->getCollection();
+        $page = max(1, (int) $page);
+        $items = $total > 0 ? $qb->forPage($page, self::PER_PAGE)->get() : $qb->getModel()->newCollection();
+        $pager = new \Illuminate\Pagination\LengthAwarePaginator($items, $total, self::PER_PAGE, $page, ['path' => \Illuminate\Pagination\Paginator::resolveCurrentPath(), 'pageName' => 'page']);
 
         // équivalents des meilleurs résultats (page 1, recherche texte)
         $equivRows = [];
@@ -215,7 +256,30 @@ class PortalCatalogService
         }
 
         $pager->setCollection(collect($this->rows($items, $customer, $cs)));
-        return ['pager' => $pager, 'equiv' => $equivRows, 'facets' => $this->facets($f, $approx), 'approx' => $approx];
+        // les compteurs de filtres sont chargés À PART (facetsFor) : les résultats s'affichent sans les attendre
+        return ['pager' => $pager, 'equiv' => $equivRows, 'facets' => ['brands' => [], 'categories' => [], 'subs' => []], 'approx' => $approx, 'capped' => $capped];
+    }
+
+    /** Nombre de résultats, plafonné à COUNT_CAP + 1 (donc jamais plus que ça à parcourir), en cache 60 s. */
+    private function countCapped(array $f, $approx)
+    {
+        $key = 'portal_cnt_' . md5(json_encode([$f['q'] ?? '', $f['brand'] ?? [], $f['category'] ?? [], $f['sub'] ?? [], !empty($f['stock']), !empty($f['fav']) ? $this->customerId : 0, (bool) $approx]));
+        return (int) Cache::remember($key, 60, function () use ($f, $approx) {
+            $qb = DB::table('items')->where('items.is_active', 1);
+            $this->applyQuery($qb, $f['q'] ?? '', $approx);
+            $this->applyFilters($qb, $f);
+            if (!empty($f['stock'])) $qb->whereRaw(self::STOCK . ' > 0');
+            $sub = $qb->select('items.id')->limit(self::COUNT_CAP + 1);
+            return DB::table(DB::raw('(' . $sub->toSql() . ') as c'))->mergeBindings($sub)->count();
+        });
+    }
+
+    /** Compteurs de filtres pour la recherche en cours (appel séparé, après l'affichage des résultats). */
+    public function facetsFor(array $f)
+    {
+        $q = trim((string) ($f['q'] ?? ''));
+        $approx = $q !== '' && count(self::tokens($q)) >= 2 && $this->countCapped($f, false) === 0 && $this->countCapped($f, true) > 0;
+        return $this->facets($f, $approx);
     }
 
     /** Compteurs des filtres (marques, catégories) pour la recherche en cours, chaque filtre ignorant sa propre sélection. */
@@ -229,7 +293,7 @@ class PortalCatalogService
             $qb = DB::table('items')->where('items.is_active', 1);
             if (!empty($f['stock'])) $qb->whereRaw(self::STOCK . ' > 0');
             $this->applyQuery($qb, $f['q'] ?? '', $approx);
-            return $qb->limit(30000)->get(['items.id', 'items.brand_id', 'items.category_id', 'items.subcategory_id'])
+            return $qb->limit(20000)->get(['items.id', 'items.brand_id', 'items.category_id', 'items.subcategory_id'])
                 ->map(function ($r) { return [(int) $r->id, $r->brand_id, $r->category_id, $r->subcategory_id]; })->all();
         });
         $favSet = !empty($f['fav']) ? array_flip(DB::table('portal_favorites')->where('customer_id', $this->customerId)->pluck('item_id')->all()) : null;
@@ -286,7 +350,10 @@ class PortalCatalogService
     {
         $q = trim((string) $q);
         $out = ['kind' => self::kindOf($q), 'total' => 0, 'articles' => [], 'brands' => [], 'categories' => []];
-        if (mb_strlen($q) < 2) return $out;
+        if (mb_strlen($q) < 3) return $out;
+        $ck = 'portal_sug_' . $this->customerId . '_' . $this->userId . '_' . md5(mb_strtolower($q));
+        $hit = Cache::get($ck);
+        if (is_array($hit)) return $hit;
 
         $f = ['q' => $q];
         $run = function ($approx) use ($f, $q) {
@@ -311,6 +378,7 @@ class PortalCatalogService
             if (mb_stripos($c['name'], $needle) !== false) $out['categories'][] = $c;
             if (count($out['categories']) >= 4) break;
         }
+        Cache::put($ck, $out, 60);
         return $out;
     }
 
