@@ -460,6 +460,53 @@ class PortalCatalogService
         });
     }
 
+    /**
+     * Copie du logo SANS marges transparentes / blanches (le logo remplit alors son cadre et reste lisible, quelle que soit
+     * l'image d'origine). Créée une seule fois dans public/uploads/b2b/brands/trim/ ; si GD manque ou en cas d'erreur : logo d'origine.
+     */
+    private function trimmedLogo($rel, $brandId)
+    {
+        try {
+            $src = public_path($rel);
+            $ext = strtolower(pathinfo($src, PATHINFO_EXTENSION));
+            if (!function_exists('imagecreatetruecolor') || !in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) return $rel;
+            $dirRel = 'uploads/b2b/brands/trim';
+            $outRel = $dirRel . '/' . (int) $brandId . '_' . substr(md5($rel . '|' . @filemtime($src)), 0, 10) . '.png';
+            if (@is_file(public_path($outRel))) return $outRel;
+            $loaders = ['png' => 'imagecreatefrompng', 'jpg' => 'imagecreatefromjpeg', 'jpeg' => 'imagecreatefromjpeg', 'gif' => 'imagecreatefromgif', 'webp' => 'imagecreatefromwebp'];
+            $fn = $loaders[$ext];
+            if (!function_exists($fn)) return $rel;
+            $im = @$fn($src);
+            if (!$im) return $rel;
+            $w = imagesx($im); $h = imagesy($im);
+            if ($w * $h > 6000000) { imagedestroy($im); return $rel; }
+            $x0 = $w; $y0 = $h; $x1 = -1; $y1 = -1;
+            for ($y = 0; $y < $h; $y++) {
+                for ($x = 0; $x < $w; $x++) {
+                    $c = imagecolorat($im, $x, $y);
+                    $a = ($c >> 24) & 0x7F;                                  // 127 = transparent
+                    if ($a > 100) continue;
+                    if ((($c >> 16) & 0xFF) > 244 && (($c >> 8) & 0xFF) > 244 && ($c & 0xFF) > 244) continue;   // blanc
+                    if ($x < $x0) $x0 = $x; if ($x > $x1) $x1 = $x;
+                    if ($y < $y0) $y0 = $y; if ($y > $y1) $y1 = $y;
+                }
+            }
+            if ($x1 < 0) { imagedestroy($im); return $rel; }
+            $pad = 2;
+            $x0 = max(0, $x0 - $pad); $y0 = max(0, $y0 - $pad); $x1 = min($w - 1, $x1 + $pad); $y1 = min($h - 1, $y1 + $pad);
+            $cw = $x1 - $x0 + 1; $ch = $y1 - $y0 + 1;
+            if ($cw >= $w - 4 && $ch >= $h - 4) { imagedestroy($im); return $rel; }   // rien à rogner
+            $dst = imagecreatetruecolor($cw, $ch);
+            imagealphablending($dst, false); imagesavealpha($dst, true);
+            imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 255, 255, 255, 127));
+            imagecopy($dst, $im, 0, 0, $x0, $y0, $cw, $ch);
+            if (!is_dir(public_path($dirRel))) @mkdir(public_path($dirRel), 0775, true);
+            $ok = @imagepng($dst, public_path($outRel), 6);
+            imagedestroy($im); imagedestroy($dst);
+            return $ok ? $outRel : $rel;
+        } catch (\Throwable $e) { return $rel; }
+    }
+
     /** Logos des marques vedettes : [brand_id => chemin relatif]. Une seule requête, en cache (aucun coût par article). */
     public function brandLogos()
     {
@@ -467,7 +514,7 @@ class PortalCatalogService
             try {
                 if (!Schema::hasTable('portal_featured_brands')) return [];
                 $o = [];
-                foreach (DB::table('portal_featured_brands')->where('active', 1)->whereNotNull('logo_path')->where('logo_path', '!=', '')->get(['brand_id', 'logo_path']) as $r) if (@is_file(public_path($r->logo_path))) $o[(string) $r->brand_id] = $r->logo_path;   // fichier absent -> on garde le nom en texte
+                foreach (DB::table('portal_featured_brands')->where('active', 1)->whereNotNull('logo_path')->where('logo_path', '!=', '')->get(['brand_id', 'logo_path']) as $r) if (@is_file(public_path($r->logo_path))) $o[(string) $r->brand_id] = $this->trimmedLogo($r->logo_path, $r->brand_id);   // fichier absent -> on garde le nom en texte
                 return $o;
             } catch (\Throwable $e) { return []; }
         });
