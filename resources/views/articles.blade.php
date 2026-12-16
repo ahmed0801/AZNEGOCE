@@ -806,8 +806,8 @@
                 <li><a class="dropdown-item" href="{{ url('/categories') }}"><i class="fas fa-sitemap"></i> Familles &amp; sous-familles</a></li>
                 <li><a class="dropdown-item" href="{{ url('/brands') }}"><i class="fas fa-tags"></i> Marques</a></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" href="/groupremises"><i class="fas fa-percent"></i> Groupes remises</a></li>
-                <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#createDiscountGroupModal"><i class="fas fa-plus"></i> Nouveau groupe remise</button></li>
+                <li><a class="dropdown-item" href="{{ url('/groupremises') }}"><i class="fas fa-percent"></i> Groupes remise (créer / modifier)</a></li>
+                <li><a class="dropdown-item" href="{{ url('/remises/regles') }}"><i class="fas fa-sliders-h"></i> Règles de remise (famille, marque…)</a></li>
                 <li><button type="button" class="dropdown-item" data-bs-toggle="collapse" data-bs-target="#massDiscountPanel" aria-expanded="false" aria-controls="massDiscountPanel"><i class="fas fa-percent text-warning"></i> Remise en masse</button></li>
             </ul>
         </div>
@@ -1086,78 +1086,6 @@
 
 
 
-<!-- Modal Création Groupe Remise -->
-<div class="modal fade" id="createDiscountGroupModal" tabindex="-1" aria-labelledby="createDiscountGroupModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header bg-secondary text-white">
-                <h5 class="modal-title" id="createDiscountGroupModalLabel">
-                    Créer un nouveau groupe de remise
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-
-            <form action="{{ route('groupremise.store') }}" method="POST" id="createDiscountGroupForm">
-                @csrf
-
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="name" class="form-label fw-bold">Nom du groupe</label>
-                        <input type="text" 
-                               class="form-control" 
-                               id="name" 
-                               name="name" 
-                               placeholder="Exemple: filtres Valeo" 
-                               required>
-                    </div>
-
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label for="rate" class="form-label">Particulier (%)</label>
-                            <input type="number" 
-                                   step="0.01" 
-                                   min="0" 
-                                   max="100" 
-                                   class="form-control" 
-                                   name="rate" 
-                                   value="0" 
-                                   required>
-                        </div>
-
-                        <div class="col-md-4">
-                            <label for="rate_jobber" class="form-label">Jobber (%)</label>
-                            <input type="number" 
-                                   step="0.01" 
-                                   min="0" 
-                                   max="100" 
-                                   class="form-control" 
-                                   name="rate_jobber" 
-                                   value="0" 
-                                   required>
-                        </div>
-
-                        <div class="col-md-4">
-                            <label for="rate_professionnel" class="form-label">Professionnel (%)</label>
-                            <input type="number" 
-                                   step="0.01" 
-                                   min="0" 
-                                   max="100" 
-                                   class="form-control" 
-                                   name="rate_professionnel" 
-                                   value="0" 
-                                   required>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                    <button type="submit" class="btn btn-success">Créer le groupe</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 <!-- fin essai groupe remise -->
 
 
@@ -2059,6 +1987,11 @@ $(document).ready(function() {
                 }, 0);
             });
 
+            // toutes les listes des fenêtres (création / modification d'article, mouvement de stock…) : recherchables à l'ouverture
+            document.addEventListener('show.bs.modal', function (e) {
+                var $m = jQuery(e.target).find('.modal-content').first();
+                $m.find('select').each(function () { if (!jQuery(this).is('[multiple]')) initSelect2(this, $m); });
+            });
             var $create = jQuery('#createItemModal');
             var $createBox = $create.find('.modal-content').first();
             initSelect2(document.getElementById('category_id'), $createBox);
