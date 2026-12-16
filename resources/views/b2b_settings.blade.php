@@ -755,7 +755,24 @@
                 <div class="sub">Chaque commande reçue peut s’imprimer toute seule sur l’imprimante de votre préparation de commandes.</div>
                 <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="auto_print" id="auto_print" value="1" {{ old('auto_print', $s->auto_print) ? 'checked' : '' }}><label for="auto_print" class="mb-0"><b>Imprimer automatiquement chaque commande</b><span>À l’arrivée (ou à la validation) d’une commande du portail.</span></label></div>
                 <div class="row g-3 mt-1">
-                    <div class="col-md-6"><label class="fl">Nom de l’imprimante</label><input type="text" name="printer_name" id="printer_name" class="form-control @error('printer_name') is-invalid @enderror" value="{{ old('printer_name', $s->printer_name) }}" placeholder="Ex : Préparation — Epson TM-T20" >@error('printer_name')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+                    @php
+                        $agentPr = is_array($s->agent_printers) ? $s->agent_printers : [];
+                        $prList = isset($agentPr['list']) ? $agentPr['list'] : [];
+                        $prDef = isset($agentPr['default']) ? $agentPr['default'] : '';
+                        $prCur = old('printer_name', $s->printer_name);
+                    @endphp
+                    <div class="col-md-6"><label class="fl">Imprimante</label>
+                        <div class="input-group">
+                            <select name="printer_name" id="printer_name" class="form-select form-control @error('printer_name') is-invalid @enderror">
+                                <option value="">{{ $prDef ? 'Imprimante par défaut du PC (' . $prDef . ')' : 'Imprimante par défaut du PC' }}</option>
+                                @foreach($prList as $pn)<option value="{{ $pn }}" @if($prCur === $pn) selected @endif>{{ $pn }}</option>@endforeach
+                                @if($prCur && !in_array($prCur, $prList, true))<option value="{{ $prCur }}" selected>{{ $prCur }} (non détectée)</option>@endif
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" id="btnRefreshPrinters" title="Actualiser la liste détectée par l’agent"><i class="fas fa-sync-alt"></i></button>
+                        </div>
+                        <div class="small text-muted mt-1" id="printerListHint">{{ count($prList) ? count($prList) . ' imprimante(s) détectée(s) sur le PC du magasin.' : 'Aucune imprimante détectée : lancez l’agent sur le PC du magasin, puis actualisez.' }}</div>
+                        @error('printer_name')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                    </div>
                     <div class="col-md-4"><label class="fl">Adresse IP locale</label><input type="text" name="printer_ip" id="printer_ip" class="form-control @error('printer_ip') is-invalid @enderror" value="{{ old('printer_ip', $s->printer_ip) }}" placeholder="192.168.1.50" >@error('printer_ip')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
                     <div class="col-md-2"><label class="fl">Port</label><input type="number" name="printer_port" id="printer_port" class="form-control @error('printer_port') is-invalid @enderror" value="{{ old('printer_port', $s->printer_port) }}" placeholder="9100" min="1" max="65535">@error('printer_port')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
                     <div class="col-md-4">
@@ -953,6 +970,23 @@
         $('agentState').innerHTML = '<b>' + (online ? 'Agent en ligne' : 'Agent hors ligne') + '</b><span class="text-muted"> — ' + (last ? 'dernier contact : ' + last : 'jamais connecté') + '</span>';
     }
 
+    function setPrinters(list, def) {
+        var sel = $('printer_name'); if (!sel) return;
+        var cur = sel.value; list = list || [];
+        var h = '<option value="">' + (def ? 'Imprimante par défaut du PC (' + esc(def) + ')' : 'Imprimante par défaut du PC') + '</option>';
+        list.forEach(function (n) { h += '<option value="' + esc(n) + '">' + esc(n) + '</option>'; });
+        if (cur && list.indexOf(cur) === -1) h += '<option value="' + esc(cur) + '">' + esc(cur) + ' (non détectée)</option>';
+        sel.innerHTML = h; sel.value = cur;
+        $('printerListHint').textContent = list.length ? list.length + ' imprimante(s) détectée(s) sur le PC du magasin.' : 'Aucune imprimante détectée : lancez l’agent sur le PC du magasin, puis actualisez.';
+    }
+    function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML.replace(/"/g, '&quot;'); }
+    $('btnRefreshPrinters').addEventListener('click', function () {
+        fetch({!! json_encode(route('b2b.settings.print_status')) !!}, { credentials: 'same-origin', headers: hdr() })
+          .then(function (r) { return r.json(); })
+          .then(function (st) { setAgent(st.agent_online, st.agent_last_seen); setPrinters(st.printers, st.printer_default); })
+          .catch(function () {});
+    });
+
     $('btnCopyToken').addEventListener('click', function () {
         var t = $('agentToken'); t.select();
         try { navigator.clipboard.writeText(t.value); } catch (e) { document.execCommand('copy'); }
@@ -965,6 +999,7 @@
         var body = new FormData();
         body.append('printer_ip', $('printer_ip').value);
         body.append('printer_port', $('printer_port').value || 9100);
+        body.append('printer_name', $('printer_name').value);
         fetch({!! json_encode(route('b2b.settings.test_printer')) !!}, { method: 'POST', credentials: 'same-origin', body: body, headers: hdr() })
           .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
           .then(function (x) {

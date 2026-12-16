@@ -24,10 +24,29 @@ class PrintAgentController extends Controller
         $s->forceFill(['agent_last_seen' => now()])->saveQuietly();
     }
 
+    /** Liste des imprimantes Windows envoyée par l'agent (en-tête X-Agent-Printers = JSON en base64). */
+    private function storePrinters(Request $request)
+    {
+        $h = $request->header('X-Agent-Printers');
+        if (!$h) return;
+        $j = json_decode((string) base64_decode($h, true), true);
+        if (!is_array($j) || !isset($j['list']) || !is_array($j['list'])) return;
+        $list = [];
+        foreach ($j['list'] as $n) {
+            if (is_string($n) && $n !== '' && count($list) < 60) $list[] = mb_substr($n, 0, 150);
+        }
+        $new = ['list' => $list, 'default' => isset($j['default']) && is_string($j['default']) ? mb_substr($j['default'], 0, 150) : ''];
+        $s = B2bSetting::current();
+        if ($s->agent_printers !== $new) {
+            $s->forceFill(['agent_printers' => $new])->saveQuietly();
+        }
+    }
+
     /** Prochain ticket à imprimer (ou 204 s'il n'y en a pas). */
     public function next(Request $request)
     {
         $this->authorizeAgent($request);
+        $this->storePrinters($request);
 
         // un ticket resté « en cours » plus de 2 minutes (agent arrêté) est remis en file
         PrintJob::where('status', 'printing')
@@ -56,7 +75,7 @@ class PrintAgentController extends Controller
             'ip'      => $job->printer_ip,
             'port'    => (int) $job->printer_port,
             'copies'  => (int) $job->copies,
-            'printer' => (string) B2bSetting::current()->printer_name,   // nom saisi dans l'ERP (utilisé en mode Windows)
+            'printer' => (string) ($job->printer_name ?: B2bSetting::current()->printer_name),   // imprimante choisie dans l'ERP (mode Windows)
             'payload' => $job->payload,   // base64
         ]);
     }

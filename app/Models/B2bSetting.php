@@ -25,6 +25,7 @@ class B2bSetting extends Model
         'min_margin_percent' => 'float',
         'min_order_amount'  => 'float',
         'agent_last_seen'   => 'datetime',
+        'agent_printers'    => 'array',
     ];
 
     const BOOLEANS = ['portal_enabled', 'auto_validate', 'block_over_credit', 'allow_particulier',

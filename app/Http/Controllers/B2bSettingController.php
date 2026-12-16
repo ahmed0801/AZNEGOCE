@@ -111,7 +111,7 @@ class B2bSettingController extends Controller
     public function testPrinter(Request $request)
     {
         $this->guard();
-        $v = $request->validate(['printer_ip' => 'required|ip', 'printer_port' => 'nullable|integer|min:1|max:65535']);
+        $v = $request->validate(['printer_ip' => 'required|ip', 'printer_port' => 'nullable|integer|min:1|max:65535', 'printer_name' => 'nullable|string|max:150']);
 
         $s = B2bSetting::current();
         // le test utilise les valeurs saisies à l'écran, même non enregistrées
@@ -128,6 +128,7 @@ class B2bSettingController extends Controller
             'title'        => 'Ticket de test',
             'printer_ip'   => $v['printer_ip'],
             'printer_port' => !empty($v['printer_port']) ? (int) $v['printer_port'] : 9100,
+            'printer_name' => array_key_exists('printer_name', $v) ? $v['printer_name'] : $s->printer_name,
             'copies'       => 1,
             'payload'      => base64_encode(EscPosBuilder::testTicket($s->company_name, $s->paper_width)),
             'status'       => 'pending',
@@ -150,6 +151,8 @@ class B2bSettingController extends Controller
         $out = [
             'agent_online'    => (bool) ($s->agent_last_seen && $s->agent_last_seen->gt(now()->subSeconds(60))),
             'agent_last_seen' => $s->agent_last_seen ? $s->agent_last_seen->format('d/m/Y H:i:s') : null,
+            'printers'        => isset($s->agent_printers['list']) ? array_values($s->agent_printers['list']) : [],
+            'printer_default' => isset($s->agent_printers['default']) ? $s->agent_printers['default'] : '',
         ];
         if ($request->filled('job')) {
             $j = PrintJob::find((int) $request->job);

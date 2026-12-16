@@ -29,6 +29,7 @@ class PrintJob extends Model
             'reference_id' => $referenceId,
             'printer_ip'   => $s->printer_ip,
             'printer_port' => $s->printer_port ?: 9100,
+            'printer_name' => $s->printer_name,
             'copies'       => $copies ?: max(1, (int) $s->print_copies),
             'payload'      => base64_encode($payloadBinary),
             'status'       => 'pending',
