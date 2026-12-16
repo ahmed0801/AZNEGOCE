@@ -60,8 +60,13 @@ class PortalCatalogController extends Controller
         // compteurs de filtres (marques / familles) : appel séparé, déclenché par la page APRÈS l'affichage des résultats
         if ($request->boolean('facets')) {
             $filters = $this->filtersFrom($request);
-            $data = $c + ['filters' => $filters, 'favCount' => DB::table('portal_favorites')->where('customer_id', $c['customer']->id)->count(), 'facets' => $svc->facetsFor($filters)];
-            return response()->json(['facets' => view('portal._facets', $data)->render()])->header('X-Server-Ms', $this->ms());
+            try {
+                $data = $c + ['filters' => $filters, 'favCount' => DB::table('portal_favorites')->where('customer_id', $c['customer']->id)->count(), 'facets' => $svc->facetsFor($filters)];
+                return response()->json(['facets' => view('portal._facets', $data)->render()])->header('X-Server-Ms', $this->ms());
+            } catch (\Throwable $e) {
+                \Log::error('Portail facettes : ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+                return response()->json(['facets' => null, 'error' => true])->header('X-Server-Ms', $this->ms());
+            }
         }
 
         $filters = $this->filtersFrom($request);
@@ -100,6 +105,8 @@ class PortalCatalogController extends Controller
             return response()->json([
                 'browse'  => $browse,
                 'results' => view('portal._results', $data)->render(),
+                // ancienne page (sans « deferfacets ») : on garde le comportement d'origine, les filtres arrivent avec les résultats
+                'facets'  => ($browse || $request->boolean('deferfacets')) ? '' : view('portal._facets', $data + ['facets' => $svc->facetsFor($filters)])->render(),
                 'total'   => $browse ? null : $data['pager']->total(),
                 'capped'  => $browse ? false : !empty($data['capped']),
             ])->header('X-Server-Ms', $this->ms());

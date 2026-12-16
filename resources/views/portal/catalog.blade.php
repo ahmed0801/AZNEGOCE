@@ -248,7 +248,7 @@
   function loadFacets() {
     var my = ++facSeq, box = $('#facets'); if (!box) return;
     box.style.opacity = '.55';
-    getJson(URL_CAT + '?' + qs({facets: 1})).then(function (j) { if (my !== facSeq) return; box.innerHTML = j.facets; box.style.opacity = ''; })
+    getJson(URL_CAT + '?' + qs({facets: 1})).then(function (j) { if (my !== facSeq) return; if (typeof j.facets === 'string') box.innerHTML = j.facets; box.style.opacity = ''; })
       .catch(function () { if (my === facSeq) box.style.opacity = ''; });
   }
 
@@ -261,7 +261,7 @@
     $('#shell').classList.add('loading'); busyShow(true);
     renderChips();
     var q = qs(); if (push !== false) history.pushState(null, '', URL_CAT + (q ? '?' + q : ''));
-    getJson(URL_CAT + '?' + qs({partial: 1})).then(function (j) {
+    getJson(URL_CAT + '?' + qs({partial: 1, deferfacets: 1})).then(function (j) {
       if (my !== seq) return;
       $res.innerHTML = j.results;
       if (!j.browse) { $('#countTxt').innerHTML = '<b>' + Number(j.total).toLocaleString('fr-FR') + (j.capped ? '+' : '') + '</b> article' + (j.total > 1 ? 's' : '') + (j.capped ? ' <small style="opacity:.7">· affinez avec un filtre ou une référence plus précise</small>' : ''); loadFacets(); }
