@@ -104,7 +104,8 @@ class PortalOrderService
         $bridge->sync($o);            // commande vente (+ BL + facture si validation automatique)
         $o->refresh();
 
-        $this->enqueueTicket($o);
+        // ticket : tout de suite si la commande est déjà validée (validation automatique), sinon au moment où le vendeur l'accepte
+        if ($o->status === 'validated') $this->enqueueTicket($o);
         $this->notifyByMail($o);
         return ['ok' => true, 'order' => $o];
     }
@@ -126,12 +127,18 @@ class PortalOrderService
         } catch (\Throwable $e) { /* jamais bloquant */ }
     }
 
-    /** Ticket à l'arrivée de la commande, si l'impression automatique est configurée. */
+    /** Raison du dernier refus/échec de enqueueTicket (affichée au vendeur). */
+    public $lastError = '';
+
+    /** Ticket de la commande, si l'impression automatique est configurée ($force = réimpression manuelle). */
     public function enqueueTicket(PortalOrder $o, $force = false)
     {
         $s = $this->s;
-        if (!$force && !$s->auto_print) return false;
-        if (empty($s->printer_ip) || empty($s->agent_token)) return false;
+        $this->lastError = '';
+        if (!$force && !$s->auto_print) { $this->lastError = "L'impression automatique n'est pas activée (Portail B2B > Paramètres > Impression)."; return false; }
+        if (empty($s->agent_token)) { $this->lastError = "Aucun jeton d'agent : cliquez sur « Générer le jeton » dans Paramètres > Impression."; return false; }
+        if ($s->printer_name === '__network__' && empty($s->printer_ip)) { $this->lastError = "Imprimante réseau directe choisie mais aucune adresse IP n'est renseignée."; return false; }   // l'IP n'est requise que pour une imprimante réseau directe
+        if (!$force && PrintJob::where('type', 'order')->where('reference_id', $o->id)->exists()) { return true; }   // déjà imprimé : pas de doublon
         try {
             $o->loadMissing('lines', 'customer');
             $clean = function ($t) { return trim(preg_replace('/\s+/', ' ', (string) $t)); };
@@ -141,13 +148,14 @@ class PortalOrderService
                 'lines' => $o->lines->where('removed', false)->map(function ($l) { return ['code' => $l->code, 'name' => $l->name, 'qty' => $l->qty, 'unit_ht' => $l->unit_ht, 'line_ht' => $l->line_ht]; })->all(),
             ]);
             PrintJob::create([
-                'type' => 'order', 'title' => 'Commande ' . $o->number, 'printer_ip' => $s->printer_ip,
+                'type' => 'order', 'reference_id' => $o->id, 'title' => 'Commande ' . $o->number, 'printer_ip' => $s->printer_ip ?: '', 'printer_name' => $s->printer_name,
                 'printer_port' => $s->printer_port ?: 9100, 'copies' => $s->print_copies ?: 1,
                 'payload' => base64_encode($payload), 'status' => 'pending',
             ]);
             return true;
         } catch (\Throwable $e) {
             Log::channel('single')->error('portal order ticket failed', ['order' => $o->id, 'e' => $e->getMessage()]);
+            $this->lastError = 'Erreur technique : ' . $e->getMessage();
             return false;
         }
     }

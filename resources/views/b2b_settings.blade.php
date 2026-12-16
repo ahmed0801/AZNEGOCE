@@ -753,7 +753,7 @@
             <div class="b2b-card">
                 <h5>Impression automatique des commandes</h5>
                 <div class="sub">Chaque commande reçue peut s’imprimer toute seule sur l’imprimante de votre préparation de commandes.</div>
-                <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="auto_print" id="auto_print" value="1" {{ old('auto_print', $s->auto_print) ? 'checked' : '' }}><label for="auto_print" class="mb-0"><b>Imprimer automatiquement chaque commande</b><span>À l’arrivée (ou à la validation) d’une commande du portail.</span></label></div>
+                <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="auto_print" id="auto_print" value="1" {{ old('auto_print', $s->auto_print) ? 'checked' : '' }}><label for="auto_print" class="mb-0"><b>Imprimer automatiquement chaque commande</b><span>Le ticket sort quand le vendeur accepte la commande (tout de suite si la validation est automatique).</span></label></div>
                 <div class="row g-3 mt-1">
                     @php
                         $agentPr = is_array($s->agent_printers) ? $s->agent_printers : [];

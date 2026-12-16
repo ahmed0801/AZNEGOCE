@@ -93,7 +93,20 @@ class PortalOrderAdminController extends Controller
             if (!$r['ok']) return response()->json(['ok' => false, 'message' => 'Création de la commande vente impossible : ' . $r['message']], 422);
         }
         $o->update(['status' => 'validated', 'validated_by' => Auth::id(), 'validated_at' => now(), 'internal_note' => $v['internal_note'] ?? $o->internal_note]);
-        return response()->json(['ok' => true]);
+
+        // impression automatique du ticket à l'acceptation par le vendeur (jamais bloquant)
+        $printed = null; $printMsg = null;
+        try {
+            $o->load('customer', 'lines');
+            $svc = new PortalOrderService(B2bSetting::current(), new \App\Models\B2bUser(), $o->customer, new \App\Models\CustomerB2bSetting());
+            if (B2bSetting::current()->auto_print) {
+                $printed = $svc->enqueueTicket($o);
+                if (!$printed) $printMsg = $svc->lastError;
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::channel('single')->error('portal order print on accept failed', ['order' => $o->id, 'e' => $e->getMessage()]);
+        }
+        return response()->json(['ok' => true, 'printed' => $printed, 'print_message' => $printMsg]);
     }
 
     /**
@@ -176,7 +189,7 @@ class PortalOrderAdminController extends Controller
         $s = B2bSetting::current();
         $svc = new PortalOrderService($s, new \App\Models\B2bUser(), $o->customer, new \App\Models\CustomerB2bSetting());
         $ok = $svc->enqueueTicket($o, true);
-        return response()->json(['ok' => $ok, 'message' => $ok ? 'Ticket envoyé à l\'imprimante.' : "Impression impossible : configurez l'imprimante et l'agent dans Portail B2B > Paramètres."]);
+        return response()->json(['ok' => $ok, 'message' => $ok ? 'Ticket envoyé à l\'imprimante.' : 'Impression impossible : ' . ($svc->lastError ?: "configurez l'imprimante et l'agent dans Portail B2B > Paramètres.")]);
     }
 
     /** Flux des alertes : commandes en attente + nouvelles commandes depuis l'id `since` (tous statuts). */
