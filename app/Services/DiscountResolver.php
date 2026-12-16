@@ -135,8 +135,8 @@ class DiscountResolver
     {
         $short = function (array $n) { $c = count($n); return implode(', ', array_slice($n, 0, 3)) . ($c > 3 ? ' +' . ($c - 3) : ''); };
         $p = [];
-        if ($f['categories']) $p[] = 'famille ' . $short($this->names('item_categories', 'name', $f['categories']));
-        if ($f['subcategories']) $p[] = 'sous-famille ' . $short($this->names('item_subcategories', 'name', array_map('intval', $f['subcategories'])));
+        if ($f['categories']) $p[] = 'famille ' . $short(DB::table('item_categories')->whereIn('id', $f['categories'])->orderBy('id')->get(['id', 'name'])->map(function ($c) { return $c->id . ' - ' . $c->name; })->all());
+        if ($f['subcategories']) $p[] = 'sous-famille ' . $short(DB::table('item_subcategories')->whereIn('id', array_map('intval', $f['subcategories']))->orderBy('code')->get(['code', 'name'])->map(function ($c) { return (trim((string) $c->code) !== '' ? $c->code . ' - ' : '') . $c->name; })->all());
         if ($f['brands']) $p[] = 'marque ' . $short($this->names('brands', 'name', array_map('intval', $f['brands'])));
         if ($f['suppliers']) $p[] = 'fournisseur ' . $short($this->names('suppliers', 'name', $f['suppliers'], 'code'));
         if ($f['article_groups']) $p[] = 'groupe article ' . $short($this->names('discount_groups', 'name', array_map('intval', $f['article_groups'])));

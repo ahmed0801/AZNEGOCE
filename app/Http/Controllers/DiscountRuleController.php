@@ -38,8 +38,8 @@ class DiscountRuleController extends Controller
             'current' => $current ? $current->id : null,
             'rules' => $current && $ready ? $this->rulesOf($current->id) : [],
             'pick' => [
-                'categories' => DB::table('item_categories')->orderBy('name')->get(['id', 'name'])->map(function ($c) { return ['id' => (string) $c->id, 'name' => $c->name]; })->values(),
-                'subcategories' => DB::table('item_subcategories')->orderBy('name')->get(['id', 'name', 'category_id'])->map(function ($c) { return ['id' => (string) $c->id, 'name' => $c->name, 'cat' => (string) $c->category_id]; })->values(),
+                'categories' => DB::table('item_categories')->orderBy('name')->get(['id', 'name'])->map(function ($c) { return ['id' => (string) $c->id, 'name' => $c->id . ' - ' . $c->name]; })->values(),
+                'subcategories' => DB::table('item_subcategories')->orderBy('code')->get(['id', 'code', 'name', 'category_id'])->map(function ($c) { return ['id' => (string) $c->id, 'name' => (trim((string) $c->code) !== '' ? $c->code . ' - ' : '') . $c->name, 'cat' => (string) $c->category_id]; })->values(),
                 'brands' => DB::table('brands')->orderBy('name')->get(['id', 'name'])->map(function ($c) { return ['id' => (string) $c->id, 'name' => $c->name]; })->values(),
                 'suppliers' => DB::table('suppliers')->orderBy('name')->get(['code', 'name'])->map(function ($c) { return ['id' => (string) $c->code, 'name' => $c->name . ' (' . $c->code . ')']; })->values(),
                 'article_groups' => DiscountGroup::forArticles()->orderBy('name')->get(['id', 'name'])->map(function ($c) { return ['id' => (string) $c->id, 'name' => $c->name]; })->values(),
