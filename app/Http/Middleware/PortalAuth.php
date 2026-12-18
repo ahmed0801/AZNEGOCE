@@ -25,6 +25,11 @@ class PortalAuth
         $customer = $user ? $user->customer : null;
         if (!$user || !$customer) {
             session()->forget('portal_user_id');
+            // appel en arrière-plan (AJAX) : on répond « session expirée » (401) au lieu de rediriger vers une page HTML,
+            // la page du client détecte le 401 et l'envoie sur la connexion
+            if ($request->ajax() || $request->expectsJson()) {
+                return response()->json(['ok' => false, 'session_expired' => true, 'login' => route('portal.login'), 'message' => 'Votre session a expiré.'], 401);
+            }
             return redirect()->route('portal.login');
         }
 
