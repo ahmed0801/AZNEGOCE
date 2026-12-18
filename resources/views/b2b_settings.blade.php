@@ -672,6 +672,15 @@
                 <h5>Réception des commandes</h5>
                 <div class="sub">Comment une commande du portail arrive dans l’ERP.</div>
                 <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="auto_validate" id="auto_validate" value="1" {{ old('auto_validate', $s->auto_validate) ? 'checked' : '' }}><label for="auto_validate" class="mb-0"><b>Validation automatique</b><span>Désactivé (recommandé au départ) : chaque commande arrive « à valider » et un vendeur la contrôle avant de la valider. Activé : la commande est validée directement.</span></label></div>
+                <div id="autoDocsBox" class="mb-3" style="margin-left:52px;max-width:560px;">
+                    <label class="fl">Documents créés par la validation automatique</label>
+                    @php $ad = old('auto_documents', $s->auto_documents ?: 'order'); @endphp
+                    <select name="auto_documents" id="auto_documents" class="form-select form-control">
+                        <option value="order" @if($ad !== 'invoice') selected @endif>Commande vente seulement — le vendeur la convertit en BL / facture (recommandé)</option>
+                        <option value="invoice" @if($ad === 'invoice') selected @endif>Commande vente + bon de livraison + facture automatiques (sortie de stock immédiate)</option>
+                    </select>
+                    <div class="small text-muted mt-1">Avec « Commande vente seulement », aucune facture ni sortie de stock n'est créée sans un vendeur : la commande apparaît dans vos commandes de vente en brouillon.</div>
+                </div>
                 <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="block_over_credit" id="block_over_credit" value="1" {{ old('block_over_credit', $s->block_over_credit) ? 'checked' : '' }}><label for="block_over_credit" class="mb-0"><b>Bloquer si le plafond client est dépassé</b><span>La commande est refusée (ou mise en attente) quand le solde du client dépasse son plafond.</span></label></div>
                 <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="allow_particulier" id="allow_particulier" value="1" {{ old('allow_particulier', $s->allow_particulier) ? 'checked' : '' }}><label for="allow_particulier" class="mb-0"><b>Autoriser les clients « particulier »</b><span>Par défaut seuls les jobbers et professionnels peuvent commander (un particulier est facturé en direct).</span></label></div>
                 <div class="row g-3 mt-1">
@@ -971,6 +980,7 @@
         $('agentState').innerHTML = '<b>' + (online ? 'Agent en ligne' : 'Agent hors ligne') + '</b><span class="text-muted"> — ' + (last ? 'dernier contact : ' + last : 'jamais connecté') + '</span>';
     }
 
+    (function () { var cb = document.getElementById('auto_validate'), bx = document.getElementById('autoDocsBox'); if (!cb || !bx) return; var f = function () { bx.style.display = cb.checked ? '' : 'none'; }; cb.addEventListener('change', f); f(); })();
     function setPrinters(list, def) {
         var sel = $('printer_name'); if (!sel) return;
         var cur = sel.value; list = list || [];

@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\Log;
 /**
  * Pont entre le portail et les documents de vente de l'ERP.
  *  - validation manuelle : une COMMANDE VENTE en « brouillon » que le vendeur convertit en BL ou facture comme d'habitude ;
- *  - validation automatique : COMMANDE VENTE (validée) + BON DE LIVRAISON (sortie de stock) + FACTURE.
+ *  - validation automatique : par défaut (réglage auto_documents = « order ») la même chose que la validation manuelle, la commande vente reste en brouillon ;
+ *    uniquement si auto_documents = « invoice » : COMMANDE VENTE (validée) + BON DE LIVRAISON (sortie de stock) + FACTURE.
  * Mêmes règles que SalesController (souches, formules de totaux, stock, solde client).
  */
 class PortalErpBridge
@@ -31,12 +32,12 @@ class PortalErpBridge
     /** Crée les documents ERP d'une commande portail. Ne lève jamais : renvoie ['ok'=>bool,'message'=>?]. */
     public function sync(PortalOrder $o)
     {
-        if ($o->erp_document_id && (!$o->auto_validated || $o->erp_invoice_id)) return ['ok' => true];
+        if ($o->erp_document_id && (!$this->fullAuto($o) || $o->erp_invoice_id)) return ['ok' => true];
         try {
             DB::transaction(function () use ($o) {
                 $o->loadMissing('lines');
                 $customer = Customer::with(['tvaGroup', 'paymentTerm'])->findOrFail($o->customer_id);
-                $auto = (bool) $o->auto_validated;
+                $auto = $this->fullAuto($o);
                 $so = $o->erp_document_id ? SalesOrder::with('lines')->find($o->erp_document_id) : null;
                 if (!$so) $so = $this->createSalesOrder($o, $customer, $auto);
                 if ($auto) $this->createDeliveryAndInvoice($o, $so, $customer);
@@ -53,6 +54,12 @@ class PortalErpBridge
             $o->save();
             return ['ok' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    /** BL + facture générés automatiquement ? Seulement si la commande est validée automatiquement ET que le réglage « auto_documents » vaut « invoice » (par défaut : non). */
+    private function fullAuto(PortalOrder $o)
+    {
+        return (bool) $o->auto_validated && \App\Models\B2bSetting::current()->auto_documents === 'invoice';
     }
 
     /** Supprime la commande vente brouillon liée (refus / annulation). false = déjà traitée dans l'ERP, on ne touche à rien. */
