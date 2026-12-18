@@ -538,6 +538,9 @@ Route::post('/stock/movement', [StockMovementController::class, 'store'])->name(
     Route::get('/sales/{id}/edit', [SalesController::class, 'edit'])->name('sales.edit');
     Route::put('/sales/{numdoc}', [SalesController::class, 'update'])->name('sales.update');
     Route::post('/sales/{id}/validate', [SalesController::class, 'validateOrder'])->name('sales.validate');
+    Route::get('/sales/{id}/validation-preview', [SalesController::class, 'validationPreview'])->whereNumber('id')->name('sales.validation_preview');
+    Route::post('/sales/{id}/generate', [SalesController::class, 'generateDocuments'])->whereNumber('id')->name('sales.generate');
+    Route::delete('/sales/{id}', [SalesController::class, 'destroyDraft'])->whereNumber('id')->name('sales.destroy');
 Route::get('/export/{id}', [SalesController::class, 'exportSingle'])->name('sales.export_single');
     Route::get('/sales/print/{id}', [SalesController::class, 'printSingle'])->name('sales.print_single');
 

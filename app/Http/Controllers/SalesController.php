@@ -25,6 +25,7 @@ use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\TvaGroup;
 use App\Models\User;
+use App\Services\SalesOrderShipment;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,7 @@ class SalesController extends Controller
      */
     public function list(Request $request)
     {
-        $query = SalesOrder::with(['customer', 'lines.item', 'deliveryNote'])
+        $query = SalesOrder::with(['customer', 'lines.item', 'deliveryNote', 'deliveryNotes.lines'])
                         ->where('numdoc', 'like', 'C%') // ✅ uniquement les devis
                         ->orderBy('updated_at', 'desc');
 
@@ -124,7 +125,16 @@ if ($request->filled('numdoc')) {
 
 
 
-        return view('sales.list', compact('sales', 'customers','vendeurs'));
+        // Suivi des quantités (commandé / expédié / reste) + facture de chaque BL, pour les boutons de la liste
+        $svc = app(SalesOrderShipment::class);
+        $shipments = []; $blIds = [];
+        foreach ($sales as $o) {
+            $shipments[$o->id] = $svc->summary($o);
+            foreach ($shipments[$o->id]['bls'] as $b) $blIds[] = $b->id;
+        }
+        $invoiceByBl = $blIds ? InvoiceLine::whereIn('delivery_note_id', $blIds)->whereNotNull('invoice_id')->pluck('invoice_id', 'delivery_note_id')->all() : [];
+
+        return view('sales.list', compact('sales', 'customers', 'vendeurs', 'shipments', 'invoiceByBl'));
     }
 
 
@@ -1127,7 +1137,15 @@ public function update(Request $request, $numdoc)
         $customer = Customer::with('tvaGroup')->findOrFail($request->customer_id);
         $tvaRate = $customer->tvaGroup->rate ?? 0;
 
-        $order = SalesOrder::where('numdoc', $numdoc)->firstOrFail();
+        $order = SalesOrder::where('numdoc', $numdoc)->lockForUpdate()->firstOrFail();
+
+        // Garde-fou : « valider » sur une commande qui a déjà un BL referait sortir le stock une 2e fois.
+        // Le reliquat d'une commande partiellement livrée se génère depuis la liste (bouton « Expédier le reste »).
+        if (in_array($request->input('action'), ['validate', 'validate_and_invoice'], true)
+            && DeliveryNote::where('sales_order_id', $order->id)->where('status', '<>', 'annulé')->exists()) {
+            return redirect()->back()->withInput()->with('error',
+                "Cette commande a déjà un bon de livraison. Pour expédier le reste, utilisez le bouton « Expédier le reste » dans la liste des commandes : cela évite de faire sortir deux fois le même stock.");
+        }
 
         // Mise à jour des champs principaux de la commande
         $order->update([
@@ -1418,107 +1436,251 @@ private function createInvoiceFromDeliveryNote(DeliveryNote $deliveryNote, Reque
   /**
  * Validate a sales order and create delivery note.
  */
-public function validateOrder($id)
-{
-    return DB::transaction(function () use ($id) {
-        $order = SalesOrder::with('lines')->findOrFail($id);
-        if ($order->status !== 'brouillon') {
-            // throw new \Exception('Cette commande est déjà validée.');
+// ═════════════════════════════════════════════════════════════════════════════════════════════
+    //  Validation d'une commande : aperçu → BL seul / BL + facture (livraisons partielles gérées)
+    // ═════════════════════════════════════════════════════════════════════════════════════════════
+
+    /** Numéro indicatif du prochain document d'une souche (sans la consommer). */
+    private function peekNumdoc($type)
+    {
+        $s = Souche::where('type', $type)->first();
+        if (!$s) return null;
+        return ($s->prefix ?? '') . ($s->suffix ?? '') . str_pad($s->last_number + 1, $s->number_length, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Données de la fenêtre « Valider la commande » : lignes avec commandé / déjà expédié / reste, stock, marge,
+     * situation du client. Rien n'est modifié.
+     */
+    public function validationPreview(SalesOrderShipment $svc, $id)
+    {
+        $order = SalesOrder::with(['customer.tvaGroup', 'customer.paymentTerm', 'lines.item', 'deliveryNotes.lines', 'vehicle'])->findOrFail($id);
+        $customer = $order->customer;
+        $sum = $svc->summary($order);
+        $storeId = $order->store_id ?: 1;
+
+        $itemIds = $order->lines->map(function ($l) { return optional($l->item)->id; })->filter()->unique()->values()->all();
+        $stocks = $itemIds ? DB::table('stocks')->where('store_id', $storeId)->whereIn('item_id', $itemIds)->pluck('quantity', 'item_id')->all() : [];
+
+        $tva = (float) ($order->tva_rate !== null ? $order->tva_rate : optional(optional($customer)->tvaGroup)->rate);
+        $lines = [];
+        foreach ($order->lines->sortBy('id') as $l) {
+            $s = $sum['lines'][$l->id];
+            $item = $l->item;
+            $remise = (float) ($l->remise ?? 0);
+            $net = (float) $l->unit_price_ht * (1 - $remise / 100);
+            $cost = (float) ($l->unit_coast !== null ? $l->unit_coast : ($item ? $item->cost_price : 0)) * (1 - (float) ($l->discount_coast ?? 0) / 100);
+            $lines[] = [
+                'id' => $l->id, 'code' => $l->article_code, 'name' => $item ? $item->name : '',
+                'ordered' => $s['ordered'], 'shipped' => $s['shipped'], 'remaining' => $s['remaining'],
+                'unit_ht' => round((float) $l->unit_price_ht, 4), 'remise' => $remise, 'net_ht' => round($net, 4),
+                'stock' => ($item && isset($stocks[$item->id])) ? (float) $stocks[$item->id] : ($item ? 0.0 : null),
+                'loss' => ($cost > 0 && $net > 0 && $net < $cost),
+            ];
         }
 
-        foreach ($order->lines as $line) {
-            $item = Item::where('code', $line->article_code)->first();
-            // if (!$item || $item->getStockQuantityAttribute() < $line->ordered_quantity) {
-            //     throw new \Exception("Stock insuffisant pour l'article {$line->article_code}.");
-            // }
+        $term = optional(optional($customer)->paymentTerm);
+        $bls = [];
+        foreach ($sum['bls'] as $b) {
+            $bls[] = ['numdoc' => $b->numdoc, 'status' => $b->status, 'invoiced' => (bool) $b->invoiced, 'total_ttc' => (float) $b->total_ttc];
         }
 
-        $order->update(['status' => 'validée']);
-
-        $souche = Souche::where('type', 'bon_livraison')->lockForUpdate()->first();
-        if (!$souche) {
-            throw new \Exception('Souche bon de livraison manquante');
-        }
-        $nextNumber = str_pad($souche->last_number + 1, $souche->number_length, '0', STR_PAD_LEFT);
-        $numdoc = ($souche->prefix ?? '') . ($souche->suffix ?? '') . $nextNumber;
-
-        $tvaRate = $order->tva_rate ?? 0;
-        $deliveryNote = DeliveryNote::create([
-            'sales_order_id' => $order->id,
-            'numclient' => $order->numclient,
-            'vehicle_id' => $order->vehicle_id,
-            'delivery_date' => now(),
-            'status' => 'expédié',
-            'total_delivered' => 0,
-            'total_ht' => 0,
-            'total_ttc' => 0,
-            'tva_rate' => $tvaRate,
-            'numdoc' => $numdoc,
+        return response()->json([
+            'ok' => true,
+            'order' => [
+                'id' => $order->id, 'numdoc' => $order->numdoc, 'status' => $order->status,
+                'date' => $order->order_date ? Carbon::parse($order->order_date)->format('d/m/Y') : null,
+                'vehicle' => $order->vehicle ? trim($order->vehicle->license_plate . ' ' . $order->vehicle->brand_name . ' ' . $order->vehicle->model_name) : null,
+                'notes' => $order->notes,
+            ],
+            'customer' => $customer ? [
+                'name' => $customer->name, 'code' => $customer->code,
+                'solde' => (float) $customer->solde, 'plafond' => (float) $customer->plafond,
+                'blocked' => (bool) $customer->blocked, 'particulier' => $customer->type === 'particulier',
+                'term_days' => $term ? (int) $term->days : null,
+            ] : null,
+            'tva_rate' => $tva,
+            'lines' => $lines,
+            'state' => $sum['state'], 'shipped' => $sum['shipped'], 'ordered' => $sum['ordered'], 'remaining' => $sum['remaining'],
+            'bls' => $bls,
+            'next_bl' => $this->peekNumdoc('bon_livraison'),
+            'next_invoice' => $this->peekNumdoc('facture_vente'),
+            'today' => now()->toDateString(),
         ]);
+    }
 
-        $totalDelivered = 0;
-        $totalHt = 0;
-        foreach ($order->lines as $line) {
-            $total_ligne_ht = $line->ordered_quantity * $line->unit_price_ht * (1 - ($line->remise ?? 0) / 100);
-            $unit_price_ttc = $line->unit_price_ht * (1 - ($line->remise ?? 0) / 100) * (1 + $tvaRate / 100);
-            $total_ligne_ttc = $total_ligne_ht * (1 + $tvaRate / 100);
+    /**
+     * Génère un BL (quantités choisies, par défaut tout le reste à expédier) et, si demandé, la facture correspondante.
+     * Verrouillage : on recalcule le reste à expédier sous verrou de la commande → impossible d'expédier deux fois la
+     * même quantité (double clic, deux onglets), mais une commande déjà partiellement livrée reste expédiable.
+     */
+    private function shipOrder($id, $mode, array $qtyByLine, Request $request)
+    {
+        $svc = app(SalesOrderShipment::class);
 
-            DeliveryNoteLine::create([
-                'delivery_note_id' => $deliveryNote->id,
-                'article_code' => $line->article_code,
-                'delivered_quantity' => $line->ordered_quantity,
-                'unit_price_ht' => $line->unit_price_ht,
-                'unit_price_ttc' => $unit_price_ttc,
-                'remise' => $line->remise ?? 0,
-                'total_ligne_ht' => $total_ligne_ht,
-                'total_ligne_ttc' => $total_ligne_ttc,
-                                        // === ENREGISTREMENT DES 3 NOUVEAUX CHAMPS ===
-    'supplier_id' => $line['supplier_id'] ?? null,
-    'unit_coast' => $line['unit_coast'] ?? $item->cost_price ?? 0,
-    'discount_coast' => $line['discount_coast'] ?? 0,
+        return DB::transaction(function () use ($id, $mode, $qtyByLine, $request, $svc) {
+            $order = SalesOrder::lockForUpdate()->findOrFail($id);
+            $order->load('lines', 'customer.tvaGroup', 'deliveryNotes.lines');
+
+            if (!in_array($order->status, ['brouillon', 'Devis', 'validée'], true)) {
+                throw new \DomainException('Cette commande ne peut pas être expédiée (statut : ' . $order->status . ').');
+            }
+            $customer = $order->customer;
+            if (!$customer) throw new \DomainException('Client introuvable sur cette commande.');
+            if ($customer->type === 'particulier' && $mode === 'bl') {
+                throw new \DomainException('Un particulier ne peut pas avoir de bon de livraison seul : choisissez « BL + facture ».');
+            }
+
+            $sum = $svc->summary($order);
+            $toShip = [];
+            foreach ($order->lines as $l) {
+                $rem = $sum['lines'][$l->id]['remaining'];
+                if ($rem <= 0) continue;
+                $q = array_key_exists($l->id, $qtyByLine) ? round((float) $qtyByLine[$l->id], 3) : $rem;
+                if ($q < 0) throw new \DomainException('Quantité négative sur la ligne ' . $l->article_code . '.');
+                if ($q > $rem + 0.0005) {
+                    throw new \DomainException('Ligne ' . $l->article_code . ' : ' . $q . ' à expédier mais il ne reste que ' . $rem . '. La commande a peut-être été modifiée ou expédiée entre-temps : rouvrez la fenêtre.');
+                }
+                if ($q > 0) $toShip[$l->id] = $q;
+            }
+            if (!$toShip) throw new \DomainException('Rien à expédier : toutes les quantités de cette commande sont déjà livrées.');
+
+            $souche = Souche::where('type', 'bon_livraison')->lockForUpdate()->first();
+            if (!$souche) throw new \DomainException('Souche « bon de livraison » manquante (Paramètres > Souches).');
+            $numdocBl = ($souche->prefix ?? '') . ($souche->suffix ?? '') . str_pad($souche->last_number + 1, $souche->number_length, '0', STR_PAD_LEFT);
+            $tvaRate = (float) ($order->tva_rate !== null ? $order->tva_rate : optional($customer->tvaGroup)->rate);
+            $storeId = $order->store_id ?: 1;
+
+            $bl = DeliveryNote::create([
+                'sales_order_id' => $order->id, 'numclient' => $order->numclient ?: $customer->code, 'vehicle_id' => $order->vehicle_id,
+                'delivery_date' => now(), 'status' => 'expédié', 'total_delivered' => 0, 'total_ht' => 0, 'total_ttc' => 0,
+                'tva_rate' => $tvaRate, 'numdoc' => $numdocBl, 'notes' => $order->notes,
             ]);
 
-            $totalDelivered += $line->ordered_quantity;
-            $totalHt += $total_ligne_ht;
+            $totalQty = 0; $totalHt = 0;
+            foreach ($order->lines as $l) {
+                if (!isset($toShip[$l->id])) continue;
+                $q = $toShip[$l->id];
+                $item = Item::where('code', $l->article_code)->first();
+                $remise = (float) ($l->remise ?? 0);
+                $net = (float) $l->unit_price_ht * (1 - $remise / 100);
+                $lineHt = $q * $net;
 
-            $item = Item::where('code', $line->article_code)->first();
-            if ($item) {
-                $storeId = $order->store_id ?? 1;
-                $stock = Stock::firstOrNew([
-                    'item_id' => $item->id,
-                    'store_id' => $storeId,
+                DeliveryNoteLine::create([
+                    'delivery_note_id' => $bl->id, 'article_code' => $l->article_code, 'delivered_quantity' => $q,
+                    'unit_price_ht' => $l->unit_price_ht, 'unit_price_ttc' => $net * (1 + $tvaRate / 100), 'remise' => $remise,
+                    'total_ligne_ht' => $lineHt, 'total_ligne_ttc' => $lineHt * (1 + $tvaRate / 100),
+                    'supplier_id' => $l->supplier_id,
+                    'unit_coast' => $l->unit_coast !== null ? $l->unit_coast : ($item ? ($item->cost_price ?? 0) : 0),
+                    'discount_coast' => $l->discount_coast ?? 0,
                 ]);
-                $stock->quantity = ($stock->quantity ?? 0) - $line->ordered_quantity;
-                $stock->save();
+                $totalQty += $q; $totalHt += $lineHt;
 
-                $cost_price = $line->unit_price_ht * (1 - ($line->remise ?? 0) / 100);
-                StockMovement::create([
-                    'item_id' => $item->id,
-                    'store_id' => $storeId,
-                    'type' => 'vente',
-                    'quantity' => -$line->ordered_quantity,
-                    'cost_price' => $cost_price,
-                    'supplier_name' => $order->customer->name,
-                    'reason' => 'Validation commande vente #' . $order->numdoc,
-                    'reference' => $order->numdoc,
-                ]);
+                if ($item) {
+                    $stock = Stock::firstOrNew(['item_id' => $item->id, 'store_id' => $storeId]);
+                    $stock->quantity = ($stock->quantity ?? 0) - $q;
+                    $stock->save();
+                    StockMovement::create([
+                        'item_id' => $item->id, 'store_id' => $storeId, 'type' => 'vente', 'quantity' => -$q, 'cost_price' => $net,
+                        'supplier_name' => $customer->name, 'reason' => 'Validation commande vente #' . $order->numdoc . ' (BL ' . $numdocBl . ')',
+                        'reference' => $order->numdoc,
+                    ]);
+                }
             }
-        }
 
-        $deliveryNote->update([
-            'total_delivered' => $totalDelivered,
-            'total_ht' => $totalHt,
-            'total_ttc' => $totalHt * (1 + $tvaRate / 100),
+            $bl->update(['total_delivered' => $totalQty, 'total_ht' => $totalHt, 'total_ttc' => $totalHt * (1 + $tvaRate / 100)]);
+            if ($order->status !== 'validée') $order->update(['status' => 'validée']);
+            $souche->last_number += 1;
+            $souche->save();
+
+            $invoice = null;
+            if ($mode === 'bl_invoice') {
+                $invoice = $this->createInvoiceFromDeliveryNote($bl->fresh('lines'), $request);
+            }
+
+            return ['bl' => $bl, 'invoice' => $invoice];
+        });
+    }
+
+    /** Appelé par la fenêtre de validation (AJAX). */
+    public function generateDocuments(Request $request, $id)
+    {
+        $data = $request->validate([
+            'mode' => 'required|in:bl,bl_invoice',
+            'qty' => 'nullable|array',
+            'qty.*' => 'nullable|numeric|min:0',
+            'invoice_date' => 'nullable|date',
         ]);
+        try {
+            $r = $this->shipOrder($id, $data['mode'], isset($data['qty']) ? $data['qty'] : [], $request);
+        } catch (\DomainException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::channel('single')->error('sales generate failed', ['order' => $id, 'e' => $e->getMessage()]);
+            return response()->json(['ok' => false, 'message' => 'Erreur technique : ' . $e->getMessage()], 500);
+        }
+        $bl = $r['bl']; $inv = $r['invoice'];
+        return response()->json([
+            'ok' => true,
+            'bl' => ['id' => $bl->id, 'numdoc' => $bl->numdoc, 'print' => route('delivery_notes.print_single', $bl->id), 'total_ttc' => (float) $bl->total_ttc],
+            'invoice' => $inv ? ['id' => $inv->id, 'numdoc' => $inv->numdoc, 'print' => route('salesinvoices.print', $inv->id)] : null,
+            'message' => $inv ? 'Bon de livraison ' . $bl->numdoc . ' et facture ' . $inv->numdoc . ' générés.' : 'Bon de livraison ' . $bl->numdoc . ' généré.',
+        ]);
+    }
 
-        $souche->last_number += 1;
-        $souche->save();
+    /** Ancienne route « Générer BL » (devislist, liens existants) : même logique protégée, BL seul sur tout le reste à expédier. */
+    public function validateOrder(Request $request, $id)
+    {
+        try {
+            $r = $this->shipOrder($id, 'bl', [], $request);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+        return redirect()->back()->with('success', 'Commande validée : bon de livraison ' . $r['bl']->numdoc . ' créé.');
+    }
 
-        return redirect()->back()->with('success', 'Commande validée et bon de livraison créé.');
-    });
-}
+    /**
+     * Suppression DÉFINITIVE d'une commande en brouillon (aucun BL, aucune facture, non liée à un devis portail).
+     * Une commande venant du portail repasse « à créer dans l'ERP » côté portail (le vendeur peut la recréer ou la refuser).
+     */
+    public function destroyDraft($id)
+    {
+        try {
+            $info = DB::transaction(function () use ($id) {
+                $order = SalesOrder::lockForUpdate()->with('customer')->findOrFail($id);
+                if ($order->status !== 'brouillon') {
+                    throw new \DomainException('Seule une commande en brouillon peut être supprimée (statut actuel : ' . $order->status . ').');
+                }
+                if (DeliveryNote::where('sales_order_id', $order->id)->exists()) {
+                    throw new \DomainException('Cette commande a déjà un bon de livraison (même annulé) : elle ne peut plus être supprimée.');
+                }
+                if (\Illuminate\Support\Facades\Schema::hasTable('portal_quotes') && DB::table('portal_quotes')->where('sales_order_id', $order->id)->exists()) {
+                    throw new \DomainException('Cette commande est liée à un devis du portail client : traitez-la depuis « Devis portail ».');
+                }
+                if (\Illuminate\Support\Facades\Schema::hasTable('portal_orders')) {
+                    DB::table('portal_orders')->where('erp_document_id', $order->id)->update([
+                        'erp_document_id' => null, 'erp_numdoc' => null, 'erp_document_type' => null,
+                        'erp_error' => 'La commande vente ' . $order->numdoc . ' a été supprimée dans l\'ERP : utilisez « Réessayer » pour la recréer ou refusez la commande.',
+                    ]);
+                }
+                $info = [
+                    'numdoc' => $order->numdoc, 'customer' => optional($order->customer)->name, 'total_ttc' => (float) $order->total_ttc,
+                    'lines' => $order->lines()->count(), 'user' => optional(\Illuminate\Support\Facades\Auth::user())->name,
+                ];
+                SalesOrderLine::where('sales_order_id', $order->id)->delete();
+                $order->delete();
+                return $info;
+            });
+        } catch (\DomainException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::channel('single')->error('sales destroy failed', ['order' => $id, 'e' => $e->getMessage()]);
+            return response()->json(['ok' => false, 'message' => 'Suppression impossible : ' . $e->getMessage()], 500);
+        }
+        \Illuminate\Support\Facades\Log::channel('single')->info('Commande de vente supprimée', $info);
+        return response()->json(['ok' => true, 'message' => 'Commande ' . $info['numdoc'] . ' supprimée.']);
+    }
 
-   
 
     /**
      * Search sales orders for grouped invoices.

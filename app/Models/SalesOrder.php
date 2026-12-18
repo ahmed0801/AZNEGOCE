@@ -29,6 +29,12 @@ class SalesOrder extends Model
         return $this->hasOne(DeliveryNote::class);
     }
 
+    /** Tous les bons de livraison de la commande (livraisons partielles possibles). */
+    public function deliveryNotes()
+    {
+        return $this->hasMany(DeliveryNote::class, 'sales_order_id');
+    }
+
     public function invoice()
     {
         return $this->hasOne(SalesInvoice::class);

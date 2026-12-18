@@ -111,6 +111,97 @@
 
 
     </style>
+    <style>
+    /* ───────── Liste des commandes vente : cartes, boutons, fenêtres (préfixe azv-) ───────── */
+    .azv-card{border:1px solid #e7ebf0;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.04);overflow:visible;background:#fff;transition:box-shadow .2s}
+    .azv-card:hover{box-shadow:0 2px 4px rgba(15,23,42,.06),0 10px 26px rgba(15,23,42,.08)}
+    .azv-head{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:16px 18px}
+    .azv-info{flex:1 1 420px;min-width:0}
+    .azv-line1{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+    .azv-num{font-size:1.12rem;font-weight:700;color:#0f172a;letter-spacing:.2px}
+    .azv-cust{font-weight:600;color:#1e293b}
+    .azv-muted{color:#64748b;font-size:.82rem}
+    .azv-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+    .azv-chip{display:inline-flex;align-items:center;gap:5px;font-size:.74rem;font-weight:600;padding:3px 10px;border-radius:999px;line-height:1.5;white-space:nowrap}
+    .azv-gray{background:#eef1f5;color:#475569}.azv-dark{background:#1e293b;color:#fff}.azv-green{background:#dcfce7;color:#166534}
+    .azv-amber{background:#fef3c7;color:#92400e}.azv-blue{background:#dbeafe;color:#1e40af}.azv-outline{background:#fff;color:#475569;border:1px solid #e2e8f0}
+    .azv-bls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .azv-bl{display:inline-flex;align-items:center;gap:7px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:5px 10px;font-size:.8rem;color:#475569}
+    .azv-bl-n{font-weight:700;color:#0f172a;text-decoration:none}.azv-bl-n:hover{color:#1572e8;text-decoration:underline}
+    .azv-ok{color:#15803d;font-weight:600;text-decoration:none}.azv-todo{color:#b45309;font-weight:700;text-decoration:none;background:#fef3c7;border-radius:6px;padding:1px 8px}.azv-todo:hover{background:#fde68a;color:#92400e}
+    .azv-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .azv-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;border-radius:10px;padding:8px 14px;font-size:.84rem;font-weight:600;line-height:1.2;cursor:pointer;text-decoration:none!important;transition:background .15s,box-shadow .15s,transform .05s;white-space:nowrap}
+    .azv-btn:active{transform:translateY(1px)}
+    .azv-primary{background:#1572e8;color:#fff!important;box-shadow:0 2px 8px rgba(21,114,232,.28)}.azv-primary:hover{background:#0f5fc7}
+    .azv-warn{background:#f59e0b;color:#fff!important;box-shadow:0 2px 8px rgba(245,158,11,.3)}.azv-warn:hover{background:#d98a06}
+    .azv-ghost{background:#fff;color:#334155!important;border-color:#dbe2ea}.azv-ghost:hover{background:#f1f5f9}
+    .azv-icon{background:#fff;color:#334155!important;border-color:#dbe2ea;padding:8px 11px}.azv-icon:hover{background:#f1f5f9}
+    .azv-caret{font-size:.62rem;opacity:.7}
+    .azv-dd{position:relative}
+    .azv-menu{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:210px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.16);padding:6px;z-index:60}
+    .azv-menu-right{left:auto;right:0}
+    .azv-dd.open .azv-menu{display:block}
+    .azv-menu a{display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:8px;color:#334155;font-size:.85rem;text-decoration:none}
+    .azv-menu a i{width:16px;text-align:center;color:#64748b}
+    .azv-menu a:hover{background:#f1f5f9;color:#0f172a}
+    .azv-menu a.azv-danger,.azv-menu a.azv-danger i{color:#dc2626}.azv-menu a.azv-danger:hover{background:#fef2f2}
+    .azv-sep{height:1px;background:#e2e8f0;margin:5px 4px}
+    @media(max-width:768px){.azv-actions{width:100%}}
+
+    /* fenêtres */
+    .azv-ov{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);z-index:3000;display:flex;align-items:center;justify-content:center;padding:18px;animation:azvFade .15s ease-out}
+    .azv-modal{background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.35);width:min(980px,100%);max-height:calc(100vh - 36px);display:flex;flex-direction:column;overflow:hidden;animation:azvUp .18s ease-out}
+    .azv-modal.azv-sm{width:min(520px,100%)}
+    @keyframes azvFade{from{opacity:0}to{opacity:1}}@keyframes azvUp{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:none}}
+    .azv-mh{display:flex;gap:14px;align-items:center;padding:18px 22px;border-bottom:1px solid #eef1f5}
+    .azv-mic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex:none}
+    .azv-mic-blue{background:#dbeafe;color:#1d4ed8}.azv-mic-red{background:#fee2e2;color:#dc2626}.azv-mic-green{background:#dcfce7;color:#16a34a}
+    .azv-mt{font-size:1.08rem;font-weight:700;color:#0f172a}.azv-ms{font-size:.84rem;color:#64748b;margin-top:2px}
+    .azv-x{margin-left:auto;border:0;background:transparent;font-size:1.6rem;line-height:1;color:#94a3b8;cursor:pointer;padding:0 6px}.azv-x:hover{color:#334155}
+    .azv-mb{padding:18px 22px;overflow:auto;flex:1}
+    .azv-mf{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:14px 22px;border-top:1px solid #eef1f5;background:#f8fafc}
+    .azv-mf .azv-sum{margin-right:auto;color:#475569;font-size:.86rem}.azv-mf .azv-sum b{color:#0f172a}
+    .azv-btn[disabled]{opacity:.55;cursor:not-allowed;box-shadow:none}
+    .azv-green-btn{background:#16a34a;color:#fff!important;box-shadow:0 2px 8px rgba(22,163,74,.3)}.azv-green-btn:hover{background:#12873e}
+    .azv-red-btn{background:#dc2626;color:#fff!important;box-shadow:0 2px 8px rgba(220,38,38,.28)}.azv-red-btn:hover{background:#b91c1c}
+    .azv-kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+    .azv-kpi{background:#f8fafc;border:1px solid #e8edf3;border-radius:12px;padding:8px 14px;min-width:120px}
+    .azv-kpi small{display:block;color:#64748b;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.4px}.azv-kpi b{font-size:1.05rem;color:#0f172a}
+    .azv-alert{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:.86rem}
+    .azv-alert i{margin-top:2px}.azv-a-warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a}.azv-a-err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}.azv-a-info{background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe}
+    .azv-tw{border:1px solid #e8edf3;border-radius:12px;overflow:auto;max-height:320px;margin-bottom:14px}
+    .azv-t{width:100%;border-collapse:collapse;font-size:.85rem}
+    .azv-t th{position:sticky;top:0;background:#f1f5f9;color:#475569;font-size:.72rem;text-transform:uppercase;letter-spacing:.4px;padding:9px 10px;text-align:right;white-space:nowrap;z-index:1}
+    .azv-t th:first-child,.azv-t td:first-child{text-align:left}
+    .azv-t td{padding:9px 10px;border-top:1px solid #eef1f5;text-align:right;vertical-align:middle}
+    .azv-t .azv-art b{color:#0f172a}.azv-t .azv-art small{display:block;color:#64748b;max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .azv-t tr.azv-done td{color:#94a3b8;background:#fafbfc}
+    .azv-q{width:84px;text-align:right;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;font-weight:700;color:#0f172a;background:#fff}
+    .azv-q:focus{outline:none;border-color:#1572e8;box-shadow:0 0 0 3px rgba(21,114,232,.18)}
+    .azv-neg{color:#dc2626;font-weight:700}.azv-pos{color:#15803d}
+    .azv-link{border:0;background:none;color:#1572e8;font-weight:600;font-size:.8rem;cursor:pointer;padding:0}.azv-link:hover{text-decoration:underline}
+    .azv-modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+    @media(max-width:640px){.azv-modes{grid-template-columns:1fr}}
+    .azv-mode{position:relative;border:2px solid #e2e8f0;border-radius:14px;padding:14px 16px 14px 48px;cursor:pointer;transition:border-color .15s,background .15s;background:#fff}
+    .azv-mode:hover{border-color:#bcd0ea}.azv-mode.on{border-color:#1572e8;background:#f5f9ff}.azv-mode.on.inv{border-color:#16a34a;background:#f3fbf6}
+    .azv-mode.off{opacity:.5;cursor:not-allowed}
+    .azv-mode input{position:absolute;left:16px;top:17px;width:18px;height:18px;accent-color:#1572e8}
+    .azv-mode b{display:block;color:#0f172a;margin-bottom:3px}.azv-mode span{color:#64748b;font-size:.82rem}
+    .azv-inv{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;background:#f3fbf6;border:1px solid #c9ecd5;border-radius:12px;padding:12px 14px;margin-bottom:14px}
+    @media(max-width:760px){.azv-inv{grid-template-columns:1fr 1fr}}
+    .azv-inv label{display:block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#166534;margin-bottom:3px}
+    .azv-inv div b{color:#0f172a}.azv-inv input[type=date]{border:1px solid #bfe3cc;border-radius:8px;padding:4px 8px;background:#fff;font-size:.85rem}
+    .azv-tot{display:flex;justify-content:flex-end;gap:22px;flex-wrap:wrap;color:#475569;font-size:.88rem}.azv-tot b{color:#0f172a}.azv-tot .azv-ttc{font-size:1.05rem}
+    .azv-spin{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:azvSpin .7s linear infinite}
+    @keyframes azvSpin{to{transform:rotate(360deg)}}
+    .azv-load{padding:46px 10px;text-align:center;color:#64748b}.azv-load .azv-spin{border-color:#cbd5e1;border-top-color:#1572e8;width:26px;height:26px;border-width:3px;margin-bottom:10px}
+    .azv-done{text-align:center;padding:30px 10px 10px}.azv-done .azv-ck{width:68px;height:68px;border-radius:50%;background:#dcfce7;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;font-size:1.9rem;margin-bottom:12px}
+    .azv-done h4{font-weight:700;color:#0f172a;margin-bottom:4px}.azv-done p{color:#64748b}
+    .azv-sumgrid{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;background:#f8fafc;border:1px solid #e8edf3;border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:.88rem}
+    .azv-sumgrid span{color:#64748b}.azv-sumgrid b{color:#0f172a}
+    .azv-toast{position:fixed;right:22px;bottom:22px;background:#0f172a;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.35);z-index:3100;font-size:.88rem;display:flex;gap:10px;align-items:center;animation:azvUp .2s ease-out}
+    .azv-toast.err{background:#b91c1c}
+    </style>
 </head>
 <body>
     <div class="wrapper">
@@ -576,100 +667,88 @@
 
 
                     @foreach ($sales as $order)
-                        <div class="card mb-4 shadow-sm border-0">
-                            <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                                <div>
-                                    <h6 class="mb-0">
-                                        <strong>Commande N° : {{ $order->numdoc }}</strong> 
-                                        ( {{ $order->numclient }} – {{ $order->customer->name }} )
-                                        <span class="text-muted small">({{ \Carbon\Carbon::parse($order->order_date)->format('d/m/Y') }})</span>
-
-<a href="{{ config('services.tournee.url', 'http://127.0.0.1:8001') }}/suivi/{{ $order->numdoc }}"
-                   target="_blank"
-                   class="btn btn-sm"
-                   title="Suivi tournée de ce BL"
-                   style="background:#dcfce7;border:1px solid #86efac;color:#166534;font-weight:600;border-radius:6px;">
-                    <i class="fas fa-truck-loading me-1"></i> Suivi
-                    <i class="fas fa-external-link-alt ms-1" style="font-size:0.65rem;opacity:0.7;"></i>
-                </a>
-
-                                    </h6>
-                                    @if($order->status === 'brouillon')
-                                        <span class="badge bg-secondary">{{ ucfirst($order->status) }}</span>
-                                        @elseif($order->status === 'Devis')
-                                        <span class="badge bg-dark">{{ ucfirst($order->status) }}</span>
-                                    @elseif($order->status === 'validée')
-                                        <span class="badge bg-success">{{ ucfirst($order->status) }}</span>
-                                         @elseif($order->status === 'en_cours')
-                                        <span class="badge bg-warning">{{ ucfirst($order->status) }}</span>
-
+                        @php
+                            $sh = isset($shipments[$order->id]) ? $shipments[$order->id] : ['state' => 'none', 'bls' => [], 'ordered' => 0, 'shipped' => 0, 'remaining' => 0, 'lines' => []];
+                            $isDraft = in_array($order->status, ['brouillon', 'Devis'], true);
+                            $toInvoice = [];
+                            foreach ($sh['bls'] as $b) { if (!$b->invoiced) $toInvoice[] = $b; }
+                            $nbBl = count($sh['bls']);
+                            $accent = $isDraft ? '#94a3b8' : ($sh['state'] === 'complete' ? (count($toInvoice) ? '#f59e0b' : '#16a34a') : ($sh['state'] === 'partial' ? '#0ea5e9' : '#1d4ed8'));
+                            $fmtQ = function ($v) { return rtrim(rtrim(number_format((float) $v, 2, ',', ' '), '0'), ','); };
+                        @endphp
+                        <div class="card mb-3 azv-card" id="azv-card-{{ $order->id }}" style="border-left:4px solid {{ $accent }}">
+                            <div class="azv-head">
+                                <div class="azv-info">
+                                    <div class="azv-line1">
+                                        <span class="azv-num">{{ $order->numdoc }}</span>
+                                        <span class="azv-cust">{{ $order->customer->name }}</span>
+                                        <span class="azv-muted">{{ $order->numclient }}</span>
+                                        <span class="azv-muted"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($order->order_date)->format('d/m/Y') }}</span>
+                                    </div>
+                                    <div class="azv-chips">
+                                        @if($order->status === 'brouillon')<span class="azv-chip azv-gray">Brouillon</span>
+                                        @elseif($order->status === 'Devis')<span class="azv-chip azv-dark">Devis</span>
+                                        @elseif($order->status === 'validée')<span class="azv-chip azv-green">Validée</span>
+                                        @elseif($order->status === 'en_cours')<span class="azv-chip azv-amber">En cours</span>
+                                        @else<span class="azv-chip azv-gray">{{ ucfirst($order->status) }}</span>@endif
+                                        @if(!$isDraft)
+                                            @if($sh['state'] === 'none')<span class="azv-chip azv-outline"><i class="fas fa-box-open"></i> Aucun BL</span>
+                                            @elseif($sh['state'] === 'partial')<span class="azv-chip azv-blue" title="Reste à expédier : {{ $fmtQ($sh['remaining']) }}"><i class="fas fa-truck-loading"></i> Expédition partielle · {{ $fmtQ($sh['shipped']) }}/{{ $fmtQ($sh['ordered']) }} pièces</span>
+                                            @else<span class="azv-chip azv-green"><i class="fas fa-truck"></i> Entièrement expédiée</span>@endif
+                                            @if($nbBl)
+                                                @if(count($toInvoice) === 0)<span class="azv-chip azv-green"><i class="fas fa-check-circle"></i> Facturée</span>
+                                                @elseif(count($toInvoice) === $nbBl)<span class="azv-chip azv-amber"><i class="fas fa-file-invoice-dollar"></i> À facturer</span>
+                                                @else<span class="azv-chip azv-amber"><i class="fas fa-file-invoice-dollar"></i> Facturation partielle</span>@endif
+                                            @endif
+                                        @endif
+                                        <span class="azv-chip azv-outline"><i class="fas fa-user-tie"></i> {{ $order->vendeur }}</span>
+                                    </div>
+                                    @if($nbBl)
+                                        <div class="azv-bls">
+                                            @foreach($sh['bls'] as $b)
+                                                @php $invId = isset($invoiceByBl[$b->id]) ? $invoiceByBl[$b->id] : null; @endphp
+                                                <span class="azv-bl">
+                                                    <i class="fas fa-truck-loading"></i>
+                                                    <a href="{{ route('delivery_notes.print_single', $b->id) }}" target="_blank" class="azv-bl-n" title="Imprimer le BL">{{ $b->numdoc }}</a>
+                                                    <small>{{ number_format($b->total_ttc, 2, ',', ' ') }} € TTC</small>
+                                                    @if($b->invoiced)
+                                                        @if($invId)<a class="azv-ok" href="{{ route('salesinvoices.print', $invId) }}" target="_blank" title="Imprimer la facture"><i class="fas fa-check-circle"></i> Facturé</a>
+                                                        @else<span class="azv-ok"><i class="fas fa-check-circle"></i> Facturé</span>@endif
+                                                    @else
+                                                        <a class="azv-todo" href="{{ route('salesinvoices.create_direct', $b->id) }}"><i class="fas fa-file-invoice-dollar"></i> Facturer</a>
+                                                    @endif
+                                                </span>
+                                            @endforeach
+                                        </div>
                                     @endif
-                                    @if($order->deliveryNote)
-                                        <span class="badge bg-info">Expédition {{ ucfirst($order->deliveryNote->status) }}</span>
-                                        @if(!ucfirst($order->deliveryNote->invoiced))
-
-<a type="button"
-   class="btn btn-danger btn-sm blinking-btn"
-   href="{{ route('salesinvoices.create_direct', ucfirst($order->deliveryNote->id)) }}">
-   cliquer ici pour facturer
-</a>
-@else 
-<span class="badge rounded-pill text-bg-light">Facturé</span>
-@endif
-@elseif($order->status === 'brouillon' or $order->status === 'Devis')
-
-<a type="button"
-   class="btn btn-warning btn-sm blinking-btn"
-   href="{{ route('sales.edit', $order->id) }}">
-   Valider Pour Facturer
-</a>
-                                    @endif
-
-                                                <span class="badge rounded-pill text-bg-light"><i class="fas fa-user-tie"></i> Vendeur :  {{ $order->vendeur}}</span>
-
-
                                 </div>
-                                <div class="btn-group">
-                                    <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $order->id }})">
-                                        ➕ Détails
-                                    </button>
-                                    
-                                    <a href="{{ route('sales.export_single', $order->id) }}" class="btn btn-xs btn-outline-success">
-                                        EXCEL <i class="fas fa-file-excel"></i>
-                                    </a>
 
-                                                            <a href="{{ route('sales.print_single', $order->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                            PDF <i class="fas fa-print"></i>
-                        </a>
-
-                                    <a href="{{ route('sales.print_singlesansref', $order->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                            PDF SANS REFERENCE <i class="fas fa-print"></i>
-                        </a>
-                                    
-
-                                    <div class="btn-group">
-                                        <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
-                                            <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                                        </button>
-                                        <div class="dropdown-menu">
-
-
-                                         <a class="dropdown-item" href="#" data-toggle="modal" data-target="#sendEmailModal{{ $order->id }}">
-    <i class="fas fa-envelope"></i> Envoyer par mail
-</a>
-
-
-
-                                            @if($order->status === 'brouillon' or $order->status === 'Devis')
-                                                <a class="dropdown-item" href="{{ route('sales.edit', $order->id) }}">
-                                                    <i class="fas fa-edit"></i> Modifier & valider
-                                                </a>
-                                                <form action="{{ route('sales.validate', $order->id) }}" method="POST" onsubmit="return confirm('Valider cette commande ?')" class="d-inline">
-                                                    @csrf
-                                                    <button type="submit" class="dropdown-item">
-                                                        <i class="fas fa-check"></i> Générer BL
-                                                    </button>
-                                                </form>
+                                <div class="azv-actions">
+                                    @if($isDraft)
+                                        <button type="button" class="azv-btn azv-primary" data-azv-validate="{{ $order->id }}"><i class="fas fa-check"></i> Valider la commande</button>
+                                    @elseif($order->status === 'validée' && $sh['state'] !== 'complete')
+                                        <button type="button" class="azv-btn azv-primary" data-azv-validate="{{ $order->id }}"><i class="fas fa-truck"></i> {{ $sh['state'] === 'partial' ? 'Expédier le reste' : 'Générer le BL' }}</button>
+                                    @elseif(count($toInvoice))
+                                        <a class="azv-btn azv-warn" href="{{ route('salesinvoices.create_direct', $toInvoice[0]->id) }}"><i class="fas fa-file-invoice-dollar"></i> Facturer{{ count($toInvoice) > 1 ? ' (' . count($toInvoice) . ' BL)' : '' }}</a>
+                                    @endif
+                                    <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $order->id }})"><i class="fas fa-list"></i> Détails</button>
+                                    <div class="azv-dd">
+                                        <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                        <div class="azv-menu">
+                                            <a href="{{ route('sales.print_single', $order->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> PDF</a>
+                                            <a href="{{ route('sales.print_singlesansref', $order->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> PDF sans référence</a>
+                                            <a href="{{ route('sales.export_single', $order->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                            <a href="#" data-toggle="modal" data-target="#sendEmailModal{{ $order->id }}"><i class="fas fa-envelope"></i> Envoyer par mail</a>
+                                        </div>
+                                    </div>
+                                    <div class="azv-dd">
+                                        <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                        <div class="azv-menu azv-menu-right">
+                                            @if($isDraft)<a href="{{ route('sales.edit', $order->id) }}"><i class="fas fa-edit"></i> Modifier la commande</a>@endif
+                                            @if($nbBl)<a href="{{ config('services.tournee.url', 'http://127.0.0.1:8001') }}/suivi/{{ $order->numdoc }}" target="_blank"><i class="fas fa-route"></i> Suivi tournée</a>@endif
+                                            @if($order->status === 'brouillon')
+                                                <div class="azv-sep"></div>
+                                                <a href="#" class="azv-danger" data-azv-delete="{{ $order->id }}" data-numdoc="{{ $order->numdoc }}" data-customer="{{ $order->customer->name }}" data-total="{{ number_format($order->total_ttc, 2, ',', ' ') }}" data-lines="{{ $order->lines->count() }}"><i class="fas fa-trash-alt"></i> Supprimer…</a>
                                             @endif
                                         </div>
                                     </div>
@@ -689,6 +768,8 @@
                                             <th>Code Article</th>
                                             <th>Désignation</th>
                                             <th>Qté</th>
+                                            <th>Expédié</th>
+                                            <th>Reste</th>
                                             <th>PU HT</th>
                                             <th>Remise (%)</th>
                                             <th>Total Ligne</th>
@@ -701,6 +782,9 @@
                                                 <td>{{ $line->article_code }}</td>
                                                 <td>{{ $line->item->name ?? '-' }}</td>
                                                 <td class="text-center">{{ $line->ordered_quantity }}</td>
+                                                @php $ls = isset($sh['lines'][$line->id]) ? $sh['lines'][$line->id] : null; @endphp
+                                                <td class="text-center">{{ $ls ? $fmtQ($ls['shipped']) : '—' }}</td>
+                                                <td class="text-center">@if($ls && $ls['remaining'] <= 0)<span class="azv-pos"><i class="fas fa-check"></i></span>@else<b>{{ $ls ? $fmtQ($ls['remaining']) : '—' }}</b>@endif</td>
                                                 <td class="text-end">{{ number_format($line->unit_price_ht, 2) }} €</td>
                                                 <td class="text-end">{{ $line->remise }}%</td>
                                                 <td class="text-end">{{ number_format($line->total_ligne_ht, 2) }} €</td>
@@ -1337,6 +1421,311 @@ function loadTourneeStatutsCMD(orderId) {
 
 
 
+    <script>
+        window.AZV = {
+            csrf: {!! json_encode(csrf_token()) !!},
+            preview: {!! json_encode(route('sales.validation_preview', ['id' => 0])) !!},
+            generate: {!! json_encode(route('sales.generate', ['id' => 0])) !!},
+            destroy: {!! json_encode(route('sales.destroy', ['id' => 0])) !!}
+        };
+    </script>
+    @verbatim
+    <script>
+(function () {
+    'use strict';
+    var C = window.AZV;
+    if (!C) return;
+
+    // ───────── outils ─────────
+    function url(tpl, id) { return tpl.replace(/\/0(?=\/|$)/, '/' + id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+    function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
+    function money(n) { return (Math.round(n * 100) / 100).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+    function qty(n) { return (Math.round(n * 1000) / 1000).toLocaleString('fr-FR', {maximumFractionDigits: 3}); }
+    function $(sel, root) { return (root || document).querySelector(sel); }
+    function toast(msg, err) {
+        var t = document.createElement('div'); t.className = 'azv-toast' + (err ? ' err' : '');
+        t.innerHTML = '<i class="fas ' + (err ? 'fa-exclamation-circle' : 'fa-check-circle') + '"></i><span>' + esc(msg) + '</span>';
+        document.body.appendChild(t); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 4200);
+    }
+    function call(method, u, body) {
+        return fetch(u, {
+            method: method, credentials: 'same-origin',
+            headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': C.csrf, 'X-Requested-With': 'XMLHttpRequest'},
+            body: body ? JSON.stringify(body) : undefined
+        }).then(function (r) {
+            if (r.status === 401 || r.status === 419) { location.reload(); throw new Error('session'); }
+            return r.json().then(function (j) {
+                if (j && j.errors && !j.message_ok) { var k = Object.keys(j.errors)[0]; j = {ok: false, message: j.errors[k][0]}; }
+                return j;
+            }, function () { return {ok: false, message: 'Réponse inattendue du serveur (code ' + r.status + ').'}; });
+        });
+    }
+
+    // ───────── menus déroulants ─────────
+    function closeDD() { var o = document.querySelectorAll('.azv-dd.open'); for (var i = 0; i < o.length; i++) o[i].classList.remove('open'); }
+
+    // ───────── fenêtre générique ─────────
+    function modal(cls) {
+        var ov = document.createElement('div'); ov.className = 'azv-ov';
+        var box = document.createElement('div'); box.className = 'azv-modal ' + (cls || '');
+        ov.appendChild(box); document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+        var m = {el: box, busy: false, onClose: null};
+        function onKey(e) { if (e.key === 'Escape') m.close(); }
+        m.close = function () {
+            if (m.busy) return;
+            document.removeEventListener('keydown', onKey);
+            if (ov.parentNode) ov.parentNode.removeChild(ov);
+            document.body.style.overflow = '';
+            if (m.onClose) m.onClose();
+        };
+        document.addEventListener('keydown', onKey);
+        ov.addEventListener('mousedown', function (e) { if (e.target === ov) m.close(); });
+        box.addEventListener('click', function (e) { if (e.target.closest('[data-azv-close]')) m.close(); });
+        return m;
+    }
+    function fail(m, msg) {
+        m.el.innerHTML = '<div class="azv-mh"><div class="azv-mic azv-mic-red"><i class="fas fa-exclamation-triangle"></i></div><div><div class="azv-mt">Impossible de continuer</div></div><button class="azv-x" data-azv-close>&times;</button></div>' +
+            '<div class="azv-mb"><div class="azv-alert azv-a-err"><i class="fas fa-times-circle"></i><div>' + esc(msg) + '</div></div></div>' +
+            '<div class="azv-mf"><button class="azv-btn azv-ghost" data-azv-close>Fermer</button></div>';
+    }
+    function alertHtml(kind, icon, title, text) {
+        return '<div class="azv-alert azv-a-' + kind + '"><i class="fas ' + icon + '"></i><div>' + (title ? '<b>' + esc(title) + '</b> ' : '') + text + '</div></div>';
+    }
+
+    // ═════════ VALIDER / EXPÉDIER ═════════
+    function openValidate(id) {
+        var m = modal('');
+        m.el.innerHTML = '<div class="azv-load"><div class="azv-spin"></div><div>Chargement de l’aperçu…</div></div>';
+        call('GET', url(C.preview, id)).then(function (d) {
+            if (!d || !d.ok) { fail(m, (d && d.message) || 'Aperçu indisponible.'); return; }
+            renderValidate(m, d, id);
+        }).catch(function (e) { if (e && e.message !== 'session') fail(m, 'Connexion au serveur impossible.'); });
+    }
+
+    function renderValidate(m, d, id) {
+        var cust = d.customer || {name: '', code: '', solde: 0, plafond: 0, blocked: false, particulier: false, term_days: null};
+        var st = {mode: 'bl', qty: {}, date: d.today, busy: false};
+        var saved = null; try { saved = localStorage.getItem('azv_mode'); } catch (e) {}
+        st.mode = cust.particulier ? 'bl_invoice' : (saved === 'bl_invoice' ? 'bl_invoice' : 'bl');
+        d.lines.forEach(function (l) { st.qty[l.id] = l.remaining; });
+
+        var partial = d.state === 'partial';
+        var title = partial ? 'Expédier le reste de la commande' : 'Valider la commande';
+        var bls = d.bls.map(function (b) { return '<b>' + esc(b.numdoc) + '</b>'; }).join(', ');
+
+        var rows = d.lines.map(function (l) {
+            var done = l.remaining <= 0;
+            return '<tr class="' + (done ? 'azv-done' : '') + '" data-lid="' + l.id + '">' +
+                '<td class="azv-art"><b>' + esc(l.code) + '</b><small>' + esc(l.name) + '</small></td>' +
+                '<td>' + qty(l.ordered) + '</td><td>' + (l.shipped > 0 ? qty(l.shipped) : '—') + '</td><td>' + (done ? '<span class="azv-pos"><i class="fas fa-check"></i></span>' : '<b>' + qty(l.remaining) + '</b>') + '</td>' +
+                '<td>' + (done ? '—' : '<input type="text" inputmode="decimal" class="azv-q" value="' + qty(l.remaining).replace(/\s/g, '') + '" data-lid="' + l.id + '">') + '</td>' +
+                '<td class="azv-stock">' + ((l.stock === null || done) ? '—' : '') + '</td>' +
+                '<td class="azv-lt">' + (done ? '—' : '') + '</td></tr>';
+        }).join('');
+
+        m.el.innerHTML =
+            '<div class="azv-mh"><div class="azv-mic azv-mic-blue"><i class="fas fa-truck"></i></div>' +
+            '<div><div class="azv-mt">' + esc(title) + ' ' + esc(d.order.numdoc) + '</div>' +
+            '<div class="azv-ms">' + esc(cust.name) + ' (' + esc(cust.code) + ')' + (d.order.date ? ' · ' + esc(d.order.date) : '') + (d.order.vehicle ? ' · ' + esc(d.order.vehicle) : '') + '</div></div>' +
+            '<button class="azv-x" data-azv-close aria-label="Fermer">&times;</button></div>' +
+            '<div class="azv-mb">' +
+              '<div id="azv-err"></div>' +
+              '<div class="azv-kpis">' +
+                '<div class="azv-kpi"><small>Commandé</small><b>' + qty(d.ordered) + '</b></div>' +
+                '<div class="azv-kpi"><small>Déjà expédié</small><b>' + qty(d.shipped) + '</b></div>' +
+                '<div class="azv-kpi"><small>Reste à expédier</small><b>' + qty(d.remaining) + '</b></div>' +
+                (bls ? '<div class="azv-kpi"><small>BL existants</small><b style="font-size:.88rem">' + bls + '</b></div>' : '') +
+              '</div>' +
+              '<div id="azv-alerts"></div>' +
+              '<div class="azv-tw"><table class="azv-t"><thead><tr><th>Article</th><th>Commandé</th><th>Expédié</th><th>Reste</th><th>À expédier</th><th>Stock (après)</th><th>Total HT</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+              '<div style="margin:-6px 0 14px"><button type="button" class="azv-link" id="azv-all">Tout le reste</button> &nbsp;·&nbsp; <button type="button" class="azv-link" id="azv-none">Aucune quantité</button></div>' +
+              '<div class="azv-modes" id="azv-modes">' +
+                '<label class="azv-mode' + (cust.particulier ? ' off' : '') + '" data-mode="bl"><input type="radio" name="azv-mode" value="bl"' + (cust.particulier ? ' disabled' : '') + '><b><i class="fas fa-truck"></i> BL seul</b><span>Le stock sort maintenant. Vous facturez plus tard, seul ou en regroupant plusieurs BL.</span></label>' +
+                '<label class="azv-mode inv" data-mode="bl_invoice"><input type="radio" name="azv-mode" value="bl_invoice"><b><i class="fas fa-file-invoice-dollar"></i> BL + facture</b><span>Le BL est généré puis facturé tout de suite ; le solde du client augmente du total TTC.</span></label>' +
+              '</div>' +
+              '<div class="azv-inv" id="azv-inv">' +
+                '<div><label>N° de facture</label><b>' + esc(d.next_invoice || 'automatique') + '</b><br><small style="color:#64748b">attribué à la génération</small></div>' +
+                '<div><label>Date de facture</label><input type="date" id="azv-idate" value="' + esc(d.today) + '"></div>' +
+                '<div><label>Échéance</label><b id="azv-due">—</b></div>' +
+                '<div><label>Solde client après</label><b id="azv-solde">—</b></div>' +
+              '</div>' +
+              '<div class="azv-tot" id="azv-tot"></div>' +
+            '</div>' +
+            '<div class="azv-mf"><div class="azv-sum" id="azv-sum"></div><button class="azv-btn azv-ghost" data-azv-close>Annuler</button><button class="azv-btn azv-primary" id="azv-go"></button></div>';
+
+        var box = m.el;
+        function lineById(lid) { for (var i = 0; i < d.lines.length; i++) if (String(d.lines[i].id) === String(lid)) return d.lines[i]; return null; }
+        function calc() {
+            var ht = 0, pcs = 0, any = false;
+            d.lines.forEach(function (l) { var q = st.qty[l.id] || 0; if (l.remaining > 0 && q > 0) { ht += q * l.net_ht; pcs += q; any = true; } });
+            var tva = ht * d.tva_rate / 100;
+            return {ht: ht, tva: tva, ttc: ht + tva, pcs: pcs, any: any};
+        }
+        function dueText() {
+            if (cust.term_days === null || cust.term_days === undefined) return '—';
+            var p = (st.date || '').split('-'); if (p.length !== 3) return '—';
+            var dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10) + cust.term_days);
+            return ('0' + dt.getDate()).slice(-2) + '/' + ('0' + (dt.getMonth() + 1)).slice(-2) + '/' + dt.getFullYear();
+        }
+        function refresh() {
+            var t = calc();
+            // lignes : stock après, total
+            d.lines.forEach(function (l) {
+                var tr = $('tr[data-lid="' + l.id + '"]', box); if (!tr || l.remaining <= 0) return;
+                var q = st.qty[l.id] || 0;
+                var sc = $('.azv-stock', tr);
+                if (l.stock !== null) {
+                    var after = l.stock - q;
+                    sc.innerHTML = qty(l.stock) + ' → <span class="' + (after < 0 ? 'azv-neg' : 'azv-pos') + '">' + qty(after) + '</span>';
+                }
+                $('.azv-lt', tr).textContent = money(q * l.net_ht) + ' €';
+            });
+            // alertes
+            var h = '';
+            if (cust.blocked) h += alertHtml('err', 'fa-ban', 'Client bloqué.', 'Ce client est marqué « bloqué » : vérifiez avant d’expédier.');
+            if (cust.particulier) h += alertHtml('info', 'fa-info-circle', '', 'Client particulier : la vente se fait en facture directe, un BL seul n’est pas possible.');
+            var sp = d.lines.filter(function (l) { return l.remaining > 0 && (st.qty[l.id] || 0) > 0 && l.stock !== null && l.stock < st.qty[l.id]; });
+            if (sp.length) {
+                h += alertHtml('warn', 'fa-exclamation-triangle', 'Stock insuffisant sur ' + sp.length + ' ligne(s).',
+                    sp.slice(0, 4).map(function (l) { return esc(l.code) + ' (demandé ' + qty(st.qty[l.id]) + ', disponible ' + qty(l.stock) + ')'; }).join(' · ') + (sp.length > 4 ? ' …' : '') + '<br>Vous pouvez continuer : le stock deviendra négatif.');
+            }
+            var loss = d.lines.filter(function (l) { return l.loss && l.remaining > 0 && (st.qty[l.id] || 0) > 0; });
+            if (loss.length) h += alertHtml('warn', 'fa-chart-line', loss.length + ' ligne(s) vendue(s) à perte.', 'Le prix net est inférieur au coût d’achat (' + loss.slice(0, 4).map(function (l) { return esc(l.code); }).join(', ') + (loss.length > 4 ? ' …' : '') + ').');
+            var soldeAfter = cust.solde + t.ttc;
+            if (st.mode === 'bl_invoice' && cust.plafond > 0 && soldeAfter > cust.plafond) {
+                h += alertHtml('warn', 'fa-hand-holding-usd', 'Plafond de crédit dépassé.', 'Solde après facture : ' + money(soldeAfter) + ' € pour un plafond de ' + money(cust.plafond) + ' €.');
+            }
+            if (!t.any) h += alertHtml('info', 'fa-info-circle', '', 'Saisissez au moins une quantité à expédier.');
+            $('#azv-alerts', box).innerHTML = h;
+            // totaux
+            $('#azv-tot', box).innerHTML = '<span>Total HT <b>' + money(t.ht) + ' €</b></span><span>TVA (' + qty(d.tva_rate) + ' %) <b>' + money(t.tva) + ' €</b></span><span class="azv-ttc">Total TTC <b>' + money(t.ttc) + ' €</b></span>';
+            // mode
+            var modes = box.querySelectorAll('.azv-mode');
+            for (var i = 0; i < modes.length; i++) {
+                var on = modes[i].getAttribute('data-mode') === st.mode;
+                modes[i].classList.toggle('on', on);
+                modes[i].querySelector('input').checked = on;
+            }
+            $('#azv-inv', box).style.display = st.mode === 'bl_invoice' ? '' : 'none';
+            $('#azv-due', box).textContent = dueText();
+            $('#azv-solde', box).textContent = money(soldeAfter) + ' €';
+            // bouton
+            var go = $('#azv-go', box);
+            var inv = st.mode === 'bl_invoice';
+            go.className = 'azv-btn ' + (inv ? 'azv-green-btn' : 'azv-primary');
+            if (!st.busy) go.innerHTML = inv ? '<i class="fas fa-file-invoice-dollar"></i> Générer le BL et la facture' : '<i class="fas fa-truck"></i> Générer le BL';
+            go.disabled = st.busy || !t.any || (cust.particulier && !inv);
+            $('#azv-sum', box).innerHTML = t.any ? '<b>' + qty(t.pcs) + '</b> pièce(s) · <b>' + money(t.ttc) + ' €</b> TTC' : '';
+        }
+
+        // saisie des quantités
+        box.addEventListener('input', function (e) {
+            var inp = e.target.closest('.azv-q'); if (!inp) return;
+            var l = lineById(inp.getAttribute('data-lid')); if (!l) return;
+            var v = num(inp.value); if (v < 0) v = 0; if (v > l.remaining) v = l.remaining;
+            st.qty[l.id] = v; refresh();
+        });
+        box.addEventListener('focusout', function (e) {
+            var inp = e.target.closest('.azv-q'); if (!inp) return;
+            var l = lineById(inp.getAttribute('data-lid')); if (!l) return;
+            inp.value = qty(st.qty[l.id]).replace(/\s/g, '');
+        });
+        function setAll(full) {
+            d.lines.forEach(function (l) {
+                st.qty[l.id] = full ? l.remaining : 0;
+                var inp = $('.azv-q[data-lid="' + l.id + '"]', box); if (inp) inp.value = qty(st.qty[l.id]).replace(/\s/g, '');
+            });
+            refresh();
+        }
+        $('#azv-all', box).addEventListener('click', function () { setAll(true); });
+        $('#azv-none', box).addEventListener('click', function () { setAll(false); });
+        box.addEventListener('change', function (e) {
+            if (e.target.name === 'azv-mode') { st.mode = e.target.value; refresh(); }
+            if (e.target.id === 'azv-idate') { st.date = e.target.value; refresh(); }
+        });
+
+        // génération
+        $('#azv-go', box).addEventListener('click', function () {
+            var t = calc(); if (!t.any || st.busy) return;
+            st.busy = true; m.busy = true; refresh();
+            var go = $('#azv-go', box); go.innerHTML = '<span class="azv-spin"></span> Génération en cours…';
+            $('#azv-err', box).innerHTML = '';
+            var q = {}; d.lines.forEach(function (l) { if (l.remaining > 0) q[l.id] = st.qty[l.id] || 0; });
+            try { localStorage.setItem('azv_mode', st.mode); } catch (e) {}
+            call('POST', url(C.generate, id), {mode: st.mode, qty: q, invoice_date: st.mode === 'bl_invoice' ? st.date : null}).then(function (j) {
+                st.busy = false; m.busy = false;
+                if (j && j.ok) { success(m, j); return; }
+                $('#azv-err', box).innerHTML = alertHtml('err', 'fa-times-circle', 'Génération impossible.', esc((j && j.message) || 'Erreur inconnue.'));
+                box.querySelector('.azv-mb').scrollTop = 0; refresh();
+            }).catch(function (e) {
+                st.busy = false; m.busy = false;
+                if (e && e.message === 'session') return;
+                $('#azv-err', box).innerHTML = alertHtml('err', 'fa-times-circle', 'Connexion impossible.', 'Vérifiez le réseau puis réessayez : rien n’a été généré tant que ce message s’affiche sans confirmation.');
+                refresh();
+            });
+        });
+        refresh();
+        var first = $('.azv-q', box); if (first) { first.focus(); first.select(); }
+    }
+
+    function success(m, j) {
+        m.onClose = function () { location.reload(); };
+        m.el.innerHTML =
+            '<div class="azv-mh"><div class="azv-mic azv-mic-green"><i class="fas fa-check"></i></div><div><div class="azv-mt">Terminé</div></div><button class="azv-x" data-azv-close aria-label="Fermer">&times;</button></div>' +
+            '<div class="azv-mb"><div class="azv-done"><div class="azv-ck"><i class="fas fa-check"></i></div><h4>' + esc(j.message) + '</h4><p>Le stock a été mis à jour.</p></div></div>' +
+            '<div class="azv-mf">' +
+              '<a class="azv-btn azv-ghost" target="_blank" href="' + esc(j.bl.print) + '"><i class="fas fa-print"></i> Imprimer le BL</a>' +
+              (j.invoice ? '<a class="azv-btn azv-ghost" target="_blank" href="' + esc(j.invoice.print) + '"><i class="fas fa-print"></i> Imprimer la facture</a>' : '') +
+              '<button class="azv-btn azv-primary" data-azv-close>Fermer</button></div>';
+    }
+
+    // ═════════ SUPPRIMER UN BROUILLON ═════════
+    function openDelete(a) {
+        var id = a.getAttribute('data-azv-delete');
+        var m = modal('azv-sm');
+        m.el.innerHTML =
+            '<div class="azv-mh"><div class="azv-mic azv-mic-red"><i class="fas fa-trash-alt"></i></div><div><div class="azv-mt">Supprimer cette commande ?</div><div class="azv-ms">' + esc(a.getAttribute('data-numdoc')) + '</div></div><button class="azv-x" data-azv-close aria-label="Fermer">&times;</button></div>' +
+            '<div class="azv-mb"><div id="azv-err"></div>' +
+              '<div class="azv-sumgrid"><span>Client</span><b>' + esc(a.getAttribute('data-customer')) + '</b><span>Lignes</span><b>' + esc(a.getAttribute('data-lines')) + '</b><span>Total TTC</span><b>' + esc(a.getAttribute('data-total')) + ' €</b></div>' +
+              alertHtml('warn', 'fa-exclamation-triangle', 'Suppression définitive.', 'La commande et toutes ses lignes seront effacées, sans possibilité de les récupérer. Le numéro ' + esc(a.getAttribute('data-numdoc')) + ' ne sera pas réutilisé.') +
+            '</div>' +
+            '<div class="azv-mf"><button class="azv-btn azv-ghost" data-azv-close>Annuler</button><button class="azv-btn azv-red-btn" id="azv-del"><i class="fas fa-trash-alt"></i> Supprimer définitivement</button></div>';
+        var btn = $('#azv-del', m.el); btn.focus();
+        btn.addEventListener('click', function () {
+            if (m.busy) return; m.busy = true; btn.disabled = true; btn.innerHTML = '<span class="azv-spin"></span> Suppression…';
+            call('DELETE', url(C.destroy, id)).then(function (j) {
+                m.busy = false;
+                if (j && j.ok) {
+                    m.close(); toast(j.message);
+                    var card = document.getElementById('azv-card-' + id);
+                    if (card) { card.style.transition = 'opacity .35s, transform .35s'; card.style.opacity = '0'; card.style.transform = 'translateX(18px)'; setTimeout(function () { if (card.parentNode) card.parentNode.removeChild(card); }, 380); }
+                    return;
+                }
+                btn.disabled = false; btn.innerHTML = '<i class="fas fa-trash-alt"></i> Supprimer définitivement';
+                $('#azv-err', m.el).innerHTML = alertHtml('err', 'fa-times-circle', 'Suppression impossible.', esc((j && j.message) || 'Erreur inconnue.'));
+            }).catch(function (e) {
+                m.busy = false; if (e && e.message === 'session') return;
+                btn.disabled = false; btn.innerHTML = '<i class="fas fa-trash-alt"></i> Supprimer définitivement';
+                $('#azv-err', m.el).innerHTML = alertHtml('err', 'fa-times-circle', 'Connexion impossible.', 'Réessayez dans un instant.');
+            });
+        });
+    }
+
+    // ───────── clics ─────────
+    document.addEventListener('click', function (e) {
+        var t = e.target;
+        var dd = t.closest('[data-azv-dd]');
+        if (dd) { var p = dd.parentNode, was = p.classList.contains('open'); closeDD(); if (!was) p.classList.add('open'); e.preventDefault(); return; }
+        closeDD();
+        var v = t.closest('[data-azv-validate]');
+        if (v) { e.preventDefault(); openValidate(v.getAttribute('data-azv-validate')); return; }
+        var x = t.closest('[data-azv-delete]');
+        if (x) { e.preventDefault(); openDelete(x); return; }
+    });
+})();
+    </script>
+    @endverbatim
 </body>
 </html>
 
