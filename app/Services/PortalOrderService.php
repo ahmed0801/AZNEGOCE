@@ -143,7 +143,7 @@ class PortalOrderService
             $o->loadMissing('lines', 'customer');
             $clean = function ($t) { return trim(preg_replace('/\s+/', ' ', (string) $t)); };
             $data = [
-                'number' => $o->number, 'customer' => $o->customer->name, 'customer_code' => $o->customer->code, 'mode' => $o->delivery_mode, 'po_ref' => $clean($o->po_ref), 'note' => $clean($o->note),
+                'number' => $o->number, 'erp_numdoc' => (string) $o->erp_numdoc, 'customer' => $o->customer->name, 'customer_code' => $o->customer->code, 'mode' => $o->delivery_mode, 'po_ref' => $clean($o->po_ref), 'note' => $clean($o->note),
                 'total_ht' => $o->total_ht, 'total_tva' => $o->total_tva, 'total_ttc' => $o->total_ttc,
                 'lines' => $o->lines->where('removed', false)->map(function ($l) { return ['code' => $l->code, 'name' => $l->name, 'brand' => $l->brand, 'qty' => $l->qty, 'unit_ht' => $l->unit_ht, 'line_ht' => $l->line_ht]; })->values()->all(),
             ];

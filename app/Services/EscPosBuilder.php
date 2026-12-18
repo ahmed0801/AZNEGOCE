@@ -110,6 +110,7 @@ class EscPosBuilder
           ->line('Impression : OK')
           ->line('Accents : é è ê à ç ù ô î')
           ->line(date('d/m/Y H:i'))
+          ->line(!empty($o['erp_numdoc']) ? 'Cmd vente : ' . $o['erp_numdoc'] : '')
           ->rule('=')->feed(4)->cut();
         return $b->build();
     }

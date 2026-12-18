@@ -22,6 +22,7 @@ class OrderTicketJson
             'company' => $company ?: 'AZNEGOCE',
             'title' => 'BON DE PRÉPARATION',
             'number' => (string) $o['number'],
+            'erp_numdoc' => (string) ($o['erp_numdoc'] ?? ''),
             'date' => date('d/m/Y H:i'),
             'customer' => (string) $o['customer'],
             'customer_code' => isset($o['customer_code']) ? (string) $o['customer_code'] : '',
@@ -38,7 +39,7 @@ class OrderTicketJson
     public static function sample($company, array $opts)
     {
         return self::build($company, [
-            'number' => 'WEB-000123', 'customer' => 'GARAGE MARTIN SARL', 'customer_code' => 'CL-00042', 'mode' => 'pickup',
+            'number' => 'WEB-000123', 'erp_numdoc' => 'CV-26000123', 'customer' => 'GARAGE MARTIN SARL', 'customer_code' => 'CL-00042', 'mode' => 'pickup',
             'po_ref' => 'BC-2026-118', 'note' => 'Merci de préparer avant 16 h, le véhicule est en atelier.',
             'total_ht' => 233.60, 'total_tva' => 46.72, 'total_ttc' => 280.32,
             'lines' => [
