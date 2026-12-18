@@ -104,6 +104,12 @@ class B2bSettingController extends Controller
             $data['logo_path'] = null;
         }
 
+        if ($request->has('print_opts_present')) {
+            $opts = [];
+            foreach (array_keys(B2bSetting::PRINT_OPTION_DEFAULTS) as $k) $opts[$k] = $request->boolean('print_opt_' . $k);
+            $data['print_options'] = $opts;
+        }
+
         $s->update($data);
 
         return redirect()->route('b2b.settings.edit')->with('success', 'Paramètres du portail B2B enregistrés.');
@@ -132,7 +138,7 @@ class B2bSettingController extends Controller
             'printer_port' => !empty($v['printer_port']) ? (int) $v['printer_port'] : 9100,
             'printer_name' => array_key_exists('printer_name', $v) ? $v['printer_name'] : $s->printer_name,
             'copies'       => 1,
-            'payload'      => base64_encode(EscPosBuilder::testTicket($s->company_name, $s->paper_width)),
+            'payload'      => base64_encode($s->paper_width === 'A4' ? \App\Services\OrderTicketJson::sample($s->company_name, $s->printOptions()) : EscPosBuilder::testTicket($s->company_name, $s->paper_width)),
             'status'       => 'pending',
         ]);
 

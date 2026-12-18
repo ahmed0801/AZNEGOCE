@@ -801,6 +801,20 @@
                         </select>
                     </div>
                     <div class="col-md-4"><label class="fl">Nombre d’exemplaires</label><input type="number" name="print_copies" id="print_copies" class="form-control @error('print_copies') is-invalid @enderror" value="{{ old('print_copies', $s->print_copies) }}" placeholder="1" min="1" max="5">@error('print_copies')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+                    <div class="col-12" id="a4OptsBox">
+                        @php $po = old('print_opt_prices') !== null || old('print_opts_present') ? null : $s->printOptions(); @endphp
+                        <input type="hidden" name="print_opts_present" value="1">
+                        <label class="fl">Contenu du bon de préparation (format A4)</label>
+                        <div class="d-flex flex-wrap gap-4">
+                            @foreach(['prices' => 'Prix et totaux', 'brand' => 'Marque de chaque article', 'checkbox' => 'Case à cocher par ligne + signatures', 'note' => 'Référence et message du client', 'mode' => 'Mode (retrait / livraison)'] as $k => $lbl)
+                                <label class="form-check mb-0" style="cursor:pointer">
+                                    <input type="checkbox" class="form-check-input" name="print_opt_{{ $k }}" value="1" {{ ($po === null ? old('print_opt_' . $k) : $po[$k]) ? 'checked' : '' }}>
+                                    <span class="form-check-label">{{ $lbl }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <div class="small text-muted mt-1">S'applique au format A4 : l'agent dessine une page avec un tableau (référence, désignation, quantité). Les tickets 80 / 58 mm gardent leur mise en page compacte.</div>
+                    </div>
                     <div class="col-12">
                         <button type="button" class="btn btn-outline-primary btn-sm" id="btnTestPrinter"><i class="fas fa-print me-1"></i> Imprimer un ticket de test</button>
                         <span id="printerTestResult" class="ms-2 small"></span>
@@ -981,6 +995,7 @@
     }
 
     (function () { var cb = document.getElementById('auto_validate'), bx = document.getElementById('autoDocsBox'); if (!cb || !bx) return; var f = function () { bx.style.display = cb.checked ? '' : 'none'; }; cb.addEventListener('change', f); f(); })();
+    (function () { var sel = document.querySelector('select[name=paper_width]'), bx = document.getElementById('a4OptsBox'); if (!sel || !bx) return; var f = function () { bx.style.display = sel.value === 'A4' ? '' : 'none'; }; sel.addEventListener('change', f); f(); })();
     function setPrinters(list, def) {
         var sel = $('printer_name'); if (!sel) return;
         var cur = sel.value; list = list || [];

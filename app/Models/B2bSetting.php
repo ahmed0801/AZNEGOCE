@@ -26,10 +26,22 @@ class B2bSetting extends Model
         'min_order_amount'  => 'float',
         'agent_last_seen'   => 'datetime',
         'agent_printers'    => 'array',
+        'print_options'     => 'array',
     ];
 
     const BOOLEANS = ['portal_enabled', 'auto_validate', 'block_over_credit', 'allow_particulier',
                       'show_prices', 'show_prices_oos', 'allow_oos_orders', 'show_stock', 'auto_print', 'notify_new_order', 'margin_guard', 'portal_show_erp_quotes'];
+
+    /** Contenu du bon de préparation A4 (cases à cocher de la page Impression). */
+    const PRINT_OPTION_DEFAULTS = ['prices' => true, 'brand' => true, 'checkbox' => true, 'note' => true, 'mode' => true];
+
+    public function printOptions()
+    {
+        $o = is_array($this->print_options) ? $this->print_options : [];
+        $out = [];
+        foreach (self::PRINT_OPTION_DEFAULTS as $k => $d) $out[$k] = array_key_exists($k, $o) ? (bool) $o[$k] : $d;
+        return $out;
+    }
 
     /** La ligne unique de paramètres (créée avec les valeurs par défaut au premier appel). */
     public static function current()

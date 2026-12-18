@@ -142,11 +142,15 @@ class PortalOrderService
         try {
             $o->loadMissing('lines', 'customer');
             $clean = function ($t) { return trim(preg_replace('/\s+/', ' ', (string) $t)); };
-            $payload = EscPosBuilder::orderTicket($s->company_name, $s->paper_width, [
-                'number' => $o->number, 'customer' => $o->customer->name, 'mode' => $o->delivery_mode, 'po_ref' => $clean($o->po_ref), 'note' => $clean($o->note),
+            $data = [
+                'number' => $o->number, 'customer' => $o->customer->name, 'customer_code' => $o->customer->code, 'mode' => $o->delivery_mode, 'po_ref' => $clean($o->po_ref), 'note' => $clean($o->note),
                 'total_ht' => $o->total_ht, 'total_tva' => $o->total_tva, 'total_ttc' => $o->total_ttc,
-                'lines' => $o->lines->where('removed', false)->map(function ($l) { return ['code' => $l->code, 'name' => $l->name, 'qty' => $l->qty, 'unit_ht' => $l->unit_ht, 'line_ht' => $l->line_ht]; })->all(),
-            ]);
+                'lines' => $o->lines->where('removed', false)->map(function ($l) { return ['code' => $l->code, 'name' => $l->name, 'brand' => $l->brand, 'qty' => $l->qty, 'unit_ht' => $l->unit_ht, 'line_ht' => $l->line_ht]; })->values()->all(),
+            ];
+            // A4 : l'agent dessine la page à partir des données (JSON) ; ticket étroit : ESC/POS comme avant
+            $payload = $s->paper_width === 'A4'
+                ? \App\Services\OrderTicketJson::build($s->company_name, $data, $s->printOptions())
+                : EscPosBuilder::orderTicket($s->company_name, $s->paper_width, $data);
             PrintJob::create([
                 'type' => 'order', 'reference_id' => $o->id, 'title' => 'Commande ' . $o->number, 'printer_ip' => $s->printer_ip ?: '', 'printer_name' => $s->printer_name,
                 'printer_port' => $s->printer_port ?: 9100, 'copies' => $s->print_copies ?: 1,
