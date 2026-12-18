@@ -59,6 +59,25 @@ class PortalOrderAdminController extends Controller
         ]);
     }
 
+    /** État du ticket d'impression de la commande (affiché dans le tiroir de détail). */
+    private function printInfo(PortalOrder $o)
+    {
+        try {
+            $j = \App\Models\PrintJob::where('type', 'order')->where('reference_id', $o->id)->orderByDesc('id')->first();
+            if ($j) {
+                if ($j->status === 'done') return ['state' => 'ok', 'text' => 'Ticket imprimé' . ($j->printed_at ? ' le ' . $j->printed_at->format('d/m/Y H:i') : '') . '.'];
+                if ($j->status === 'failed') return ['state' => 'fail', 'text' => "Échec d'impression : " . ($j->error ?: 'erreur inconnue') . ' (utilisez « Imprimer le ticket » pour réessayer).'];
+                if ($j->status === 'printing') return ['state' => 'wait', 'text' => "Impression en cours…"];
+                return ['state' => 'wait', 'text' => "Ticket en attente de l'agent d'impression" . ($j->error ? ' (dernière erreur : ' . $j->error . ')' : '') . '.'];
+            }
+            if ($o->status !== 'validated') return null;
+            $s = B2bSetting::current();
+            if (!$s->auto_print) return ['state' => 'none', 'text' => "Aucun ticket : l'impression automatique est désactivée (Portail B2B > Paramètres > Impression)."];
+            if (empty($s->agent_token)) return ['state' => 'fail', 'text' => "Aucun ticket : le jeton de l'agent d'impression n'est pas généré."];
+            return ['state' => 'fail', 'text' => "Aucun ticket n'a été créé pour cette commande. Utilisez « Imprimer le ticket » ; si l'erreur persiste, consultez storage/logs/laravel.log."];
+        } catch (\Throwable $e) { return null; }
+    }
+
     public function show($id)
     {
         $o = PortalOrder::with(['lines', 'customer', 'user'])->findOrFail($id);
@@ -75,6 +94,7 @@ class PortalOrderAdminController extends Controller
             'erp_url' => $o->erp_document_id ? url('/sales/' . $o->erp_document_id . '/edit') : null,
             'erp_invoice_numdoc' => $o->erp_invoice_numdoc, 'erp_invoice_id' => $o->erp_invoice_id,
             'modified' => (bool) $o->modified, 'vendor_message' => $o->vendor_message, 'orig_total_ttc' => $o->orig_total_ttc !== null ? (float) $o->orig_total_ttc : null,
+            'print' => $this->printInfo($o),
             'items' => $o->lines->map(function ($l) use ($stock) {
                 $st = (float) ($stock[$l->item_id] ?? 0);
                 return ['id' => $l->id, 'removed' => (bool) $l->removed, 'orig_qty' => $l->orig_qty, 'orig_unit_ht' => $l->orig_unit_ht !== null ? (float) $l->orig_unit_ht : null, 'tva_rate' => (float) $l->tva_rate, 'code' => $l->code, 'name' => $l->name, 'brand' => $l->brand, 'qty' => $l->qty, 'unit_ht' => (float) $l->unit_ht, 'list_ht' => (float) $l->list_ht,

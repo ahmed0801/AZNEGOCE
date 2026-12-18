@@ -278,10 +278,6 @@
                     </div>
                 </li>
 
-
-                {{-- Portail B2B : Commandes, Devis, Promotions, Pilotage, Marques vedettes --}}
-                @include('partials.portal_orders_menu')
-                
                 <!-- Paramètres -->
                 <li class="nav-item">
                     <a data-bs-toggle="collapse" href="#parametres" aria-expanded="false">
@@ -602,6 +598,7 @@
 .po-alert{border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:.9rem}.po-alert.r{background:#fbdcd9;color:#8f1d17}.po-alert.o{background:#fff3cd;color:#7a5600}.po-alert.i{background:#e7f1fe;color:#0b4fa8}
 .po-lines th,.po-lines td{padding:8px 10px;font-size:.88rem;border-top:1px solid #eef0f2;text-align:left}.po-lines .r{text-align:right;white-space:nowrap}
 .po-short{color:#b3261e;font-weight:600}
+.po-lines td.r input.form-control{display:inline-block;width:auto;margin-left:auto;text-align:right}.po-lines th:first-child,.po-lines td:first-child{width:40%;white-space:normal;word-break:break-word}.po-lines td.r .btn{min-width:34px}
 </style>
 
 <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
@@ -763,6 +760,7 @@
         h += '<div class="mt-3"><label class="small fw-bold">Note interne (invisible pour le client)</label><textarea id="poNote" class="form-control" rows="2" maxlength="1000">' + esc(o.internal_note || '') + '</textarea></div>';
         if (o.erp_error) h += '<div class="po-alert r mt-3"><b>Création dans l\'ERP impossible :</b> ' + esc(o.erp_error) + ' <button class="btn btn-sm btn-light ms-2" id="poRetry">Réessayer</button></div>';
         if (o.erp_numdoc) h += '<div class="po-alert i mt-3"><b>ERP :</b> commande vente <a href="' + esc(o.erp_url) + '" target="_blank"><b>' + esc(o.erp_numdoc) + '</b></a>' + (o.erp_invoice_numdoc ? ' · facture <b>' + esc(o.erp_invoice_numdoc) + '</b> générée automatiquement' : (o.status === 'refused' || o.status === 'cancelled' ? '' : ' (brouillon) : convertissez-la en bon de livraison ou en facture depuis la liste des commandes de vente.')) + '</div>';
+        if (o.print) h += '<div class="po-alert ' + (o.print.state === 'fail' ? 'r' : (o.print.state === 'ok' ? 'i' : 'o')) + ' mt-3"><i class="fas fa-print me-1"></i>' + esc(o.print.text) + '</div>';
         if (o.status === 'validated') h += '<div class="po-alert i mt-3">Validée' + (o.validated_at ? ' le ' + esc(o.validated_at) : '') + (o.auto ? ' automatiquement' : '') + '.</div>';
         $('poDetail').innerHTML = h; recalc();
         var f = '';
