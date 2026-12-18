@@ -78,5 +78,6 @@
 
   {{-- Scripts additionnels injectables --}}
   @stack('scripts')
+  @include('portal._session_guard')
 </body>
 </html>
