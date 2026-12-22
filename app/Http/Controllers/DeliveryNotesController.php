@@ -29,7 +29,7 @@ class DeliveryNotesController extends Controller
 
     public function list(Request $request)
 {
-    $query = DeliveryNote::with(['customer', 'salesOrder', 'lines.item', 'vehicle'])
+    $query = DeliveryNote::with(['customer', 'salesOrder', 'lines.item', 'vehicle', 'salesReturns'])
         ->orderBy('delivery_notes.updated_at', 'desc');
 
     // Filtre client
@@ -105,13 +105,24 @@ if ($request->filled('search_vehicle')) {
 
     $deliveryNotes = $query->paginate(50)->withQueryString();
 
+    // facture liée à chaque BL facturé (lien d'impression direct)
+    $invoiceByBl = [];
+    try {
+        $ids = $deliveryNotes->pluck('id')->all();
+        if ($ids) {
+            foreach (DB::table('invoice_lines as il')->join('invoices as i', 'i.id', '=', 'il.invoice_id')->whereIn('il.delivery_note_id', $ids)->select('il.delivery_note_id', 'i.id', 'i.numdoc')->get() as $r) {
+                if (!isset($invoiceByBl[$r->delivery_note_id])) $invoiceByBl[$r->delivery_note_id] = ['id' => $r->id, 'numdoc' => $r->numdoc];
+            }
+        }
+    } catch (\Throwable $e) { }
+
     $customers = Customer::orderBy('name')->get();
     $vendeurs = User::where('role', 'vendeur')
         ->orderBy('name')
         ->pluck('name')
         ->unique();
 
-    return view('delivery_notes.list', compact('deliveryNotes', 'customers', 'vendeurs'));
+    return view('delivery_notes.list', compact('deliveryNotes', 'customers', 'vendeurs', 'invoiceByBl'));
 }
 
 

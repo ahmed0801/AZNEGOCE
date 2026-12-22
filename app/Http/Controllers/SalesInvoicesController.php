@@ -42,7 +42,7 @@ class SalesInvoicesController extends Controller
 {
     public function invoicesList(Request $request)
     {
-        $query = Invoice::with(['customer', 'lines.item', 'deliveryNotes', 'salesReturns','vehicle','creditNotes' ])
+        $query = Invoice::with(['customer', 'lines.item', 'deliveryNotes.lines.supplier', 'salesReturns','vehicle','creditNotes', 'payments'])
             ->orderBy('updated_at', 'desc');
 
         if ($request->filled('customer_id')) {
@@ -114,8 +114,9 @@ if ($request->filled('search_article')) {
 
 
 
-        $invoices = $query->paginate(50);
+        $invoices = $query->paginate(50)->withQueryString();
         $customers = Customer::orderBy('name')->get();
+        $payModes = \App\Models\PaymentMode::where('type', 'encaissement')->orderBy('name')->pluck('name')->all();
 
 
         // On récupère aussi la liste des vendeurs uniques pour le select
@@ -125,7 +126,7 @@ if ($request->filled('search_article')) {
         ->unique();
 
 
-        return view('salesinvoices.index', compact('invoices', 'customers','vendeurs'));
+        return view('salesinvoices.index', compact('invoices', 'customers', 'vendeurs', 'payModes'));
     }
 
     public function createDirectInvoice($deliveryNoteId)

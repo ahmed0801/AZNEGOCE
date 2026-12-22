@@ -577,189 +577,115 @@
 
 
                                                                                                     <!-- Pagination avec conservation des filtres -->
+@php
+    $qToday = now()->format('Y-m-d');
+    $qKeep = request()->except(['page', 'status', 'facture_status', 'date_from', 'date_to', 'action']);
+    $qOn = function ($f) use ($qToday) {
+        $df = request('date_from'); $dt = request('date_to'); $st = request('status'); $fs = request('facture_status');
+        switch ($f) {
+            case 'today': return $df === $qToday && $dt === $qToday && !$st && !$fs;
+            case 'toinvoice': return $st === 'expédié' && $fs === 'non_facture' && !$df && !$dt;
+            case 'progress': return $st === 'en_cours' && !$fs && !$df && !$dt;
+            default: return !$st && !$fs && !$df && !$dt;
+        }
+    };
+@endphp
+<div class="azv-quick">
+    <a class="azv-q-a {{ $qOn('all') ? 'on' : '' }}" href="{{ route('delivery_notes.list', $qKeep) }}"><i class="fas fa-list"></i> Tous</a>
+    <a class="azv-q-a {{ $qOn('today') ? 'on' : '' }}" href="{{ route('delivery_notes.list', array_merge($qKeep, ['date_from' => $qToday, 'date_to' => $qToday])) }}"><i class="fas fa-sun"></i> Aujourd'hui</a>
+    <a class="azv-q-a {{ $qOn('toinvoice') ? 'on' : '' }}" href="{{ route('delivery_notes.list', array_merge($qKeep, ['status' => 'expédié', 'facture_status' => 'non_facture'])) }}"><i class="fas fa-file-invoice-dollar"></i> À facturer</a>
+    <a class="azv-q-a {{ $qOn('progress') ? 'on' : '' }}" href="{{ route('delivery_notes.list', array_merge($qKeep, ['status' => 'en_cours'])) }}"><i class="fas fa-hourglass-half"></i> En cours</a>
+</div>
+@if($deliveryNotes->count() === 0)
+    <div class="azv-load" style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px"><i class="fas fa-search" style="font-size:1.6rem;margin-bottom:8px"></i><div><b>Aucun bon de livraison ne correspond.</b></div><div class="azv-muted">Modifiez les filtres ou cliquez sur « Réinitialiser ».</div></div>
+@endif
+
 <div class="d-flex justify-content-center mt-3">
     {{ $deliveryNotes->appends(request()->query())->links() }}
 </div>
 
 
                     @foreach ($deliveryNotes as $deliveryNote)
-                        <div class="card mb-4 shadow-sm border-0">
-                            <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                                <div>
-                                    <h6 class="mb-0">
-                <strong>BL N° : {{ $deliveryNote->numdoc }}</strong>
-                (&#x1F482;{{ $deliveryNote->numclient }} – {{ $deliveryNote->customer->name ?? 'Client inconnu' }})
-                <span class="text-muted small">- 📆{{ \Carbon\Carbon::parse($deliveryNote->delivery_date)->format('d/m/Y') }}</span>
-                <span class="badge badge-secondary ml-1" style="font-size:0.75em;">
-                    &#128338; créé le {{ $deliveryNote->created_at->format('d/m/Y H:i') }}
-                </span>
-                <a href="{{ config('services.tournee.url', 'http://127.0.0.1:8001') }}/suivi/{{ $deliveryNote->numdoc }}"
-                   target="_blank"
-                   class="btn btn-sm"
-                   title="Suivi tournée de ce BL"
-                   style="background:#dcfce7;border:1px solid #86efac;color:#166534;font-weight:600;border-radius:6px;">
-                    <i class="fas fa-truck-loading me-1"></i> Suivi
-                    <i class="fas fa-external-link-alt ms-1" style="font-size:0.65rem;opacity:0.7;"></i>
-                </a>
-            </h6>
-     
- <span class="badge bg-{{ $deliveryNote->status === 'en_cours' ? 'warning' : ($deliveryNote->status === 'expédié' ? 'success' : 'danger') }}">
-                                           BL {{ ucfirst($deliveryNote->status) }}
-  </span>  
-
-  <span class="badge rounded-pill text-bg-secondary">Total  TTC : {{ number_format($deliveryNote->total_ttc, 2, ',', ' ') }} €</span> 
-
-  <span class="badge bg-{{ $deliveryNote->status_livraison === 'non_livré' ? 'warning' : ($deliveryNote->status_livraison === 'livré' ? 'success' : 'danger') }}">
-                                           {{ ucfirst($deliveryNote->status_livraison) }}
-                                        </span> 
-
-                                                                      <span class="badge bg-info">@if($deliveryNote->salesOrder) CMD: {{ $deliveryNote->salesOrder->numdoc ?? '-' }} 
-                                                                         @endif</span>
-
-     <span class="badge rounded-pill text-bg-light"><i class="fas fa-user-tie"></i> Vendeur :  {{ $deliveryNote->vendeur}}</span>
-
-
-
-
-                                                                                              <span class="text-muted small">
-                                     @if($deliveryNote->invoiced)
-                            ☑Facturé
-                            @endif
-                            @if($deliveryNote->salesReturns()->exists())
-                                ↪︎ {{ count($deliveryNote->salesReturns) }} Retour(s) associé(s)
-                            @endif
-
-                           
-
-                        </span>
-
-
+                    @php
+                        $st = $deliveryNote->status;
+                        $isProg = $st === 'en_cours'; $isShip = $st === 'expédié'; $isCancel = $st === 'annulé';
+                        $isInv = (bool) $deliveryNote->invoiced;
+                        $isLiv = $deliveryNote->status_livraison === 'livré';
+                        $invLink = isset($invoiceByBl[$deliveryNote->id]) ? $invoiceByBl[$deliveryNote->id] : null;
+                        $nbRet = $deliveryNote->salesReturns->count();
+                        $veh = $deliveryNote->vehicle;
+                        $accent = $isCancel ? '#dc2626' : ($isProg ? '#f59e0b' : ($isInv ? '#16a34a' : '#1d4ed8'));
+                        $who = $deliveryNote->numdoc . ' · ' . ($deliveryNote->customer->name ?? '');
+                    @endphp
+                    <div class="card mb-3 azv-card" id="azv-card-{{ $deliveryNote->id }}" style="border-left:4px solid {{ $accent }}">
+                        <div class="azv-head">
+                            <div class="azv-info">
+                                <div class="azv-line1">
+                                    <span class="azv-num">{{ $deliveryNote->numdoc }}</span>
+                                    <span class="azv-cust">{{ $deliveryNote->customer->name ?? 'Client inconnu' }}</span>
+                                    <span class="azv-muted">{{ $deliveryNote->numclient }}</span>
+                                    <span class="azv-date"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($deliveryNote->delivery_date)->format('d/m/Y') }}@if($deliveryNote->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $deliveryNote->created_at->format('H:i') }}</span>@endif</span>
                                 </div>
-                                <div class="btn-group">
-                                    <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $deliveryNote->id }})">
-                                        ➕ Détails
-                                    </button>
-                                    
-                                    <a href="{{ route('delivery_notes.export_single', $deliveryNote->id) }}" class="btn btn-xs btn-outline-success">
-                                        EXCEL <i class="fas fa-file-excel"></i>
-                                    </a>
-                                    <a href="{{ route('delivery_notes.print_single', $deliveryNote->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                                        PDF <i class="fas fa-print"></i>
-                                    </a>
-
-                                    @if($deliveryNote->status === 'en_cours' && $deliveryNote->status_livraison === 'non_livré')
-    <form action="{{ route('delivery_notes.validate', $deliveryNote->id) }}"
-          method="POST"
-          class="d-inline"
-          onsubmit="return confirm('Valider cette expédition ?')">
-        @csrf
-        <button type="submit" class="btn btn-xs btn-outline-success">
-            ✅ Valider l'exp.
-        </button>
-    </form>
-@endif
-
-
-
-                                    <div class="btn-group">
-                                        <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
-                                            <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                                        </button>
-                                        <div class="dropdown-menu">
-
-                                                                                 <a class="dropdown-item" href="#" data-toggle="modal" data-target="#sendEmailModal{{ $deliveryNote->id }}">
-        <i class="fas fa-envelope text-success"></i> Envoyer par mail
-</a>
-
-
-                                            @if($deliveryNote->status === 'en_cours')
-                                                <a class="dropdown-item" href="{{ route('delivery_notes.edit', $deliveryNote->id) }}">
-                                                    <i class="fas fa-edit"></i> Modifier
-                                                </a>
-                                                <form action="{{ route('delivery_notes.validate', $deliveryNote->id) }}" method="POST" onsubmit="return confirm('Valider cette expédition ?')" class="d-inline">
-                                                    @csrf
-                                                    @method('POST')
-                                                    <button type="submit" class="dropdown-item">
-                                                        <i class="fas fa-check"></i> Valider l'expédition
-                                                    </button>
-                                                </form>
-
-
-
-                                                <form action="{{ route('delivery_notes.cancel', $deliveryNote->id) }}" method="POST" onsubmit="return confirm('Annuler cette expédition ?')" class="d-inline">
-                                                    @csrf
-                                                    @method('PUT')
-                                                    <button type="submit" class="dropdown-item">
-                                                        <i class="fas fa-times"></i> Annuler l'expédition
-                                                    </button>
-                                                </form>
-                                            @endif
-
-                                            @if($deliveryNote->status_livraison === 'non_livré')
-                                                                                            <form action="{{ route('delivery_notes.ship', $deliveryNote->id) }}" method="POST" onsubmit="return confirm('Valider cette expédition ?')" class="d-inline">
-                                                    @csrf
-                                                    @method('POST')
-                                                    <button type="submit" class="dropdown-item">
-                                                        <i class="fas fa-check"></i> Confirmer la livraison
-                                                    </button>
-                                                </form>
-                                                @endif
-
-
-                                                @if($deliveryNote->status === 'expédié' || $deliveryNote->status_livraison === 'livré')
-                                        <a class="dropdown-item" href="{{ route('delivery_notes.salesreturns.create', $deliveryNote->id) }}">
-                                        <i class="fas fa-undo"></i> Créer un retour
-                                    </a>
-
-
-@endif
-
-
-
-
-
-@if($deliveryNote->status === 'expédié')
-                                                 <a class="dropdown-item" href="#" data-toggle="modal" data-target="#commentModal" 
-                                                   onclick="setCommentForm('{{ route('delivery_notes.shipping_note', $deliveryNote->id) }}', {{ $deliveryNote->id }})">
-                                                    <i class="fas fa-truck"></i> Bordereau d'envoi
-                                                </a>
-                                           
-                                            
-
-                                @if($deliveryNote->salesReturns()->exists())
-                                    @foreach($deliveryNote->salesReturns as $return)
-                                        <a class="dropdown-item" href="{{ route('delivery_notes.salesreturns.show', $return->id) }}">
-                                            <i class="fas fa-eye"></i> Retour #{{ $return->numdoc }} ({{ ucfirst($return->type) }})
-                                        </a>
-                                    @endforeach
-                                @endif
-
-                                 @endif
-                                 
-                                @if(!$deliveryNote->invoiced)
-                                                    <a class="dropdown-item" href="{{ route('salesinvoices.create_direct', $deliveryNote->id) }}">
-                                                        <i class="fas fa-file-invoice"></i> Créer facture directe
-                                                    </a>
-                                                @endif
-
-                                                @if($deliveryNote->invoiced)
-        <form action="{{ route('delivery_notes.mark_uninvoiced', $deliveryNote->id) }}" 
-              method="POST" 
-              class="d-inline">
-            @csrf
-            <button type="submit" class="dropdown-item text-danger">
-                <i class="fas fa-undo"></i> Marquer comme non facturé
-            </button>
-        </form>
-    @endif
-
-
-                                        </div>
-                                    </div>
-
-                                    
+                                <div class="azv-chips">
+                                    @if($isProg)<span class="azv-chip azv-amber"><i class="fas fa-hourglass-half"></i> En cours</span>
+                                    @elseif($isShip)<span class="azv-chip azv-green"><i class="fas fa-truck"></i> Expédié</span>
+                                    @else<span class="azv-chip azv-red"><i class="fas fa-ban"></i> {{ ucfirst($st) }}</span>@endif
+                                    @if(!$isCancel)
+                                        @if($isLiv)<span class="azv-chip azv-green"><i class="fas fa-check-double"></i> Livré</span>@else<span class="azv-chip azv-outline"><i class="fas fa-dolly"></i> À livrer</span>@endif
+                                        @if($isInv)
+                                            @if($invLink)<a class="azv-chip azv-green" style="text-decoration:none" href="{{ route('salesinvoices.print', $invLink['id']) }}" target="_blank" title="Imprimer la facture"><i class="fas fa-file-invoice-dollar"></i> Facturé · {{ $invLink['numdoc'] }}</a>
+                                            @else<span class="azv-chip azv-green"><i class="fas fa-file-invoice-dollar"></i> Facturé</span>@endif
+                                        @elseif($isShip)<span class="azv-chip azv-amber"><i class="fas fa-file-invoice-dollar"></i> À facturer</span>@endif
+                                    @endif
+                                    @if($deliveryNote->salesOrder)<span class="azv-chip azv-blue" title="Commande de vente liée"><i class="fas fa-shopping-cart"></i> {{ $deliveryNote->salesOrder->numdoc ?? '-' }}</span>@endif
+                                    @if($nbRet)<span class="azv-chip azv-red"><i class="fas fa-undo"></i> {{ $nbRet }} retour{{ $nbRet > 1 ? 's' : '' }}</span>@endif
+                                    @if($veh && ($veh->license_plate || $veh->brand_name))<span class="azv-veh" title="Véhicule lié au BL"><i class="fas fa-car-side"></i> {{ trim($veh->license_plate) }}@if(trim($veh->brand_name . ' ' . $veh->model_name) !== '' && strcasecmp(trim($veh->brand_name . ' ' . $veh->model_name), trim($veh->license_plate)) !== 0) <span class="azv-veh-m">· {{ trim($veh->brand_name . ' ' . $veh->model_name) }}</span> @endif</span> @endif
+                                    @if($deliveryNote->vendeur)<span class="azv-chip azv-outline"><i class="fas fa-user-tie"></i> {{ $deliveryNote->vendeur }}</span>@endif
                                 </div>
                             </div>
+
+                            <div class="azv-accent-wrap">
+                                <div class="azv-total"><small>Total TTC</small><b>{{ number_format($deliveryNote->total_ttc, 2, ',', ' ') }} €</b></div>
+                                <div class="azv-actions">
+                                    @if($isProg)
+                                        <a href="#" class="azv-btn azv-primary" data-azv-post="{{ route('delivery_notes.validate', $deliveryNote->id) }}" data-method="POST" data-icon="fa-check" data-tone="blue" data-title="Valider l'expédition ?" data-who="{{ $who }}" data-text="Le bon de livraison passera à « Expédié » et ne pourra plus être modifié." data-btn="Valider l'expédition"><i class="fas fa-check"></i> Valider l'expédition</a>
+                                    @elseif($isShip && !$isInv)
+                                        <a class="azv-btn azv-warn" href="{{ route('salesinvoices.create_direct', $deliveryNote->id) }}"><i class="fas fa-file-invoice-dollar"></i> Facturer</a>
+                                    @endif
+                                    <a class="azv-btn {{ ($isInv || $isCancel) ? 'azv-primary' : 'azv-icon' }}" href="{{ route('delivery_notes.print_single', $deliveryNote->id) }}" target="_blank" title="Imprimer le BL (PDF)"><i class="fas fa-print"></i>{!! ($isInv || $isCancel) ? ' Imprimer' : '' !!}</a>
+                                    <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $deliveryNote->id }})"><i class="fas fa-list"></i> Détails</button>
+                                    <div class="azv-dd">
+                                        <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                        <div class="azv-menu azv-menu-right">
+                                            <a href="{{ route('delivery_notes.print_single', $deliveryNote->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Bon de livraison PDF</a>
+                                            <a href="{{ route('delivery_notes.export_single', $deliveryNote->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                            <a href="#" data-toggle="modal" data-target="#sendEmailModal{{ $deliveryNote->id }}"><i class="fas fa-envelope"></i> Envoyer par mail</a>
+                                            @if($isShip)<a href="#" data-toggle="modal" data-target="#commentModal" onclick="setCommentForm('{{ route('delivery_notes.shipping_note', $deliveryNote->id) }}', {{ $deliveryNote->id }})"><i class="fas fa-shipping-fast"></i> Bordereau d'envoi</a>@endif
+                                        </div>
+                                    </div>
+                                    <div class="azv-dd">
+                                        <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                        <div class="azv-menu azv-menu-right">
+                                            @if($isProg)<a href="{{ route('delivery_notes.edit', $deliveryNote->id) }}"><i class="fas fa-edit"></i> Modifier le BL</a>@endif
+                                            @if(!$isCancel && $deliveryNote->status_livraison === 'non_livré')
+                                                <a href="#" data-azv-post="{{ route('delivery_notes.ship', $deliveryNote->id) }}" data-method="POST" data-icon="fa-check-double" data-tone="green" data-title="Confirmer la livraison ?" data-who="{{ $who }}" data-text="Le bon de livraison sera marqué « Livré »." data-btn="Confirmer la livraison"><i class="fas fa-check-double"></i> Confirmer la livraison</a>
+                                            @endif
+                                            @if(!$isCancel && ($isShip || $isLiv))<a href="{{ route('delivery_notes.salesreturns.create', $deliveryNote->id) }}"><i class="fas fa-undo"></i> Créer un retour</a>@endif
+                                            @foreach($deliveryNote->salesReturns as $return)<a href="{{ route('delivery_notes.salesreturns.show', $return->id) }}"><i class="fas fa-eye"></i> Retour {{ $return->numdoc }} ({{ ucfirst($return->type) }})</a>@endforeach
+                                            <a href="{{ config('services.tournee.url', 'http://127.0.0.1:8001') }}/suivi/{{ $deliveryNote->numdoc }}" target="_blank"><i class="fas fa-route"></i> Suivi tournée</a>
+                                            @if($isProg)
+                                                <div class="azv-sep"></div>
+                                                <a href="#" class="azv-danger" data-azv-post="{{ route('delivery_notes.cancel', $deliveryNote->id) }}" data-method="PUT" data-icon="fa-ban" data-tone="red" data-title="Annuler ce bon de livraison ?" data-who="{{ $who }}" data-text="Le stock sorti est remis en magasin. Cette action est définitive." data-btn="Annuler le BL"><i class="fas fa-ban"></i> Annuler le BL</a>
+                                            @endif
+                                            @if($isInv)
+                                                <div class="azv-sep"></div>
+                                                <a href="#" class="azv-danger" data-azv-post="{{ route('delivery_notes.mark_uninvoiced', $deliveryNote->id) }}" data-method="POST" data-icon="fa-undo" data-tone="red" data-title="Marquer ce BL comme non facturé ?" data-who="{{ $who }}" data-text="À utiliser seulement si la facture a été supprimée. Sinon le BL pourrait être facturé une deuxième fois." data-btn="Marquer non facturé"><i class="fas fa-undo"></i> Marquer non facturé</a>
+                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
                             <div id="lines-{{ $deliveryNote->id }}" class="card-body d-none bg-light">
                              <h6 class="fw-bold mb-3"><i class="fa fa-solid fa-car"></i> : {{ $deliveryNote->vehicle ? ($deliveryNote->vehicle->license_plate . ' (' . $deliveryNote->vehicle->brand_name . ' ' . $deliveryNote->vehicle->model_name . ')') : '-' }}</h6>
@@ -1876,5 +1802,7 @@ document.addEventListener('change', function(e) {
 
 
 
+    <script>window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}};</script>
+    @include('partials.azv_ui')
 </body>
 </html>
