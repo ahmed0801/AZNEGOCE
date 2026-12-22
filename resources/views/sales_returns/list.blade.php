@@ -452,6 +452,8 @@
                     
                 
 
+                @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+                @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
                 <div class="lh-bar">
     <h4 class="lh-title"><i class="fas fa-undo text-danger"></i> Retours de vente</h4>
     <div class="lh-btns">
@@ -490,6 +492,11 @@
         </select>
     </div>
 
+    <div class="lh-field lh-narrow">
+        <i class="fas fa-hashtag lh-ico"></i>
+        <input type="text" name="numdoc" class="form-control" placeholder="N° retour" value="{{ request('numdoc') }}">
+    </div>
+
     <div class="lh-field">
         <select name="delivery_note_id" class="form-select select2-filter">
             <option value="">Bons de livraison (Tous)</option>
@@ -504,6 +511,14 @@
             <option value="">Type (Tous)</option>
             <option value="total" {{ request('type') == 'total' ? 'selected' : '' }}>Total</option>
             <option value="partiel" {{ request('type') == 'partiel' ? 'selected' : '' }}>Partiel</option>
+        </select>
+    </div>
+
+    <div class="lh-field lh-narrow">
+        <select name="invoiced" class="form-select select2-filter">
+            <option value="">Facturation (Tous)</option>
+            <option value="0" {{ request('invoiced') === '0' ? 'selected' : '' }}>Non facturé</option>
+            <option value="1" {{ request('invoiced') === '1' ? 'selected' : '' }}>Facturé</option>
         </select>
     </div>
 
@@ -525,56 +540,78 @@
 
 
 
-                                                                                                                        <!-- Pagination avec conservation des filtres -->
+@php
+    $qToday = now()->format('Y-m-d');
+    $qKeep = request()->except(['page', 'date_from', 'date_to', 'invoiced']);
+    $df = request('date_from'); $dt = request('date_to'); $iv = request('invoiced');
+    $qAll = !$df && !$dt && ($iv === null || $iv === '');
+    $qT = $df === $qToday && $dt === $qToday && ($iv === null || $iv === '');
+    $qNI = $iv === '0' && !$df && !$dt;
+@endphp
+<div class="azv-quick">
+    <a class="azv-q-a {{ $qAll ? 'on' : '' }}" href="{{ route('delivery_notes.salesreturns.list', $qKeep) }}"><i class="fas fa-list"></i> Tous</a>
+    <a class="azv-q-a {{ $qT ? 'on' : '' }}" href="{{ route('delivery_notes.salesreturns.list', array_merge($qKeep, ['date_from' => $qToday, 'date_to' => $qToday])) }}"><i class="fas fa-sun"></i> Aujourd'hui</a>
+    <a class="azv-q-a {{ $qNI ? 'on' : '' }}" href="{{ route('delivery_notes.salesreturns.list', array_merge($qKeep, ['invoiced' => '0'])) }}"><i class="fas fa-hourglass-half"></i> Non facturés</a>
+</div>
+@if($returns->count() === 0)
+    <div class="azv-load" style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px"><i class="fas fa-search" style="font-size:1.6rem;margin-bottom:8px"></i><div><b>Aucun retour ne correspond.</b></div><div class="azv-muted">Modifiez les filtres ou cliquez sur « Réinitialiser ».</div></div>
+@endif
+<!-- Pagination avec conservation des filtres -->
 <div class="d-flex justify-content-center mt-3">
     {{ $returns->appends(request()->query())->links() }}
 </div>
 
 
                     @foreach($returns as $return)
-                        <div class="card mb-4 shadow-sm border-0">
-                            <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                                <div>
-                                    <h6 class="mb-0">
-                                        <strong>Retour N° : {{ $return->numdoc }}</strong> –
-                                        Client : {{ $return->customer->name ?? 'Inconnu' }}
-                                        <span class="text-muted small">({{ \Carbon\Carbon::parse($return->return_date)->format('d/m/Y') }})</span>
-                                    </h6>
-                                    <span class="badge bg-primary">{{ ucfirst($return->type) }}</span>
-                                    <span class="badge bg-info">BL: {{ $return->deliveryNote->numdoc ?? '-' }}</span>
-                                    @if($return->invoiced)
-                                        <span class="badge bg-success">Facturé</span>
-                                    @endif
+                        @php
+                            $isInv = (bool) $return->invoiced;
+                            $isTot = $return->type === 'total';
+                            $nbL = $return->lines->count();
+                            $accent = $isInv ? '#16a34a' : '#dc2626';
+                        @endphp
+                        <div class="card mb-3 azv-card" id="azv-card-{{ $return->id }}" style="border-left:4px solid {{ $accent }}">
+                            <div class="azv-head">
+                                <div class="azv-info">
+                                    <div class="azv-line1">
+                                        <span class="azv-num">{{ $return->numdoc }}</span>
+                                        <span class="azv-cust">{{ $return->customer->name ?? 'Client inconnu' }}</span>
+                                        <span class="azv-date"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($return->return_date)->format('d/m/Y') }}@if($return->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $return->created_at->format('H:i') }}</span>@endif</span>
+                                    </div>
+                                    <div class="azv-chips">
+                                        <span class="azv-chip {{ $isTot ? 'azv-red' : 'azv-amber' }}"><i class="fas fa-undo"></i> Retour {{ $isTot ? 'total' : 'partiel' }}</span>
+                                        @if($isInv)<span class="azv-chip azv-green"><i class="fas fa-file-invoice-dollar"></i> Facturé</span>@else<span class="azv-chip azv-outline"><i class="fas fa-hourglass-half"></i> Non facturé</span>@endif
+                                        @if($return->deliveryNote)<span class="azv-bl"><i class="fas fa-truck-loading"></i> <a class="azv-bl-n" href="{{ route('delivery_notes.print_single', $return->deliveryNote->id) }}" target="_blank" title="Imprimer le BL d'origine">{{ $return->deliveryNote->numdoc }}</a></span>@else<span class="azv-chip azv-outline"><i class="fas fa-unlink"></i> Retour libre</span>@endif
+                                        <span class="azv-chip azv-outline"><i class="fas fa-list-ul"></i> {{ $nbL }} ligne{{ $nbL > 1 ? 's' : '' }}</span>
+                                        @if($return->vendeur)<span class="azv-chip azv-outline"><i class="fas fa-user-tie"></i> {{ $return->vendeur }}</span>@endif
+                                    </div>
                                 </div>
-                                <div class="btn-group">
-                                    <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $return->id }})">
-                                        ➕ Détails
-                                    </button>
 
-                                    <a href="{{ route('delivery_notes.salesreturns.export_single', $return->id) }}" class="btn btn-sm btn-outline-success">
-                                        EXCEL <i class="fas fa-file-excel"></i>
-                                    </a>
-                                    <a href="{{ route('delivery_notes.salesreturns.print_single', $return->id) }}" class="btn btn-sm btn-outline-primary" target="_blank">
-                                        PDF <i class="fas fa-print"></i>
-                                    </a>
-
-                                    <div class="btn-group">
-                                <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split"
-                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                                </button>
-                                <div class="dropdown-menu">
-                                    <a class="dropdown-item" href="{{ route('delivery_notes.salesreturns.show', $return->id) }}">
-                                        <i class="fas fa-eye"></i> Voir détails
-                                    </a>
+                                <div class="azv-accent-wrap">
+                                    <div class="azv-total"><small>Total TTC</small><b class="azv-red-t">- {{ number_format(abs($return->total_ttc), 2, ',', ' ') }} €</b></div>
+                                    <div class="azv-actions">
+                                        <a class="azv-btn azv-primary" href="{{ route('delivery_notes.salesreturns.print_single', $return->id) }}" target="_blank" title="Imprimer le retour (PDF)"><i class="fas fa-print"></i> Imprimer</a>
+                                        <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $return->id }})"><i class="fas fa-list"></i> Détails</button>
+                                        <div class="azv-dd">
+                                            <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                            <div class="azv-menu azv-menu-right">
+                                                <a href="{{ route('delivery_notes.salesreturns.print_single', $return->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Retour PDF</a>
+                                                <a href="{{ route('delivery_notes.salesreturns.export_single', $return->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                            </div>
+                                        </div>
+                                        <div class="azv-dd">
+                                            <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                            <div class="azv-menu azv-menu-right">
+                                                <a href="{{ route('delivery_notes.salesreturns.show', $return->id) }}"><i class="fas fa-eye"></i> Voir la fiche du retour</a>
+                                                @if(!$isInv)<a href="{{ route('delivery_notes.returns.edit', $return->id) }}"><i class="fas fa-edit"></i> Modifier le retour</a>@endif
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
-
-                                </div>
-                            </div>
                             <div id="lines-{{ $return->id }}" class="card-body d-none bg-light">
                                 <h6 class="fw-bold mb-3">🧾 Lignes du retour</h6>
+                                @if($return->notes)<p class="text-muted"><i class="far fa-sticky-note"></i> Note : {{ $return->notes }}</p>@endif
                                 <table class="table table-sm table-bordered table-striped align-middle">
                                     <thead class="table-light text-center">
                                         <tr>
@@ -673,5 +710,7 @@
             section.classList.toggle('d-none');
         }
     </script>
+    <script>window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}};</script>
+    @include('partials.azv_ui')
 </body>
 </html>

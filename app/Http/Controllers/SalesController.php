@@ -144,7 +144,7 @@ if ($request->filled('numdoc')) {
 
    public function devislist(Request $request)
 {
-    $query = SalesOrder::with(['customer', 'lines.item', 'deliveryNote'])
+    $query = SalesOrder::with(['customer', 'lines.item', 'vehicle'])
             ->where('numdoc', 'like', 'D%') // uniquement les devis
             ->orderBy('updated_at', 'desc');
 
@@ -219,7 +219,7 @@ if ($request->filled('numdoc')) {
         ->pluck('name')
         ->unique();
 
-    $sales = $query->paginate(50); // 50 par page, ultra rapide
+    $sales = $query->paginate(50)->withQueryString();
     $customers = Customer::orderBy('name')->get();
 
     return view('sales.devislist', compact('sales', 'customers', 'vendeurs'));

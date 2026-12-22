@@ -481,6 +481,11 @@
     </div>
 
     <div class="lh-field lh-narrow">
+        <i class="fas fa-hashtag lh-ico"></i>
+        <input type="text" name="numdoc" class="form-control" placeholder="N° avoir" value="{{ request('numdoc') }}">
+    </div>
+
+    <div class="lh-field lh-narrow">
         <select name="status" class="form-select select2-filter">
             <option value="">Statut (Tous)</option>
             <option value="brouillon" {{ request('status') == 'brouillon' ? 'selected' : '' }}>Brouillon</option>
@@ -515,82 +520,89 @@
 
 
 
-                                            <!-- Pagination avec conservation des filtres -->
+@php
+    $qToday = now()->format('Y-m-d');
+    $qKeep = request()->except(['page', 'status', 'paid', 'date_from', 'date_to', 'action']);
+    $df = request('date_from'); $dt = request('date_to'); $st = request('status'); $pd = request('paid');
+    $qNoPd = ($pd === null || $pd === '');
+    $qAll = !$df && !$dt && !$st && $qNoPd;
+    $qT = $df === $qToday && $dt === $qToday && !$st && $qNoPd;
+    $qU = $st === 'validée' && $pd === '0' && !$df && !$dt;
+    $qD = $st === 'brouillon' && $qNoPd && !$df && !$dt;
+@endphp
+<div class="azv-quick">
+    <a class="azv-q-a {{ $qAll ? 'on' : '' }}" href="{{ route('salesnotes.list', $qKeep) }}"><i class="fas fa-list"></i> Tous</a>
+    <a class="azv-q-a {{ $qT ? 'on' : '' }}" href="{{ route('salesnotes.list', array_merge($qKeep, ['date_from' => $qToday, 'date_to' => $qToday])) }}"><i class="fas fa-sun"></i> Aujourd'hui</a>
+    <a class="azv-q-a {{ $qU ? 'on' : '' }}" href="{{ route('salesnotes.list', array_merge($qKeep, ['status' => 'validée', 'paid' => '0'])) }}"><i class="fas fa-hourglass-half"></i> À régler</a>
+    <a class="azv-q-a {{ $qD ? 'on' : '' }}" href="{{ route('salesnotes.list', array_merge($qKeep, ['status' => 'brouillon'])) }}"><i class="fas fa-pencil-alt"></i> Brouillons</a>
+</div>
+@if($notes->count() === 0)
+    <div class="azv-load" style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px"><i class="fas fa-search" style="font-size:1.6rem;margin-bottom:8px"></i><div><b>Aucun avoir ne correspond.</b></div><div class="azv-muted">Modifiez les filtres ou cliquez sur « Réinitialiser ».</div></div>
+@endif
+<!-- Pagination avec conservation des filtres -->
 <div class="d-flex justify-content-center mt-3">
     {{ $notes->appends(request()->query())->links() }}
 </div>
 
 
                         @foreach ($notes as $note)
-                            <div class="card mb-4 shadow-sm border-0">
-                                <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                                    <div>
-                                        <h6 class="mb-0">
-                                            <strong>Avoir N° : {{ $note->numdoc }}</strong> –
-                                            &#x1F482;{{ $note->customer->name ?? 'N/A' }}
-                                            <span class="text-muted small">({{ $note->customer->code ?? 'N/A' }})</span>
-                                            <span class="text-muted small">- 📆{{ \Carbon\Carbon::parse($note->note_date)->format('d/m/Y') }}</span>
-                                        </h6>
-                                        @if($note->status === 'brouillon')
-                                            <span class="badge bg-secondary">{{ ucfirst($note->status) }}</span>
-                                        @else
-                                            <span class="badge bg-success">{{ ucfirst($note->status) }}</span>
-                                        @endif
-
-                                        @if($note->status != 'brouillon')
-                                            @if($note->paid)
-                                                <span class="badge bg-success">Payé</span>
-                                            @else
-                                                <span class="badge bg-danger">Non payé ({{ number_format($note->getRemainingBalanceAttribute(), 2, ',', ' ') }} €)</span>
-                                            @endif
-                                        @endif
-
-
-                                        <span class="text-muted small">&#8594; type: {{ ucfirst($note->type ?? 'N/A') }}</span>
-                                        @if($note->sales_invoice_id)
-                                            <span class="text-muted small">Facture: {{ $note->salesInvoice->numdoc ?? 'N/A' }}</span>
-                                        @elseif($note->sales_return_id)
-                                            <span class="text-muted small">Retour: {{ $note->salesReturn->numdoc ?? 'N/A' }}</span>
-                                        @endif
-                                    </div>
-                                    <div class="btn-group">
-                                        <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $note->id }})">
-                                            ➕ Détails
-                                        </button>
-
-                                        <a href="{{ route('salesnotes.export_single', $note->id) }}" class="btn btn-xs btn-outline-success">
-                                            EXCEL <i class="fas fa-file-excel"></i>
-                                        </a>
-                                        <a href="{{ route('salesnotes.print_single', $note->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                                            PDF <i class="fas fa-print"></i>
-                                        </a>
-
-                                        <div class="btn-group">
-                                            <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                                <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                                            </button>
-                                            <div class="dropdown-menu">
-                                        @if($note->status === 'brouillon')
-                                                    <a class="dropdown-item" href="{{ route('salesnotes.edit', $note->id) }}">
-                                                        <i class="fas fa-edit"></i> Modifier
-                                                    </a>
-                                                @endif
-
-
-                                                @if($note->status === 'validée' && !$note->paid)
-                                                    <a class="dropdown-item" href="#" data-toggle="modal" data-target="#makePaymentModal{{ $note->id }}">
-                                                        <i class="fas fa-credit-card"></i> Faire un règlement
-                                                    </a>
-                                                    
-                                                @endif
-
-
-
-                                              
-                                            </div>
+                            @php
+                                $isDraft = $note->status === 'brouillon';
+                                $isPaid = (bool) $note->paid;
+                                $rest = round(abs((float) $note->getRemainingBalanceAttribute()), 2);
+                                $accent = $isDraft ? '#94a3b8' : ($isPaid ? '#16a34a' : '#f59e0b');
+                                $srcInv = $note->sales_invoice_id ? $note->salesInvoice : null;
+                                $srcRet = $note->sales_return_id ? $note->salesReturn : null;
+                            @endphp
+                            <div class="card mb-3 azv-card" id="azv-card-{{ $note->id }}" style="border-left:4px solid {{ $accent }}">
+                                <div class="azv-head">
+                                    <div class="azv-info">
+                                        <div class="azv-line1">
+                                            <span class="azv-num">{{ $note->numdoc }}</span>
+                                            <span class="azv-cust">{{ $note->customer->name ?? 'N/A' }}</span>
+                                            <span class="azv-muted">{{ $note->customer->code ?? '' }}</span>
+                                            <span class="azv-date"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($note->note_date)->format('d/m/Y') }}@if($note->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $note->created_at->format('H:i') }}</span>@endif</span>
                                         </div>
+                                        <div class="azv-chips">
+                                            @if($isDraft)<span class="azv-chip azv-gray">Brouillon</span>@else<span class="azv-chip azv-green">Validé</span>@endif
+                                            @if(!$isDraft)
+                                                @if($isPaid)<span class="azv-chip azv-green"><i class="fas fa-check-circle"></i> Réglé</span>
+                                                @else<span class="azv-chip azv-amber"><i class="fas fa-hourglass-half"></i> À régler · {{ number_format($rest, 2, ',', ' ') }} €</span>@endif
+                                            @endif
+                                            @if($srcInv)<span class="azv-bl"><i class="fas fa-file-invoice-dollar"></i> Facture <a class="azv-bl-n" href="{{ route('salesinvoices.print', $srcInv->id) }}" target="_blank" title="Imprimer la facture d'origine">{{ $srcInv->numdoc }}</a></span>
+                                            @elseif($srcRet)<span class="azv-bl"><i class="fas fa-undo"></i> Retour <a class="azv-bl-n" href="{{ route('delivery_notes.salesreturns.show', $srcRet->id) }}" title="Voir le retour d'origine">{{ $srcRet->numdoc }}</a></span>
+                                            @else<span class="azv-chip azv-outline"><i class="fas fa-unlink"></i> Avoir libre</span>@endif
+                                        </div>
+                                    </div>
 
-
+                                    <div class="azv-accent-wrap">
+                                        <div class="azv-total"><small>Total TTC</small><b class="azv-red-t">- {{ number_format(abs($note->total_ttc), 2, ',', ' ') }} €</b></div>
+                                        <div class="azv-actions">
+                                            @if($isDraft)
+                                                <a class="azv-btn azv-primary" href="{{ route('salesnotes.edit', $note->id) }}"><i class="fas fa-edit"></i> Modifier / valider</a>
+                                            @elseif(!$isPaid)
+                                                <button type="button" class="azv-btn azv-cash" data-azv-pay="{{ $note->id }}" data-numdoc="{{ $note->numdoc }}" data-customer="{{ $note->customer->name ?? '' }}" data-total="{{ number_format(abs($note->total_ttc), 2, '.', '') }}" data-rest="{{ number_format($rest, 2, '.', '') }}"><i class="fas fa-hand-holding-usd"></i> Régler</button>
+                                            @endif
+                                            <a class="azv-btn {{ (!$isDraft && $isPaid) ? 'azv-primary' : 'azv-icon' }}" href="{{ route('salesnotes.print_single', $note->id) }}" target="_blank" title="Imprimer l'avoir (PDF)"><i class="fas fa-print"></i>{!! (!$isDraft && $isPaid) ? ' Imprimer' : '' !!}</a>
+                                            <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $note->id }})"><i class="fas fa-list"></i> Détails</button>
+                                            <div class="azv-dd">
+                                                <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                                <div class="azv-menu azv-menu-right">
+                                                    <a href="{{ route('salesnotes.print_single', $note->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Avoir PDF</a>
+                                                    <a href="{{ route('salesnotes.export_single', $note->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                                </div>
+                                            </div>
+                                            @if($isDraft || $srcInv || $srcRet)
+                                                <div class="azv-dd">
+                                                    <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                                    <div class="azv-menu azv-menu-right">
+                                                        @if($isDraft)<a href="{{ route('salesnotes.edit', $note->id) }}"><i class="fas fa-edit"></i> Modifier l'avoir</a>@endif
+                                                        @if($srcInv)<a href="{{ route('salesinvoices.print', $srcInv->id) }}" target="_blank"><i class="fas fa-file-invoice-dollar"></i> Facture {{ $srcInv->numdoc }}</a>@endif
+                                                        @if($srcRet)<a href="{{ route('delivery_notes.salesreturns.show', $srcRet->id) }}"><i class="fas fa-undo"></i> Retour {{ $srcRet->numdoc }}</a>@endif
+                                                    </div>
+                                                </div>
+                                            @endif
+                                        </div>
                                     </div>
                                 </div>
 
@@ -630,75 +642,6 @@
                                     </div>
                                 </div>
                             </div>
-
-
-
-
-
-                            <!-- Make Payment Modal -->
-                                @if($note->status === 'validée' && !$note->paid)
-                                    <div class="modal fade" id="makePaymentModal{{ $note->id }}" tabindex="-1" aria-labelledby="makePaymentModalLabel{{ $note->id }}" aria-hidden="true">
-                                        <div class="modal-dialog">
-                                            <div class="modal-content">
-                                                <div class="modal-header">
-                                                    <h5 class="modal-title" id="makePaymentModalLabel{{ $note->id }}">Faire un règlement pour {{ $note->numdoc }}</h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                </div>
-                                                <form action="{{ route('salesnotes.make_payment', $note->id) }}" method="POST" class="payment-form">
-                                                    @csrf
-                                                    <div class="modal-body">
-                                                        <div class="mb-3">
-                                                            <label for="amount{{ $note->id }}" class="form-label">Montant (€)</label>
-                                                            <input type="number" step="0.01" class="form-control" id="amount{{ $note->id }}" name="amount"  required>
-                                                            <small>Reste à payer : {{ number_format($note->getRemainingBalanceAttribute(), 2, ',', ' ') }} €</small>
-                                                                <!-- Bouton Lettrer -->
-    <button 
-        type="button" 
-        class="btn btn-outline-danger btn-sm"
-        onclick="document.getElementById('amount{{ $note->id }}').value = '{{ abs($note->getRemainingBalanceAttribute()) }}'"
-    >
-        Lettrer
-    </button>
-                                                        </div>
-
-                                                        
-
-                                                        <div class="mb-3">
-                                                            <label for="payment_date{{ $note->id }}" class="form-label">Date de paiement</label>
-                                                            <input type="date" class="form-control" id="payment_date{{ $note->id }}" name="payment_date" value="{{ now()->format('Y-m-d') }}" required>
-                                                        </div>
-                                                        <div class="mb-3">
-                                                            <label for="payment_mode{{ $note->id }}" class="form-label">Mode de paiement</label>
-                                                            <select class="form-control" id="payment_mode{{ $note->id }}" name="payment_mode" required>
-                                                            <option value="">Sélectionner le mode de paiement</option>
-                                                                @foreach(\App\Models\PaymentMode::where('type', 'décaissement')->get() as $mode)
-                                                                    <option value="{{ $mode->name }}">{{ $mode->name }}</option>
-                                                                @endforeach
-                                                            </select>
-                                                        </div>
-                                                        <div class="mb-3">
-                                                            <label for="reference{{ $note->id }}" class="form-label">Référence (optionnel)</label>
-                                                            <input type="text" class="form-control" id="reference{{ $note->id }}" name="reference">
-                                                        </div>
-                                                        <div class="mb-3">
-                                                            <label for="notes{{ $note->id }}" class="form-label">Notes (optionnel)</label>
-                                                            <textarea class="form-control" id="notes{{ $note->id }}" name="notes"></textarea>
-                                                        </div>
-                                                        <input type="hidden" name="form_id" value="payment_form_{{ $note->id }}">
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                                                        <button type="submit" class="btn btn-primary payment-submit-btn">Enregistrer</button>
-                                                    </div>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </div>
-                                @endif
-
-
-
-
 
                         @endforeach
                     </div>
@@ -751,30 +694,6 @@ $('.lh-filters select.select2-filter').each(function () {
         language: { noResults: function () { return 'Aucun résultat trouvé'; } }
     });
 });
-
-        // Prevent double form submission
-        $('.payment-form').on('submit', function (e) {
-            const form = $(this);
-            const submitButton = form.find('.payment-submit-btn');
-            const formId = form.find('input[name="form_id"]').val();
-            
-            // Check if form was already submitted
-            if (sessionStorage.getItem(formId)) {
-                e.preventDefault();
-                alert('Ce formulaire a déjà été soumis. Veuillez attendre ou rafraîchir la page.');
-                return;
-            }
-
-            // Mark form as submitted
-            sessionStorage.setItem(formId, 'submitted');
-            submitButton.prop('disabled', true).text('En cours...');
-
-            // Re-enable button and clear session storage after 5 seconds
-            setTimeout(() => {
-                submitButton.prop('disabled', false).text('Enregistrer');
-                sessionStorage.removeItem(formId);
-            }, 5000);
-        });
     });
 
     function toggleLines(id) {
@@ -782,5 +701,54 @@ $('.lh-filters select.select2-filter').each(function () {
         section.classList.toggle('d-none');
     }
 </script>
+    <script>
+    window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}, payUrl: {!! json_encode(route('salesnotes.make_payment', ['id' => 0], false)) !!}, modes: {!! json_encode($payModes) !!}, today: {!! json_encode(now()->format('Y-m-d')) !!}};
+    </script>
+    @include('partials.azv_ui')
+    <script>
+    /* ───────── Règlement rapide d'un avoir ───────── */
+    (function () {
+        var A = window.AZVC, C = window.AZV_CFG;
+        function fmt(n) { return (Math.round(n * 100) / 100).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+        function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
+        function openPay(b) {
+            var id = b.getAttribute('data-azv-pay'), rest = num(b.getAttribute('data-rest')), restRaw = b.getAttribute('data-rest');
+            var last = ''; try { last = localStorage.getItem('azv_notemode') || ''; } catch (e) {}
+            var m = A.modal('azv-sm');
+            var modes = (C.modes || []).map(function (n, i) {
+                return '<label class="azv-mchip"><input type="radio" name="azvMode" value="' + A.esc(n) + '"' + (n === last ? ' checked' : '') + '><span>' + A.esc(n) + '</span></label>';
+            }).join('') || '<span class="azv-muted">Aucun mode de paiement « décaissement » n\'est configuré.</span>';
+            m.el.innerHTML =
+              '<div class="azv-mh"><div class="azv-mic azv-mic-green"><i class="fas fa-hand-holding-usd"></i></div><div><div class="azv-mt">Régler l\'avoir · ' + A.esc(b.getAttribute('data-numdoc')) + '</div><div class="azv-ms">' + A.esc(b.getAttribute('data-customer')) + '</div></div><button class="azv-x" data-azv-close aria-label="Fermer">&times;</button></div>' +
+              '<div class="azv-mb"><div id="azvPayErr"></div>' +
+                '<div class="azv-rest"><span>Total avoir <b>' + fmt(num(b.getAttribute('data-total'))) + ' €</b></span><span>Reste à régler <b>' + fmt(rest) + ' €</b></span></div>' +
+                '<div class="azv-fld"><label for="azvAmt">Montant réglé (€)</label><input type="text" inputmode="decimal" id="azvAmt" class="azv-pay-amt" value="' + fmt(rest).replace(/\s/g, '').replace(/\u202f/g, '') + '" autocomplete="off"><div style="margin-top:6px"><button type="button" class="azv-link" id="azvAll">Solder l\'avoir (' + fmt(rest) + ' €)</button></div></div>' +
+                '<div class="azv-fld"><label>Mode de règlement</label><div class="azv-modes2">' + modes + '</div></div>' +
+                '<div class="azv-row2"><div class="azv-fld"><label for="azvDate">Date</label><input type="date" id="azvDate" value="' + A.esc(C.today) + '"></div><div class="azv-fld"><label for="azvRef">Référence</label><input type="text" id="azvRef" maxlength="255"></div></div>' +
+                '<div class="azv-fld" style="margin-bottom:0"><label for="azvNote">Note (facultatif)</label><textarea id="azvNote" rows="2"></textarea></div>' +
+              '</div>' +
+              '<div class="azv-mf"><button class="azv-btn azv-ghost" data-azv-close>Annuler</button><button class="azv-btn azv-green-btn" id="azvPayGo"><i class="fas fa-check"></i> Enregistrer le règlement</button></div>';
+            var box = m.el, amt = box.querySelector('#azvAmt');
+            amt.focus(); amt.select();
+            box.querySelector('#azvAll').addEventListener('click', function () { amt.value = fmt(rest).replace(/\s/g, '').replace(/\u202f/g, ''); amt.focus(); });
+            function err(t) { box.querySelector('#azvPayErr').innerHTML = '<div class="azv-alert azv-a-err"><i class="fas fa-times-circle"></i><div>' + A.esc(t) + '</div></div>'; }
+            function go() {
+                if (m.busy) return;
+                var v = num(amt.value), sel = box.querySelector('input[name=azvMode]:checked');
+                if (v <= 0) { err('Saisissez un montant supérieur à 0.'); amt.focus(); return; }
+                if (v > rest + 0.005) { err('Le montant dépasse le reste à régler (' + fmt(rest) + ' €).'); amt.focus(); return; }
+                if (!sel) { err('Choisissez un mode de règlement.'); return; }
+                m.busy = true; box.querySelectorAll('.azv-mf .azv-btn').forEach(function (x) { x.disabled = true; });
+                box.querySelector('#azvPayGo').innerHTML = '<span class="azv-spin"></span> Enregistrement…';
+                try { localStorage.setItem('azv_notemode', sel.value); } catch (e) {}
+                var amount = Math.abs(v - rest) < 0.005 ? restRaw : v.toFixed(2);
+                A.postForm(C.payUrl.replace(/\/0(?=\/|$)/, '/' + id), 'POST', {amount: amount, payment_date: box.querySelector('#azvDate').value, payment_mode: sel.value, reference: box.querySelector('#azvRef').value, notes: box.querySelector('#azvNote').value});
+            }
+            box.querySelector('#azvPayGo').addEventListener('click', go);
+            amt.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+        }
+        document.addEventListener('click', function (e) { var b = e.target.closest('[data-azv-pay]'); if (b) { e.preventDefault(); openPay(b); } });
+    })();
+    </script>
 </body>
 </html>

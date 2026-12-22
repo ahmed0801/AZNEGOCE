@@ -49,29 +49,11 @@
         .qa.q-main{--q:#2563eb;background:linear-gradient(135deg,#2563eb,#1e40af);border-color:transparent;color:#fff}
         .qa.q-main .qi{background:rgba(255,255,255,.2);box-shadow:none}
         .qa.q-main .qt small{color:rgba(255,255,255,.8)}
-        .qa.q-orange{--q:#f59e0b}.qa.q-green{--q:#10b981}.qa.q-violet{--q:#8b5cf6}.qa.q-red{--q:#ef4444}.qa.q-news{--q:#f59e0b;background:#fffbeb;border-color:#fcd34d}
+        .qa.q-orange{--q:#f59e0b}.qa.q-green{--q:#10b981}.qa.q-violet{--q:#8b5cf6}.qa.q-red{--q:#ef4444}
         .qa .pulse{position:relative}
         .qa .pulse::after{content:"";position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#ef4444;border:2px solid #fff;animation:qpulse 1.6s infinite}
         @keyframes qpulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}70%{box-shadow:0 0 0 8px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
         @media (max-width:576px){.qa{flex:1 1 100%}}
-
-        /* annonce temporaire */
-        .news-card{position:relative;background:linear-gradient(135deg,#0f2b5b,#1d4ed8 60%,#3b82f6);color:#fff;border-radius:16px;padding:1.1rem 1.25rem;margin-bottom:1.25rem;box-shadow:0 10px 30px rgba(29,78,216,.28);overflow:hidden}
-        .news-card::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.07)}
-        .news-head{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;position:relative;z-index:1}
-        .news-head .badge-new{background:#fbbf24;color:#451a03;font-weight:800;font-size:.7rem;letter-spacing:.6px;padding:.3rem .6rem;border-radius:999px}
-        .news-head h5{margin:0;color:#fff;font-weight:700;font-size:1.05rem}
-        .news-head .until{font-size:.75rem;opacity:.8}
-        .news-head .news-actions{margin-left:auto;display:flex;gap:.4rem}
-        .news-actions button{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:8px;height:32px;padding:0 .75rem;font-size:.78rem;font-weight:600;cursor:pointer}
-        .news-actions button:hover{background:rgba(255,255,255,.28)}
-        .news-body{position:relative;z-index:1;margin-top:1rem}
-        .news-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.75rem}
-        .news-item{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:.8rem .9rem}
-        .news-item h6{color:#fff;font-weight:700;font-size:.88rem;margin:0 0 .45rem;display:flex;align-items:center;gap:.5rem}
-        .news-item h6 i{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.18);display:inline-flex;align-items:center;justify-content:center;font-size:.75rem}
-        .news-item ul{margin:0;padding-left:1.05rem;font-size:.8rem;line-height:1.55;opacity:.95}
-        .news-note{margin-top:.8rem;background:rgba(251,191,36,.18);border:1px solid rgba(251,191,36,.5);border-radius:10px;padding:.55rem .8rem;font-size:.8rem}
 
         /* KPI */
         .kpi{position:relative;background:#fff;border-radius:16px;padding:1rem 1.1rem;box-shadow:0 2px 10px rgba(17,24,39,.06);border:1px solid #eef0f5;display:flex;align-items:center;gap:.9rem;height:100%;transition:transform .15s,box-shadow .15s;text-decoration:none!important;color:inherit}
@@ -94,6 +76,53 @@
         .table.align-items-center tbody tr:hover{background:#f8fafc}
         .card-round .badge{border-radius:999px;padding:.35em .7em;font-weight:700;font-size:.7rem}
         @media (max-width:576px){.dash-btns .btn{flex:1 1 45%}}
+        /* ── Dashboard v2 ── */
+        .dash-refresh{color:#9ca3af;margin-left:4px}.dash-refresh:hover{color:#2563eb}
+        .dash-sec{margin-bottom:1.25rem}
+        .dash-sec h5{font-weight:800;margin:0 0 .6rem;display:flex;align-items:center;gap:.5rem;font-size:1rem}
+        .dash-sec h5 i{color:#f59e0b}.dash-ok{font-size:.78rem;font-weight:700;color:#15803d;background:#dcfce7;border-radius:999px;padding:.15rem .65rem}
+        .td-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.7rem}
+        .td{display:flex;align-items:center;gap:.75rem;background:#fff;border:1px solid #e9edf5;border-radius:14px;padding:.7rem .85rem;text-decoration:none!important;color:#111827;transition:transform .15s,box-shadow .15s}
+        .td:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(17,24,39,.09)}
+        .td .td-ico{flex:0 0 40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:#94a3b8;font-size:1rem}
+        .td .td-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+        .td .td-txt b{font-size:1.45rem;font-weight:800}.td .td-txt span{font-size:.78rem;color:#64748b;font-weight:600}.td .td-txt small{font-size:.74rem;color:#92400e;font-weight:700}
+        .td.td-off{opacity:.6}.td.td-off .td-txt b{color:#94a3b8}
+        .td-amber{border-color:#fcd34d;background:#fffbeb}.td-amber .td-ico{background:#fef3c7;color:#d97706}
+        .td-blue{border-color:#bfdbfe;background:#f5f9ff}.td-blue .td-ico{background:#dbeafe;color:#2563eb}
+        .td-violet{border-color:#ddd6fe;background:#faf7ff}.td-violet .td-ico{background:#ede9fe;color:#7c3aed}
+        .td-red{border-color:#fecaca;background:#fff7f7}.td-red .td-ico{background:#fee2e2;color:#dc2626}
+        .td-gray{border-color:#e2e8f0}.td-gray .td-ico{background:#e2e8f0;color:#475569}
+        .kpi .k-sub{font-size:.74rem;color:#6b7280;margin-top:2px}
+        .dl{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:0 7px;font-weight:700;font-size:.72rem}
+        .dl.up{background:#dcfce7;color:#166534}.dl.down{background:#fee2e2;color:#991b1b}
+        .pills{display:inline-flex;gap:4px;background:#f1f5f9;border-radius:999px;padding:3px}
+        .pills a{padding:3px 12px;border-radius:999px;font-size:.78rem;font-weight:700;color:#475569;text-decoration:none}
+        .pills a.on{background:#2563eb;color:#fff}
+        .debt-top{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:.9rem}
+        .debt-top>div{background:#f8fafc;border-radius:12px;padding:.65rem .8rem}
+        .debt-top small{display:block;font-size:.72rem;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+        .debt-top b{display:block;font-size:1.3rem;font-weight:800;line-height:1.25}.debt-top span{font-size:.76rem;color:#64748b}
+        .debt-top .late{background:#fef2f2}.debt-top .late b{color:#dc2626}.debt-top .okk b{color:#16a34a}
+        .dash-sub{font-size:.72rem;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.4px;margin:.4rem 0 .35rem}
+        .brow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:.45rem 0;border-bottom:1px solid #f1f3f8;text-decoration:none!important;color:inherit}
+        .brow:last-child{border-bottom:0}a.brow:hover{background:#f8fafc}
+        .brow .bn{font-weight:700;font-size:.85rem;color:#111827;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .brow .bn small{display:block;font-weight:500;font-size:.73rem;color:#64748b;white-space:normal}
+        .brow .bv{font-weight:800;font-size:.88rem;text-align:right;white-space:nowrap}
+        .brow .bb{grid-column:1/-1;height:5px;border-radius:5px;background:#eef2f7;overflow:hidden}.brow .bb i{display:block;height:100%;border-radius:5px}
+        .rrow{display:flex;align-items:center;gap:.7rem;padding:.55rem 0;border-bottom:1px solid #f1f3f8;text-decoration:none!important;color:inherit}
+        .rrow:last-child{border-bottom:0}.rrow:hover{background:#f8fafc}
+        .rrow .rn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}.rrow .rn b{font-size:.86rem}.rrow .rn small{font-size:.74rem;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .rrow .rv{font-weight:800;font-size:.86rem;white-space:nowrap}
+        .chip{border-radius:999px;padding:.15rem .6rem;font-size:.7rem;font-weight:700;white-space:nowrap}
+        .c-gray{background:#eef1f5;color:#475569}.c-green{background:#dcfce7;color:#166534}.c-amber{background:#fef3c7;color:#92400e}.c-red{background:#fee2e2;color:#991b1b}.c-blue{background:#dbeafe;color:#1e40af}
+        .td-quiet{margin-top:.7rem;font-size:.8rem;color:#94a3b8}.td-quiet i{color:#22c55e;margin-right:4px}.td-quiet a{color:#64748b;text-decoration:none}.td-quiet a:hover{color:#2563eb;text-decoration:underline}
+        .kpi .spark{margin-left:auto;flex:0 0 64px;width:64px;height:22px;opacity:.9}@media (max-width:1399px){.kpi .spark{display:none}}
+        .kpi .k-val.neg{color:#dc2626}
+        .ag-bar{display:flex;height:12px;border-radius:8px;overflow:hidden;background:#eef2f7;gap:2px;margin-bottom:.45rem}.ag-bar i{display:block;height:100%}
+        .ag-leg{display:flex;flex-wrap:wrap;gap:.25rem .9rem;font-size:.74rem;color:#64748b;margin-bottom:.4rem}.ag-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}.ag-leg b{color:#111827}
+        .dash-empty{padding:1.2rem .5rem;text-align:center;color:#94a3b8;font-size:.85rem}.dash-empty i{color:#22c55e;margin-right:4px}
     </style>
 </head>
 <body>
@@ -564,10 +593,50 @@
             @else
 
 
+                    @php
+                        $S = $stats;
+                        $sales = isset($S['sales']) ? $S['sales'] : [];
+                        $debt = isset($S['debt']) ? $S['debt'] : ['n' => 0, 'rest' => 0, 'late_n' => 0, 'late_rest' => 0, 'top' => []];
+                        $cash = isset($S['cash']) ? $S['cash'] : ['total' => 0, 'n' => 0, 'modes' => []];
+                        $margin = isset($S['margin']) ? $S['margin'] : null;
+                        $todo = isset($S['todo']) ? $S['todo'] : [];
+                        $period = isset($S['period']) ? $S['period'] : 30;
+                        $eur = function ($v) { return number_format((float) $v, 2, ',', ' ') . ' €'; };
+                        $spark = function ($vals, $color) {
+                            $vals = array_values($vals); $n = count($vals);
+                            if ($n < 2) { return ''; }
+                            $min = min($vals); $max = max($vals); $rng = ($max - $min) ?: 1; $pts = [];
+                            foreach ($vals as $i => $v) { $pts[] = round($i / ($n - 1) * 88 + 1, 1) . ',' . round(28 - (($v - $min) / $rng) * 26, 1); }
+                            return '<svg class="spark" viewBox="0 0 90 30" width="90" height="30" aria-hidden="true"><polyline fill="none" stroke="' . $color . '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' . implode(' ', $pts) . '"/></svg>';
+                        };
+                        $delta = function ($cur, $prev) {
+                            if (!$prev || abs($prev) < 0.005) { return null; }
+                            return round((($cur - $prev) / abs($prev)) * 100);
+                        };
+                        $dn = isset($todo['dn']) ? $todo['dn'] : ['prog' => 0, 'toinv_n' => 0, 'toinv_ttc' => 0];
+                        $ord = isset($todo['orders']) ? $todo['orders'] : ['devis' => 0, 'drafts' => 0];
+                        $tiles = [
+                            ['BL à facturer', $dn['toinv_n'], 'fa-file-invoice-dollar', 'amber', route('delivery_notes.list', ['status' => 'expédié', 'facture_status' => 'non_facture']), $dn['toinv_n'] > 0 ? 'view_sales' : null, $dn['toinv_ttc']],
+                            ['BL en cours à valider', $dn['prog'], 'fa-hourglass-half', 'blue', route('delivery_notes.list', ['status' => 'en_cours']), null, null],
+                            ['Commandes portail', isset($todo['portal_orders']) ? $todo['portal_orders'] : 0, 'fa-globe', 'violet', route('b2b.orders'), null, null],
+                            ['Demandes de devis portail', isset($todo['portal_quotes']) ? $todo['portal_quotes'] : 0, 'fa-comments', 'violet', route('b2b.quotes'), null, null],
+                            ['Devis à traiter', $ord['devis'], 'fa-file-alt', 'blue', route('sales.devislist'), null, null],
+                            ['Commandes en brouillon', $ord['drafts'], 'fa-shopping-cart', 'gray', route('sales.list', ['status' => 'brouillon']), null, null],
+                            ['Factures brouillon', isset($todo['draft_invoices']) ? $todo['draft_invoices'] : 0, 'fa-pen', 'gray', route('salesinvoices.index', ['status' => 'brouillon']), null, null],
+                            ['Retours non facturés', isset($todo['returns']) ? $todo['returns'] : 0, 'fa-undo', 'red', route('delivery_notes.salesreturns.list', ['invoiced' => '0']), null, null],
+                            ['Avoirs à régler', isset($todo['notes']) ? $todo['notes'] : 0, 'fa-hand-holding-usd', 'red', route('salesnotes.list', ['status' => 'validée', 'paid' => '0']), null, null],
+                        ];
+                        // les tuiles qui demandent une action passent devant, les tuiles à zéro suivent (ordre d'origine conservé)
+                        $tilesOn = []; $tilesOff = [];
+                        foreach ($tiles as $t) { if ($t[1] > 0) { $tilesOn[] = $t; } else { $tilesOff[] = $t; } }
+                        $nbTodo = count($tilesOn);
+                        $tiles = array_merge($tilesOn, $tilesOff);
+                    @endphp
+
                     <div class="dash-hero">
                         <div>
                             <h3>Tableau de bord</h3>
-                            <div class="sub"><span class="dt">{{ \Carbon\Carbon::now()->locale('fr')->isoFormat('dddd D MMMM YYYY') }}</span> · Aperçu général des ventes</div>
+                            <div class="sub"><span class="dt">{{ \Carbon\Carbon::now()->locale('fr')->isoFormat('dddd D MMMM YYYY') }}</span> · <a href="/customers" class="text-muted">{{ isset($S['new_customers']) ? $S['new_customers'] : 0 }} nouveau{{ (isset($S['new_customers']) && $S['new_customers'] > 1) ? 'x' : '' }} client{{ (isset($S['new_customers']) && $S['new_customers'] > 1) ? 's' : '' }} ce mois</a> · <span title="Les chiffres sont mis à jour toutes les minutes">actualisé à {{ isset($S['generated_at']) ? $S['generated_at'] : '—' }}</span> <a href="{{ route('dashboard', ['p' => $period, 'refresh' => 1]) }}" class="dash-refresh" title="Actualiser maintenant"><i class="fas fa-sync-alt"></i></a></div>
                         </div>
                         <div class="dash-btns">
                             <a href="/sales/delivery/create" class="qa q-main">
@@ -590,329 +659,235 @@
                                 <span class="qi"><i class="fas fa-question"></i></span>
                                 <span class="qt"><b>Retour ou avoir ?</b><small>Quel document choisir</small></span>
                             </button>
-                            @if(now()->lt(\Carbon\Carbon::create(2026, 10, 18, 0, 0, 0)))
-                            <button type="button" class="qa q-news" id="newsOpenBtn" style="display:none">
-                                <span class="qi pulse"><i class="fas fa-gift"></i></span>
-                                <span class="qt"><b>Nouveautés Ventes</b><small>Voir la mise à jour</small></span>
-                            </button>
-                            @endif
                         </div>
                     </div>
 
-                    {{-- ═══ ANNONCE TEMPORAIRE : mise à jour module Ventes — s'efface seule après le 17/10/2026 ═══ --}}
-                    @if(now()->lt(\Carbon\Carbon::create(2026, 10, 18, 0, 0, 0)))
-                    <div class="news-card" id="newsCard">
-                        <div class="news-head">
-                            <span class="badge-new">NOUVEAU</span>
-                            <h5>Mise à jour du module Ventes</h5>
-                            <span class="until">Disponible jusqu'au 17/10/2026</span>
-                            <div class="news-actions">
-                                <button type="button" id="newsToggle" data-bs-toggle="collapse" data-bs-target="#newsBody" aria-expanded="true"><i class="fas fa-chevron-up"></i> Réduire</button>
-                                <button type="button" id="newsClose" title="Ranger dans le bouton « Nouveautés Ventes »"><i class="fas fa-times"></i> Fermer</button>
-                            </div>
+                    {{-- ═══ À FAIRE MAINTENANT ═══ --}}
+                    <div class="dash-sec">
+                        <h5><i class="fas fa-bolt"></i> À faire maintenant
+                            @if($nbTodo === 0)<span class="dash-ok"><i class="fas fa-check-circle"></i> Tout est à jour</span>@endif
+                        </h5>
+                        <div class="td-grid">
+                            @foreach($tilesOn as $t)
+                                <a href="{{ $t[4] }}" class="td td-on td-{{ $t[3] }}">
+                                    <span class="td-ico"><i class="fas {{ $t[2] }}"></i></span>
+                                    <span class="td-txt">
+                                        <b>{{ number_format($t[1], 0, ',', ' ') }}</b>
+                                        <span>{{ $t[0] }}</span>
+                                        @if($t[5] && $t[1] > 0) @can('view_sales') <small>{{ $eur($t[6]) }}</small> @endcan @endif
+                                    </span>
+                                </a>
+                            @endforeach
                         </div>
-                        <div class="collapse show news-body" id="newsBody">
-                            <div class="news-grid">
-                                <div class="news-item">
-                                    <h6><i class="fas fa-cart-plus"></i> Nouvelle commande / BL direct</h6>
-                                    <ul>
-                                        <li>Filtres famille, sous-famille, marque, fournisseur et « en stock »</li>
-                                        <li>Recherche plus fiable, navigation ↑ ↓ puis Entrée avec la pièce sélectionnée bien visible</li>
-                                        <li>Brouillon automatique et confirmation avant chaque création</li>
-                                        <li>Protection contre le double envoi, date de commande visible</li>
-                                        <li>Prix d'achat, remise, net et marge directement dans la ligne</li>
-                                    </ul>
-                                </div>
-                                <div class="news-item">
-                                    <h6><i class="fas fa-edit"></i> Modification de commande</h6>
-                                    <ul>
-                                        <li>Mêmes améliorations que la création</li>
-                                        <li>Recalcul de la TVA et des remises si le client change</li>
-                                        <li>Désignations avec apostrophes correctement gérées</li>
-                                    </ul>
-                                </div>
-                                <div class="news-item">
-                                    <h6><i class="fas fa-file-invoice"></i> Avoirs et retours vente</h6>
-                                    <ul>
-                                        <li>Nouvelle page d'avoir : origine par boutons, quantité limitée à celle du document</li>
-                                        <li>Confirmation qui rappelle l'impact sur le solde et le stock</li>
-                                        <li>Retour total / partiel : « tout cocher », quantité maximale restante affichée</li>
-                                    </ul>
-                                </div>
-                                <div class="news-item">
-                                    <h6><i class="fas fa-boxes"></i> Articles et clients</h6>
-                                    <ul>
-                                        <li>Tableaux en pleine largeur, boutons avec libellés</li>
-                                        <li>Suppression bloquée si historique, stock ou documents</li>
-                                        <li>Stock : prix unitaire HT et TTC net après remise</li>
-                                        <li>Clients : filtres modernisés, liste clients recherchable dans les écritures</li>
-                                    </ul>
-                                </div>
-                            </div>
-                            <div class="news-note">
-                                <i class="fas fa-lightbulb"></i> <b>À retenir :</b> un article ou un client qui a déjà servi ne peut plus être supprimé. Utilisez plutôt « bloqué / inactif ». Une remarque ou un souci ? Signalez-le à l'équipe.
-                            </div>
-                        </div>
+                        @if(count($tilesOff) && count($tilesOn))
+                            <div class="td-quiet"><i class="fas fa-check-circle"></i> Rien à faire pour : @foreach($tilesOff as $t)<a href="{{ $t[4] }}">{{ $t[0] }}</a>@if(!$loop->last) · @endif @endforeach</div>
+                        @endif
                     </div>
-                    @endif
 
-                    <!-- Statistiques -->
+                    {{-- ═══ CHIFFRES DU JOUR / DU MOIS ═══ --}}
+                    @can('view_sales')
+                    @php
+                        $dToday = $delta(isset($sales['today']) ? $sales['today'] : 0, isset($sales['yesterday']) ? $sales['yesterday'] : 0);
+                        $dMonth = $delta(isset($sales['month']) ? $sales['month'] : 0, isset($sales['prev_month']) ? $sales['prev_month'] : 0);
+                    @endphp
                     <div class="row g-3">
                         <div class="col-sm-6 col-xl-3">
                             <div class="kpi k-blue">
                                 <div class="k-ico"><i class="fas fa-sun"></i></div>
                                 <div>
-                                    <div class="k-lab">CA aujourd’hui</div>
-                                    @can('view_sales')
-                                    <div class="k-val">{{ number_format($todayRevenue, 2, ',', ' ') }} <small>€</small></div>
-                                    @else <div class="k-val"><small>Non autorisé</small></div>
-                                    @endcan
+                                    <div class="k-lab">CA livré aujourd’hui</div>
+                                    <div class="k-val">{{ number_format(isset($sales['today']) ? $sales['today'] : 0, 2, ',', ' ') }} <small>€</small></div>
+                                    <div class="k-sub">@if($dToday !== null)<span class="dl {{ $dToday >= 0 ? 'up' : 'down' }}"><i class="fas fa-arrow-{{ $dToday >= 0 ? 'up' : 'down' }}"></i> {{ abs($dToday) }} %</span> vs hier ({{ $eur(isset($sales['yesterday']) ? $sales['yesterday'] : 0) }})@else hier : {{ $eur(isset($sales['yesterday']) ? $sales['yesterday'] : 0) }}@endif</div>
                                 </div>
+                                {!! $spark(array_slice(isset($sales['cur']) ? $sales['cur'] : [], -14), '#2563eb') !!}
                             </div>
                         </div>
                         <div class="col-sm-6 col-xl-3">
                             <div class="kpi k-green">
                                 <div class="k-ico"><i class="fas fa-calendar-alt"></i></div>
                                 <div>
-                                    <div class="k-lab">CA ce mois</div>
-                                    @can('view_sales')
-                                    <div class="k-val">{{ number_format($monthRevenue, 2, ',', ' ') }} <small>€</small></div>
-                                    @else <div class="k-val"><small>Non autorisé</small></div>
-                                    @endcan
+                                    <div class="k-lab">CA livré ce mois</div>
+                                    <div class="k-val">{{ number_format(isset($sales['month']) ? $sales['month'] : 0, 2, ',', ' ') }} <small>€</small></div>
+                                    <div class="k-sub">@if($dMonth !== null)<span class="dl {{ $dMonth >= 0 ? 'up' : 'down' }}"><i class="fas fa-arrow-{{ $dMonth >= 0 ? 'up' : 'down' }}"></i> {{ abs($dMonth) }} %</span> vs mois dernier à la même date @else mois dernier : {{ $eur(isset($sales['prev_month']) ? $sales['prev_month'] : 0) }}@endif</div>
+                                </div>
+                                {!! $spark(isset($sales['cur']) ? $sales['cur'] : [], '#16a34a') !!}
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-xl-3">
+                            <div class="kpi k-violet">
+                                <div class="k-ico"><i class="fas fa-percentage"></i></div>
+                                <div>
+                                    <div class="k-lab">Marge du mois</div>
+                                    @if($margin)
+                                        <div class="k-val {{ $margin['amount'] < 0 ? 'neg' : '' }}">{{ number_format($margin['amount'], 2, ',', ' ') }} <small>€</small></div>
+                                        <div class="k-sub">@if($margin['rate'] !== null)taux de marge <b class="{{ $margin['rate'] < 0 ? 'text-danger' : '' }}">{{ number_format($margin['rate'], 1, ',', ' ') }} %</b> · @endif lignes avec prix d’achat</div>
+                                    @else
+                                        <div class="k-val"><small>—</small></div>
+                                    @endif
                                 </div>
                             </div>
                         </div>
                         <div class="col-sm-6 col-xl-3">
-                            <a href="/planification-tournee" class="kpi k-amber">
-                                <div class="k-ico"><i class="fas fa-truck-loading"></i></div>
+                            <a href="{{ route('payments.index') }}" class="kpi k-amber">
+                                <div class="k-ico"><i class="fas fa-money-bill-wave"></i></div>
                                 <div>
-                                    <div class="k-lab">Livraisons en cours</div>
-                                    <div class="k-val">{{ $pendingDeliveries }}</div>
-                                </div>
-                            </a>
-                        </div>
-                        <div class="col-sm-6 col-xl-3">
-                            <a href="/customers" class="kpi k-violet">
-                                <div class="k-ico"><i class="fas fa-user-plus"></i></div>
-                                <div>
-                                    <div class="k-lab">Nouveaux clients</div>
-                                    <div class="k-val">{{ $newCustomers->count() }}</div>
+                                    <div class="k-lab">Encaissé aujourd’hui</div>
+                                    <div class="k-val">{{ number_format($cash['total'], 2, ',', ' ') }} <small>€</small></div>
+                                    <div class="k-sub">
+                                        @if(count($cash['modes']))
+                                            @foreach(array_slice($cash['modes'], 0, 3) as $m){{ $m['mode'] }} {{ number_format($m['total'], 0, ',', ' ') }} €@if(!$loop->last) · @endif @endforeach
+                                        @else aucun encaissement @endif
+                                    </div>
                                 </div>
                             </a>
                         </div>
                     </div>
 
-                    <!-- Graphiques -->
-                    <div class="row mt-4">
-                        <div class="col-md-8">
-                            <div class="card card-round">
+                    {{-- ═══ ARGENT À RÉCUPÉRER + GRAPHIQUE ═══ --}}
+                    <div class="row g-3 mt-1">
+                        <div class="col-lg-5">
+                            <div class="card card-round h-100">
                                 <div class="card-header">
                                     <div class="card-head-row">
-                                        <div class="card-title">Chiffre d’Affaires (30 derniers jours)</div>
-                                        <div class="card-tools">
-                                            <a href="/analytics" class="btn btn-label-success btn-round btn-sm me-2">
-                                                <span class="btn-label"><i class="fa fa-download"></i></span> Analytics
-                                            </a>
+                                        <div class="card-title">Argent à récupérer</div>
+                                        <div class="card-tools"><a href="{{ route('salesinvoices.index', ['status' => 'validée', 'paid' => '0']) }}" class="btn btn-label-primary btn-round btn-sm">Voir les factures</a></div>
+                                    </div>
+                                    <div class="card-category">Factures validées non soldées</div>
+                                </div>
+                                <div class="card-body pt-2">
+                                    <div class="debt-top">
+                                        <div><small>Reste à encaisser</small><b>{{ $eur($debt['rest']) }}</b><span>{{ $debt['n'] }} facture{{ $debt['n'] > 1 ? 's' : '' }}</span></div>
+                                        <div class="{{ $debt['late_n'] > 0 ? 'late' : 'okk' }}"><small>Dont en retard</small><b>{{ $eur($debt['late_rest']) }}</b><span>{{ $debt['late_n'] }} facture{{ $debt['late_n'] > 1 ? 's' : '' }}</span></div>
+                                    </div>
+                                    @php $ag = isset($S['aging']) ? $S['aging'] : null; $agTot = $ag ? array_sum($ag) : 0; @endphp
+                                    @if($ag && $agTot > 0.01)
+                                        @php
+                                            $agSeg = [['b0', 'Pas encore échu', '#22c55e'], ['b30', '1 à 30 j', '#f59e0b'], ['b60', '31 à 60 j', '#f97316'], ['b90', '61 à 90 j', '#ef4444'], ['b90p', 'Plus de 90 j', '#991b1b']];
+                                        @endphp
+                                        <div class="dash-sub">Ancienneté des créances</div>
+                                        <div class="ag-bar">
+                                            @foreach($agSeg as $g) @if($ag[$g[0]] > 0.01)<i style="width:{{ round($ag[$g[0]] / $agTot * 100, 2) }}%;background:{{ $g[2] }}" title="{{ $g[1] }} : {{ $eur($ag[$g[0]]) }}"></i>@endif @endforeach
                                         </div>
-                                    </div>
-                                    <div class="card-category">Bons de livraison Expédiés et en cours</div>
-                                </div>
-                                @can('view_sales')
-                                <div class="card-body">
-                                    <canvas id="chartCa"></canvas>
-                                    
-                                </div>
-                               @else  --- Non autorisé
-
-                                @endcan
-                            </div>
-                        </div>
-
-
-<!-- After the CA chart in the row mt-4 -->
-<div class="col-md-4">
-    <div class="card card-round">
-        <div class="card-header">
-            <div class="card-head-row card-tools-still-right">
-                <h4 class="card-title">Derniers factures</h4>
-                <div class="card-tools">
-                    <a href="/salesinvoices" class="btn btn-label-primary btn-round btn-sm">
-                        <span class="btn-label"><i class="fa fa-list"></i></span> Voir Tous
-                    </a>
-                </div>
-            </div>
-            <!-- <p class="card-category">Derniers 7 factures</p> -->
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table align-items-center mb-0">
-                    <thead class="thead-light">
-                        <tr>
-                            <th scope="col">Facture</th>
-                            <th scope="col" class="text-end">TTC (€)</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($recentInvoices as $invoice)
-                            <tr>
-                                <th scope="row">
-                                    <a href="{{ route('salesinvoices.edit', $invoice->id) }}">{{ $invoice->numdoc }}</a> - {{ $invoice->customer->name ?? 'N/A' }} <br> {{ $invoice->created_at }}
-                                </th>
-                                <td class="text-end">{{ number_format($invoice->total_ttc, 2, ',', ' ') }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</div>
-
-
-                        
-                    </div>
-
-                    <div class="row mt-4">
-                        <div class="col-md-8">
-                            <div class="card card-round">
-                                <div class="card-header">
-                                    <div class="card-head-row card-tools-still-right">
-                                        <h4 class="card-title">Top 5 Articles par Quantité Expédié</h4>
-                                        <div class="card-tools">
-                                            <a href="/articles" class="btn btn-label-info btn-round btn-sm">
-                                                <span class="btn-label"><i class="fa fa-download"></i></span> Aller a la Page Articles
-                                            </a>
+                                        <div class="ag-leg">
+                                            @foreach($agSeg as $g) @if($ag[$g[0]] > 0.01)<span><i style="background:{{ $g[2] }}"></i>{{ $g[1] }} <b>{{ $eur($ag[$g[0]]) }}</b></span>@endif @endforeach
                                         </div>
-                                    </div>
-                                    <p class="card-category">Articles les plus livrés (bons Expédiés et en cours)</p>
-                                </div>
-                                <div class="card-body">
-                                    <canvas id="topArticlesChart"></canvas>
-                                    
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="card card-round">
-                                <div class="card-header">
-                                    <div class="card-head-row">
-                                        <div class="card-title">Bons de Livraison par Statut</div>
-                                    </div>
-                                    <div class="card-category">Répartition</div>
-                                </div>
-                                <div class="card-body">
-                                    <canvas id="deliveriesByStatusChart"></canvas>
-                                   
-                                </div>
-                            </div>
-                        </div>
-
-
-                    </div>
-
-                    <div class="row mt-4">
-                        <div class="col-md-6">
-                            <div class="card card-round">
-                                <div class="card-header">
-                                    <div class="card-head-row card-tools-still-right">
-                                        <h4 class="card-title">Top 5 Clients par CA</h4>
-                                        <div class="card-tools">
-                                            <a href="{{ route('analytics') }}" class="btn btn-label-info btn-round btn-sm">
-                                                <span class="btn-label"><i class="fa fa-download"></i></span> Analyse Comportement Clients
+                                    @endif
+                                    @if(count($debt['top']))
+                                        <div class="dash-sub">Plus gros débiteurs</div>
+                                        @php $maxDebt = max(1, $debt['top'][0]['rest']); @endphp
+                                        @foreach($debt['top'] as $d)
+                                            <a class="brow" href="{{ route('salesinvoices.index', ['customer_id' => $d['id'], 'status' => 'validée', 'paid' => '0']) }}" title="Voir les factures de ce client">
+                                                <span class="bn">{{ $d['name'] }}<small>{{ $d['n'] }} facture{{ $d['n'] > 1 ? 's' : '' }}@if($d['late'] > 0) · <span class="text-danger">{{ $eur($d['late']) }} en retard</span>@endif</small></span>
+                                                <span class="bv">{{ $eur($d['rest']) }}</span>
+                                                <span class="bb"><i style="width:{{ round($d['rest'] / $maxDebt * 100) }}%;background:{{ $d['late'] > 0 ? '#ef4444' : '#f59e0b' }}"></i></span>
                                             </a>
-                                            
-                                        </div>
-                                    </div>
-                                    <p class="card-category">Clients avec le plus de CA (bons livrés et en cours)</p>
-                                </div>
-                                <div class="card-body">
-                                    <canvas id="topClientsChart"></canvas>
-                                  
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="card card-round">
-                                <div class="card-header">
-                                    <div class="card-head-row card-tools-still-right">
-                                        <h4 class="card-title">Historique Récent des Bons de Livraison</h4>
-                                        <div class="card-tools">
-                                            <a href="/delivery_notes/list" class="btn btn-label-primary btn-round btn-sm">
-                                                <span class="btn-label"><i class="fa fa-list"></i></span> Voir Tous
-                                            </a>
-                                        </div>
-                                    </div>
-                                    <p class="card-category">Derniers 7 bons de livraison</p>
-                                </div>
-                                <div class="card-body p-0">
-                                    <div class="table-responsive">
-                                        <table class="table align-items-center mb-0">
-                                            <thead class="thead-light">
-                                                <tr>
-                                                    <th scope="col">Numéro</th>
-                                                    <th scope="col" class="text-end">Date</th>
-                                                    <th scope="col" class="text-end">Client</th>
-                                                    <th scope="col" class="text-end">Montant (€)</th>
-                                                    <th scope="col" class="text-end">Statut</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach($recentDeliveries as $delivery)
-                                                    <tr>
-                                                        <th scope="row">
-                                                            <a href="{{ route('delivery_notes.edit', $delivery->id) }}">{{ $delivery->numdoc }}</a>
-                                                        </th>
-                                                        <td class="text-end">{{ $delivery->delivery_date ? $delivery->delivery_date->format('d/m/Y') : 'N/A' }}</td>
-                                                        <td class="text-end">{{ $delivery->customer->name }}</td>
-                                                        <td class="text-end">{{ number_format($delivery->total_ttc, 2, ',', ' ') }}</td>
-                                                        <td class="text-end">
-                                                            <span class="badge bg-{{ $delivery->status === 'en_cours' ? 'warning' : ($delivery->status === 'expédié' ? 'success' : 'danger') }}">
-                                                                {{ ucfirst($delivery->status) }}
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                @endforeach
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row mt-4">
-                        <div class="col-md-4">
-                            <div class="card card-round">
-                                <div class="card-body">
-                                    <div class="card-head-row card-tools-still-right">
-                                        <div class="card-title">Nouveaux Clients</div>
-                                        <div class="card-tools">
-                                            <a href="/customers" class="btn btn-icon btn-link btn-primary btn-xs">
-                                                <i class="fa fa-users"></i>
-                                            </a>
-                                        </div>
-                                    </div>
-                                    <div class="card-list py-4">
-                                        @foreach($newCustomers as $customer)
-                                            <div class="item-list">
-                                                <div class="avatar">
-                                                    <span class="avatar-title rounded-circle border border-white bg-primary">
-                                                        {{ substr($customer->name ?? 'N/A', 0, 1) }}
-                                                    </span>
-                                                </div>
-                                                <div class="info-user ms-3">
-                                                    <div class="username">{{ $customer->name ?? 'N/A' }}</div>
-                                                    <div class="status">{{ $customer->created_at->format('d/m/Y') }}</div>
-                                                </div>
-                                            </div>
                                         @endforeach
+                                    @else
+                                        <div class="dash-empty"><i class="fas fa-check-circle"></i> Aucune facture en attente de règlement.</div>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-7">
+                            <div class="card card-round h-100">
+                                <div class="card-header">
+                                    <div class="card-head-row">
+                                        <div class="card-title">Chiffre d’affaires livré</div>
+                                        <div class="card-tools">
+                                            <span class="pills">
+                                                @foreach([7 => '7 j', 30 => '30 j', 90 => '90 j'] as $pv => $pl)<a href="{{ route('dashboard', ['p' => $pv]) }}" class="{{ $period === $pv ? 'on' : '' }}">{{ $pl }}</a>@endforeach
+                                            </span>
+                                        </div>
                                     </div>
+                                    <div class="card-category">
+                                        {{ $period }} derniers jours : <b>{{ $eur(isset($sales['cur_total']) ? $sales['cur_total'] : 0) }}</b>
+                                        @php $dc = $delta(isset($sales['cur_total']) ? $sales['cur_total'] : 0, isset($sales['prev_total']) ? $sales['prev_total'] : 0); @endphp
+                                        @if($dc !== null)<span class="dl {{ $dc >= 0 ? 'up' : 'down' }}"><i class="fas fa-arrow-{{ $dc >= 0 ? 'up' : 'down' }}"></i> {{ abs($dc) }} %</span> vs les {{ $period }} jours d’avant @endif
+                                        · BL expédiés et en cours, moins les retours
+                                    </div>
+                                </div>
+                                <div class="card-body"><div style="position:relative;height:420px"><canvas id="chartCa"></canvas></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    @endcan
+
+                    {{-- ═══ TOPS SUR LA PÉRIODE ═══ --}}
+                    <div class="row g-3 mt-1">
+                        <div class="col-lg-6">
+                            <div class="card card-round h-100">
+                                <div class="card-header"><div class="card-title">Articles les plus vendus</div><div class="card-category">{{ $period }} derniers jours · en quantité</div></div>
+                                <div class="card-body pt-2">
+                                    @php $topA = isset($S['top_articles']) ? $S['top_articles'] : []; $maxA = count($topA) ? max(1, $topA[0]['qty']) : 1; @endphp
+                                    @forelse($topA as $a)
+                                        <div class="brow">
+                                            <span class="bn">{{ $a['name'] ?: $a['code'] }}<small>{{ $a['code'] }}</small></span>
+                                            <span class="bv">{{ rtrim(rtrim(number_format($a['qty'], 2, ',', ' '), '0'), ',') }}</span>
+                                            <span class="bb"><i style="width:{{ round($a['qty'] / $maxA * 100) }}%;background:#2563eb"></i></span>
+                                        </div>
+                                    @empty
+                                        <div class="dash-empty">Aucune vente sur la période.</div>
+                                    @endforelse
+                                </div>
+                            </div>
+                        </div>
+                        @can('view_sales')
+                        <div class="col-lg-6">
+                            <div class="card card-round h-100">
+                                <div class="card-header"><div class="card-title">Meilleurs clients</div><div class="card-category">{{ $period }} derniers jours · en chiffre d’affaires livré</div></div>
+                                <div class="card-body pt-2">
+                                    @php $topC = isset($S['top_clients']) ? $S['top_clients'] : []; $maxC = count($topC) ? max(1, $topC[0]['total']) : 1; @endphp
+                                    @forelse($topC as $c)
+                                        <div class="brow">
+                                            <span class="bn">{{ $c['name'] }}<small>{{ $c['n'] }} BL</small></span>
+                                            <span class="bv">{{ $eur($c['total']) }}</span>
+                                            <span class="bb"><i style="width:{{ round($c['total'] / $maxC * 100) }}%;background:#16a34a"></i></span>
+                                        </div>
+                                    @empty
+                                        <div class="dash-empty">Aucune vente sur la période.</div>
+                                    @endforelse
+                                </div>
+                            </div>
+                        </div>
+                        @endcan
+                    </div>
+
+                    {{-- ═══ ACTIVITÉ RÉCENTE ═══ --}}
+                    <div class="row g-3 mt-1 mb-4">
+                        <div class="col-lg-6">
+                            <div class="card card-round h-100">
+                                <div class="card-header"><div class="card-head-row"><div class="card-title">Dernières factures</div><div class="card-tools"><a href="/salesinvoices" class="btn btn-label-primary btn-round btn-sm">Tout voir</a></div></div></div>
+                                <div class="card-body pt-1">
+                                    @forelse((isset($S['recent_invoices']) ? $S['recent_invoices'] : []) as $r)
+                                        <a class="rrow" href="{{ route('salesinvoices.index', ['numdoc' => $r['numdoc']]) }}">
+                                            <span class="rn"><b>{{ $r['numdoc'] }}</b><small>{{ $r['customer'] ?: 'N/A' }} · {{ \Carbon\Carbon::parse($r['created_at'])->format('d/m H:i') }}</small></span>
+                                            @if($r['status'] === 'brouillon')<span class="chip c-gray">Brouillon</span>@elseif($r['paid'])<span class="chip c-green">Payée</span>@else<span class="chip c-amber">À encaisser</span>@endif
+                                            @can('view_sales')<span class="rv">{{ $eur($r['total_ttc']) }}</span>@endcan
+                                        </a>
+                                    @empty
+                                        <div class="dash-empty">Aucune facture.</div>
+                                    @endforelse
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="card card-round h-100">
+                                <div class="card-header"><div class="card-head-row"><div class="card-title">Derniers bons de livraison</div><div class="card-tools"><a href="/delivery_notes/list" class="btn btn-label-primary btn-round btn-sm">Tout voir</a></div></div></div>
+                                <div class="card-body pt-1">
+                                    @forelse((isset($S['recent_bl']) ? $S['recent_bl'] : []) as $r)
+                                        <a class="rrow" href="{{ route('delivery_notes.list', ['search_bl' => $r['numdoc']]) }}">
+                                            <span class="rn"><b>{{ $r['numdoc'] }}</b><small>{{ $r['customer'] ?: 'N/A' }} · {{ \Carbon\Carbon::parse($r['created_at'])->format('d/m H:i') }}</small></span>
+                                            @if(strtolower($r['status']) === 'en_cours')<span class="chip c-amber">En cours</span>@elseif(strtolower($r['status']) === 'annulé')<span class="chip c-red">Annulé</span>@elseif($r['invoiced'])<span class="chip c-green">Facturé</span>@else<span class="chip c-blue">À facturer</span>@endif
+                                            @can('view_sales')<span class="rv">{{ $eur($r['total_ttc']) }}</span>@endcan
+                                        </a>
+                                    @empty
+                                        <div class="dash-empty">Aucun bon de livraison.</div>
+                                    @endforelse
                                 </div>
                             </div>
                         </div>
                     </div>
-@endif
+                    @endif
 <!-- fin condition livreur -->
 
                 </div>
@@ -961,147 +936,31 @@
                 "ordering": true
             });
 
-            // Initialize Chart.js charts
-            // Chiffre d’Affaires (30 derniers jours)
-            new Chart(document.getElementById('chartCa'), {
-                type: 'line',
-                data: {
-                    labels: {!! json_encode(array_keys($salesLastMonth)) !!},
-                    datasets: [{
-                        label: 'CA TTC (€)',
-                        data: {!! json_encode(array_values($salesLastMonth)) !!},
-                        borderColor: '#007bff',
-                        backgroundColor: 'rgba(0, 123, 255, 0.1)',
-                        fill: true,
-                        tension: 0.4
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: {
-                        legend: {
-                            position: 'top'
-                        }
+            // Chiffre d'affaires : période en cours (trait plein) contre la période précédente (pointillés)
+            // (Chart.js 2.7 : options en syntaxe v2)
+            var cv = document.getElementById('chartCa');
+            if (cv && window.Chart) {
+                var eurFmt = function (v) { return Number(v).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €'; };
+                new Chart(cv, {
+                    type: 'line',
+                    data: {
+                        labels: {!! json_encode(isset($stats['sales']['labels']) ? $stats['sales']['labels'] : []) !!},
+                        datasets: [
+                            { label: 'Période en cours', data: {!! json_encode(isset($stats['sales']['cur']) ? $stats['sales']['cur'] : []) !!}, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.10)', borderWidth: 2, fill: true, lineTension: .35, pointRadius: 2 },
+                            { label: 'Période précédente', data: {!! json_encode(isset($stats['sales']['prev']) ? $stats['sales']['prev'] : []) !!}, borderColor: '#94a3b8', borderWidth: 2, borderDash: [6, 5], fill: false, lineTension: .35, pointRadius: 0 }
+                        ]
                     },
-                    scales: {
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Date'
-                            }
-                        },
-                        y: {
-                            title: {
-                                display: true,
-                                text: 'Chiffre d’Affaires (€)'
-                            },
-                            beginAtZero: true
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        legend: { position: 'top' },
+                        tooltips: { mode: 'index', intersect: false, callbacks: { label: function (item, data) { return data.datasets[item.datasetIndex].label + ' : ' + eurFmt(item.yLabel); } } },
+                        scales: {
+                            xAxes: [{ gridLines: { display: false }, ticks: { maxTicksLimit: 10 } }],
+                            yAxes: [{ ticks: { beginAtZero: true, callback: function (v) { return Number(v).toLocaleString('fr-FR') + ' €'; } } }]
                         }
                     }
-                }
-            });
-
-            // Bons de Livraison par Statut
-            new Chart(document.getElementById('deliveriesByStatusChart'), {
-                type: 'pie',
-                data: {
-                    labels: ['En Cours', 'Expédié', 'Annulé'],
-                    datasets: [{
-                        data: [
-                            {!! json_encode($deliveriesByStatus['en_cours'] ?? 0) !!},
-                            {!! json_encode($deliveriesByStatus['Expédié'] ?? 0) !!},
-                            {!! json_encode($deliveriesByStatus['annulé'] ?? 0) !!}
-                        ],
-                        backgroundColor: ['#ffc107', '#28a745', '#dc3545'],
-                        borderColor: ['#ffffff', '#ffffff', '#ffffff'],
-                        borderWidth: 1
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: {
-                        legend: {
-                            position: 'top'
-                        }
-                    }
-                }
-            });
-
-            // Top 5 Articles par Quantité Livrée
-            new Chart(document.getElementById('topArticlesChart'), {
-                type: 'bar',
-                data: {
-                    labels: {!! json_encode($topArticles->pluck('article_code')) !!},
-                    datasets: [{
-                        label: 'Quantité Livrée',
-                        data: {!! json_encode($topArticles->pluck('total_quantity')) !!},
-                        backgroundColor: '#007bff',
-                        borderColor: '#007bff',
-                        borderWidth: 1
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: {
-                        legend: {
-                            position: 'top'
-                        }
-                    },
-                    scales: {
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Article'
-                            }
-                        },
-                        y: {
-                            title: {
-                                display: true,
-                                text: 'Quantité'
-                            },
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
-
-            // Top 5 Clients par CA
-            new Chart(document.getElementById('topClientsChart'), {
-                type: 'bar',
-                data: {
-                    labels: {!! json_encode($topClients->pluck('customer.name')) !!},
-                    datasets: [{
-                        label: 'CA TTC (€)',
-                        data: {!! json_encode($topClients->pluck('total')) !!},
-                        backgroundColor: '#28a745',
-                        borderColor: '#28a745',
-                        borderWidth: 1
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: {
-                        legend: {
-                            position: 'top'
-                        }
-                    },
-                    scales: {
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Client'
-                            }
-                        },
-                        y: {
-                            title: {
-                                display: true,
-                                text: 'Chiffre d’Affaires (€)'
-                            },
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
+                });
+            }
         });
     </script>
 
@@ -1595,23 +1454,5 @@ $('#st-article').on('select2:select', function(e) {
 
 
 
-    <script>
-    (function () {
-        var KEY = 'news_ventes_2026_10';
-        var card = document.getElementById('newsCard'), openBtn = document.getElementById('newsOpenBtn');
-        if (!card || !openBtn) return;
-        function store(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
-        function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-        function showCard() { card.style.display = ''; openBtn.style.display = 'none'; store('open'); card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
-        function hideCard() { card.style.display = 'none'; openBtn.style.display = ''; store('closed'); }
-        // État initial : le bouton "Nouveautés" n'est visible que si l'annonce est rangée
-        if (stored() === 'closed') { card.style.display = 'none'; openBtn.style.display = ''; }
-        document.getElementById('newsClose').addEventListener('click', hideCard);
-        openBtn.addEventListener('click', showCard);
-        var body = document.getElementById('newsBody'), tg = document.getElementById('newsToggle');
-        body.addEventListener('hidden.bs.collapse', function () { tg.innerHTML = '<i class="fas fa-chevron-down"></i> Afficher'; });
-        body.addEventListener('shown.bs.collapse', function () { tg.innerHTML = '<i class="fas fa-chevron-up"></i> Réduire'; });
-    })();
-    </script>
 </body>
 </html>

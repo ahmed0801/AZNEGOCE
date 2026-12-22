@@ -533,16 +533,9 @@
     <div class="lh-field lh-narrow">
         <select name="status" class="form-select select2-filter">
             <option value="">Statut (Tous)</option>
+            <option value="Devis" {{ request('status') == 'Devis' ? 'selected' : '' }}>Devis</option>
             <option value="brouillon" {{ request('status') == 'brouillon' ? 'selected' : '' }}>Brouillon</option>
             <option value="validée" {{ request('status') == 'validée' ? 'selected' : '' }}>Validée</option>
-        </select>
-    </div>
-
-    <div class="lh-field lh-narrow">
-        <select name="delivery_status" class="form-select select2-filter">
-            <option value="">Statut BL (Tous)</option>
-            <option value="en_cours" {{ request('delivery_status') == 'en_cours' ? 'selected' : '' }}>En cours</option>
-            <option value="livré" {{ request('delivery_status') == 'livré' ? 'selected' : '' }}>Livré</option>
         </select>
     </div>
 
@@ -564,6 +557,20 @@
 
 
 
+@php
+    $qToday = now()->format('Y-m-d'); $q7 = now()->subDays(6)->format('Y-m-d');
+    $qKeep = request()->except(['page', 'date_from', 'date_to']);
+    $df = request('date_from'); $dt = request('date_to');
+    $qAll = !$df && !$dt; $qT = $df === $qToday && $dt === $qToday; $q7on = $df === $q7 && $dt === $qToday;
+@endphp
+<div class="azv-quick">
+    <a class="azv-q-a {{ $qAll ? 'on' : '' }}" href="{{ route('sales.devislist', $qKeep) }}"><i class="fas fa-list"></i> Tous</a>
+    <a class="azv-q-a {{ $qT ? 'on' : '' }}" href="{{ route('sales.devislist', array_merge($qKeep, ['date_from' => $qToday, 'date_to' => $qToday])) }}"><i class="fas fa-sun"></i> Aujourd'hui</a>
+    <a class="azv-q-a {{ $q7on ? 'on' : '' }}" href="{{ route('sales.devislist', array_merge($qKeep, ['date_from' => $q7, 'date_to' => $qToday])) }}"><i class="fas fa-calendar-alt"></i> 7 derniers jours</a>
+</div>
+@if($sales->count() === 0)
+    <div class="azv-load" style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px"><i class="fas fa-search" style="font-size:1.6rem;margin-bottom:8px"></i><div><b>Aucun devis ne correspond.</b></div><div class="azv-muted">Modifiez les filtres ou cliquez sur « Réinitialiser ».</div></div>
+@endif
                                                                 <!-- Pagination avec conservation des filtres -->
 <div class="d-flex justify-content-center mt-3">
     {{ $sales->appends(request()->query())->links() }}
@@ -571,112 +578,57 @@
 
 
                     @foreach ($sales as $order)
-                        <div class="card mb-4 shadow-sm border-0">
-                            <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                                <div>
-                                    <h6 class="mb-0">
-                                        <strong>Devis N° : {{ $order->numdoc }}</strong> 
-                                        ( {{ $order->numclient }} – {{ $order->customer->name }} )
-                                        <span class="text-muted small">({{ \Carbon\Carbon::parse($order->order_date)->format('d/m/Y') }})</span>
-
-                                                                              
-<span class="badge badge-secondary ml-1" style="font-size: 0.75em;">
-        &#128338; créé le {{ $order->created_at->format('d/m/Y H:i') }}
-    </span>
-
-                                    </h6>
-                                    @if($order->status === 'brouillon')
-                                        <span class="badge bg-secondary">{{ ucfirst($order->status) }}</span>
-                                        @elseif($order->status === 'Devis')
-                                        <span class="badge bg-dark">{{ ucfirst($order->status) }}</span>
-                                    @elseif($order->status === 'validée')
-                                        <span class="badge bg-success">{{ ucfirst($order->status) }}</span>
-                                    @endif
-                                    @if($order->deliveryNote)
-                                        <span class="badge bg-info">Expédition {{ ucfirst($order->deliveryNote->status) }}</span>
-                                        @if(!ucfirst($order->deliveryNote->invoiced))
-
-<a type="button"
-   class="btn btn-danger btn-sm blinking-btn"
-   href="{{ route('salesinvoices.create_direct', ucfirst($order->deliveryNote->id)) }}">
-   cliquer ici pour facturer
-</a>
-@else 
-<span class="badge rounded-pill text-bg-light">Facturé</span>
-@endif
-@elseif($order->status === 'brouillon' or $order->status === 'Devis')
-
-<a type="button"
-   class="btn btn-warning btn-sm blinking-btn"
-   href="{{ route('sales.edit', $order->id) }}">
-   Modifier ou Valider
-</a>
-                                    @endif
-
-                                                <span class="badge rounded-pill text-bg-light"><i class="fas fa-user-tie"></i> Vendeur :  {{ $order->vendeur}}</span>
-
-
+                        @php
+                            $isConv = in_array($order->status, ['Devis', 'brouillon']);
+                            $veh = $order->vehicle;
+                            $nbL = $order->lines->count();
+                            $who = $order->numdoc . ' · ' . ($order->customer->name ?? '');
+                            $accent = $isConv ? '#1d4ed8' : '#94a3b8';
+                        @endphp
+                        <div class="card mb-3 azv-card" id="azv-card-{{ $order->id }}" style="border-left:4px solid {{ $accent }}">
+                            <div class="azv-head">
+                                <div class="azv-info">
+                                    <div class="azv-line1">
+                                        <span class="azv-num">{{ $order->numdoc }}</span>
+                                        <span class="azv-cust">{{ $order->customer->name ?? 'Client inconnu' }}</span>
+                                        <span class="azv-muted">{{ $order->numclient }}</span>
+                                        <span class="azv-date"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($order->order_date)->format('d/m/Y') }}@if($order->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $order->created_at->format('H:i') }}</span>@endif</span>
+                                    </div>
+                                    <div class="azv-chips">
+                                        @if($isConv)<span class="azv-chip azv-blue"><i class="fas fa-file-alt"></i> Devis{{ $order->status === 'brouillon' ? ' (brouillon)' : '' }}</span>@else<span class="azv-chip azv-gray">{{ ucfirst($order->status) }}</span>@endif
+                                        <span class="azv-chip azv-outline"><i class="fas fa-list-ul"></i> {{ $nbL }} ligne{{ $nbL > 1 ? 's' : '' }}</span>
+                                        @if($veh && ($veh->license_plate || $veh->brand_name))<span class="azv-veh" title="Véhicule lié au devis"><i class="fas fa-car-side"></i> {{ trim($veh->license_plate) }}@if(trim($veh->brand_name . ' ' . $veh->model_name) !== '' && strcasecmp(trim($veh->brand_name . ' ' . $veh->model_name), trim($veh->license_plate)) !== 0) <span class="azv-veh-m">· {{ trim($veh->brand_name . ' ' . $veh->model_name) }}</span> @endif</span> @endif
+                                        @if($order->vendeur)<span class="azv-chip azv-outline"><i class="fas fa-user-tie"></i> {{ $order->vendeur }}</span>@endif
+                                    </div>
                                 </div>
-                                <div class="btn-group">
-                                    <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $order->id }})">
-                                        ➕ Détails
-                                    </button>
-                                    <a href="{{ route('sales.export_single', $order->id) }}" class="btn btn-xs btn-outline-success">
-                                        EXCEL <i class="fas fa-file-excel"></i>
-                                    </a>
 
-                                                            <a href="{{ route('sales.print_single', $order->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                            PDF <i class="fas fa-print"></i>
-                        </a>
-
-                                    <a href="{{ route('sales.print_singlesansref', $order->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                            PDF SANS REFERENCE <i class="fas fa-print"></i>
-                        </a>
-                                    
-
-                                    <div class="btn-group">
-                                        <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
-                                            <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                                        </button>
-                                        <div class="dropdown-menu">
-
-
-
-<a class="dropdown-item" href="#" data-toggle="modal" data-target="#sendEmailModalwithoutref{{ $order->id }}">
-        <i class="fas fa-envelope text-success"></i> Envoyer sans réference
-</a>
-
-                                         <a class="dropdown-item" href="#" data-toggle="modal" data-target="#sendEmailModal{{ $order->id }}">
-        <i class="fas fa-envelope text-danger"></i> Envoyer avec réference
-</a>
-
-
-                                        @if($order->status === 'Devis' || $order->status === 'brouillon')
-    <form action="{{ route('sales.convert-devis', $order->id) }}" 
-          method="POST" 
-          onsubmit="return confirm('Convertir ce devis en commande vente ? Un nouveau numéro sera généré.');"
-          class="d-inline">
-        @csrf
-        <input type="hidden" name="status" value="brouillon"> <!-- ou "brouillon" si tu veux -->
-        <button type="submit" class="dropdown-item text-success">
-            <i class="fas fa-arrow-right"></i> Basculer en Commande Vente
-        </button>
-    </form>
-@endif
-
-
-                                            @if($order->status === 'brouillon' or $order->status === 'Devis')
-                                                <a class="dropdown-item" href="{{ route('sales.edit', $order->id) }}">
-                                                    <i class="fas fa-edit"></i> Modifier & valider
-                                                </a>
-                                                <form action="{{ route('sales.validate', $order->id) }}" method="POST" onsubmit="return confirm('Valider cette commande ?')" class="d-inline">
-                                                    @csrf
-                                                    <button type="submit" class="dropdown-item">
-                                                        <i class="fas fa-check"></i> Générer BL
-                                                    </button>
-                                                </form>
-                                            @endif
+                                <div class="azv-accent-wrap">
+                                    <div class="azv-total"><small>Total TTC</small><b>{{ number_format($order->total_ttc, 2, ',', ' ') }} €</b></div>
+                                    <div class="azv-actions">
+                                        @if($isConv)
+                                            <a href="#" class="azv-btn azv-primary" data-azv-post="{{ route('sales.convert-devis', $order->id) }}" data-method="POST" data-fields='{"status":"brouillon"}' data-icon="fa-arrow-right" data-tone="blue" data-title="Convertir en commande de vente ?" data-who="{{ $who }}" data-text="Un nouveau numéro de commande est généré et le devis quitte cette liste. La commande reste en brouillon, à valider ensuite." data-btn="Convertir en commande"><i class="fas fa-arrow-right"></i> Convertir en commande</a>
+                                        @endif
+                                        <a class="azv-btn {{ $isConv ? 'azv-icon' : 'azv-primary' }}" href="{{ route('sales.print_single', $order->id) }}" target="_blank" title="Imprimer le devis (PDF)"><i class="fas fa-print"></i>{!! $isConv ? '' : ' Imprimer' !!}</a>
+                                        <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $order->id }})"><i class="fas fa-list"></i> Détails</button>
+                                        <div class="azv-dd">
+                                            <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                            <div class="azv-menu azv-menu-right">
+                                                <a href="{{ route('sales.print_single', $order->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Devis PDF</a>
+                                                <a href="{{ route('sales.print_singlesansref', $order->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> PDF sans référence</a>
+                                                <a href="{{ route('sales.export_single', $order->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                                <div class="azv-sep"></div>
+                                                <a href="#" data-toggle="modal" data-target="#sendEmailModal{{ $order->id }}"><i class="fas fa-envelope"></i> Envoyer par mail (avec références)</a>
+                                                <a href="#" data-toggle="modal" data-target="#sendEmailModalwithoutref{{ $order->id }}"><i class="far fa-envelope"></i> Envoyer par mail (sans références)</a>
+                                            </div>
                                         </div>
+                                        @if($isConv)
+                                            <div class="azv-dd">
+                                                <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                                <div class="azv-menu azv-menu-right">
+                                                    <a href="{{ route('sales.edit', $order->id) }}"><i class="fas fa-edit"></i> Modifier le devis</a>
+                                                </div>
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -880,6 +832,7 @@ function addEmailField(id) {
             section.classList.toggle('d-none');
         }
     </script>
+    <script>window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}};</script>
+    @include('partials.azv_ui')
 </body>
 </html>
-```

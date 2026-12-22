@@ -1499,8 +1499,15 @@ public function exportComptable(Request $request)
 // avoirs vente
 public function notesList(Request $request)
     {
-        $query = SalesNote::with(['customer', 'lines.item', 'salesInvoice', 'salesReturn'])
+        $query = SalesNote::with(['customer', 'lines.item', 'salesInvoice', 'salesReturn', 'payments'])
             ->orderBy('updated_at', 'desc');
+
+        if ($request->filled('numdoc')) {
+            $query->where('numdoc', 'like', '%' . trim($request->numdoc) . '%');
+        }
+        if ($request->filled('paid')) {
+            $query->where('paid', $request->paid == '1');
+        }
 
         if ($request->filled('customer_id')) {
             $query->where('customer_id', $request->customer_id);
@@ -1515,10 +1522,11 @@ public function notesList(Request $request)
             $query->whereDate('note_date', '<=', $request->date_to);
         }
 
-        $notes = $query->paginate(50); // Pagination au lieu de get()
+        $notes = $query->paginate(50)->withQueryString();
         $customers = Customer::orderBy('name')->get();
+        $payModes = \App\Models\PaymentMode::where('type', 'décaissement')->orderBy('name')->pluck('name')->all();
 
-        return view('salesnotes.list', compact('notes', 'customers'));
+        return view('salesnotes.list', compact('notes', 'customers', 'payModes'));
     }
 
 

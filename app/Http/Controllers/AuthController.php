@@ -117,158 +117,20 @@ class AuthController extends Controller
 
 
 
-public function adminDashboard()
+public function adminDashboard(Request $request)
     {
         // Le préparateur n'a pas ce tableau de bord (chiffre d'affaires…) : il arrive sur son espace de travail.
         if (Auth::user() && Auth::user()->role === 'preparateur' && \Illuminate\Support\Facades\Route::has('preparateur.home')) {
             return redirect()->route('preparateur.home');
         }
 
-        // Today’s revenue (livré and en_cours, excluding annulé)
-        // $todayRevenue = DeliveryNote::whereIn('status', ['Expédié', 'en_cours'])
-        //     ->whereDate('delivery_date', Carbon::today())
-        //     ->sum('total_ttc');
+        // Tous les chiffres viennent d'un service qui agrège en SQL et met le résultat en cache 60 s.
+        // Le livreur n'a que ses boutons : on ne calcule rien pour lui.
+        $isLivreur = Auth::user() && Auth::user()->role === 'livreur';
+        $lateDeliveriesCount = \App\Services\DashboardStats::lateDeliveries();
+        $stats = $isLivreur ? [] : \App\Services\DashboardStats::get($request->query('p', 30), $request->boolean('refresh'));
 
-        $todayRevenue = DeliveryNote::whereIn('status', ['Expédié', 'en_cours'])
-    ->whereDate('delivery_date', Carbon::today())
-    ->sum('total_ttc') - 
-    SalesReturn::whereDate('return_date', Carbon::today())  // Assumes 'return_date' for sales returns
-    ->sum('total_ttc');
-
-
-        // This month’s revenue (livré and en_cours, excluding annulé)
-        // $monthRevenue = DeliveryNote::whereIn('status', ['Expédié', 'en_cours'])
-        //     ->whereYear('delivery_date', Carbon::now()->year)
-        //     ->whereMonth('delivery_date', Carbon::now()->month)
-        //     ->sum('total_ttc');
-
-
-        
-// Revenu du mois (livré et en_cours, excluant annulé)
-$monthRevenue = DeliveryNote::whereIn('status', ['Expédié', 'en_cours'])
-    ->whereYear('delivery_date', Carbon::now()->year)
-    ->whereMonth('delivery_date', Carbon::now()->month)
-    ->sum('total_ttc');
-
-// Soustraction des retours de ventes du mois
-$salesReturns = SalesReturn::whereYear('return_date', Carbon::now()->year)
-    ->whereMonth('return_date', Carbon::now()->month)
-    ->sum('total_ttc');
-
-// Revenu net du mois après les retours
-$monthRevenue -= $salesReturns;
-
-
-
-        // Pending deliveries (en_cours)
-        $pendingDeliveries = DeliveryNote::where('status', 'en_cours')->count();
- 
-        // New customers (created this month)
-        $newCustomers = Customer::whereYear('created_at', Carbon::now()->year)
-            ->whereMonth('created_at', Carbon::now()->month)
-                ->take(10)
-            ->get();
-
-        // Sales last 30 days (for chart, excluding annulé)
-        $salesLastMonth = DeliveryNote::whereIn('status', ['Expédié', 'en_cours'])
-            ->where('delivery_date', '>=', Carbon::now()->subDays(30))
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get([
-                DB::raw('DATE(delivery_date) as date'),
-                DB::raw('SUM(total_ttc) as total')
-            ])
-            ->pluck('total', 'date')
-            ->toArray(); // Convert to array to avoid array_keys() error
-
-
-        // Retours des 30 derniers jours
-$salesReturnsLastMonth = SalesReturn::where('return_date', '>=', Carbon::now()->subDays(30))
-    ->groupBy(DB::raw('DATE(return_date)'))
-    ->get([
-        DB::raw('DATE(return_date) as date'),
-        DB::raw('SUM(total_ttc) as total')
-    ])
-    ->pluck('total', 'date')
-    ->toArray();
-// Soustraction des retours jour par jour
-foreach ($salesReturnsLastMonth as $date => $returnTotal) {
-    if (isset($salesLastMonth[$date])) {
-        $salesLastMonth[$date] -= $returnTotal;
-    } else {
-        // Si un jour n’a que des retours, on le garde négatif
-        $salesLastMonth[$date] = -$returnTotal;
-    }
-}
-        
-
-
-$recentInvoices = Invoice::with('customer')
-    ->orderByDesc('id') 
-    ->take(5)
-    ->get();
-
-
-
-    
-
-        // Deliveries by status
-        $deliveriesByStatus = [
-            'en_cours' => DeliveryNote::where('status', 'en_cours')->count(),
-            'Expédié' => DeliveryNote::where('status', 'Expédié')->count(),
-            'annulé' => DeliveryNote::where('status', 'annulé')->count(),
-        ];
-
-        // Top 5 articles by quantity (livré and en_cours)
-        $topArticles = DeliveryNoteLine::select('article_code', DB::raw('SUM(delivered_quantity) as total_quantity'))
-            ->join('delivery_notes', 'delivery_note_lines.delivery_note_id', '=', 'delivery_notes.id')
-            ->whereIn('delivery_notes.status', ['Expédié', 'en_cours'])
-            ->groupBy('article_code')
-            ->orderByDesc('total_quantity')
-            ->take(5)
-            ->get();
-
-        // Top 5 clients by revenue (livré and en_cours)
-        $topClients = DeliveryNote::select('numclient', DB::raw('SUM(total_ttc) as total'))
-            ->whereIn('status', ['Expédié', 'en_cours'])
-            ->groupBy('numclient')
-            ->with('customer')
-            ->orderByDesc('total')
-            ->take(5)
-            ->get();
-
-        // Recent deliveries (last 7)
-        $recentDeliveries = DeliveryNote::with('customer')
-            ->orderBy('numdoc', 'desc')
-            ->take(7)
-            ->get();
-
-
-
-
-            // Juste un COUNT, ultra rapide
-$lateDeliveriesCount = DeliveryNote::whereIn('status', ['en_cours', 'Expédié'])
-    ->where(function($q) {
-        $q->whereNull('invoiced')->orWhere('invoiced', 0);
-    })
-    ->where('delivery_date', '<', Carbon::now()->startOfMonth())
-    ->count();
-
-
-        return view('admin.dashboard', compact(
-            'todayRevenue',
-            'monthRevenue',
-
-            'pendingDeliveries',
-            'newCustomers',
-            'salesLastMonth',
-            'deliveriesByStatus',
-            'topArticles',
-            'topClients',
-            'recentDeliveries',
-            'recentInvoices',
-            'lateDeliveriesCount'
-        ));
+        return view('admin.dashboard', compact('stats', 'lateDeliveriesCount'));
     }
 
 

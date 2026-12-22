@@ -476,7 +476,7 @@
                                             @if($isDraft)
                                                 <a class="azv-btn azv-primary" href="{{ route('salesinvoices.edit', $invoice->id) }}"><i class="fas fa-edit"></i> Modifier / valider</a>
                                             @elseif(!$isPaid)
-                                                <button type="button" class="azv-btn azv-cash" data-azv-pay="{{ $invoice->id }}" data-numdoc="{{ $invoice->numdoc }}" data-customer="{{ $invoice->customer->name ?? '' }}" data-total="{{ number_format($invoice->total_ttc, 2, '.', '') }}" data-rest="{{ number_format(abs($rest), 2, '.', '') }}"><i class="fas fa-cash-register"></i> Encaisser</button>
+                                                <button type="button" class="azv-btn azv-cash" data-azv-pay="{{ $invoice->id }}" data-numdoc="{{ $invoice->numdoc }}" data-customer="{{ $invoice->customer->name ?? '' }}" data-total="{{ number_format($invoice->total_ttc, 2, '.', '') }}" data-rest="{{ number_format(abs($rest), 2, '.', '') }}"><i class="fas fa-money-bill-wave"></i> Encaisser</button>
                                             @endif
                                             <a class="azv-btn {{ (!$isDraft && $isPaid) ? 'azv-primary' : 'azv-icon' }}" href="{{ route('salesinvoices.print', $invoice->id) }}" target="_blank" title="Imprimer la facture (PDF)"><i class="fas fa-print"></i>{!! (!$isDraft && $isPaid) ? ' Imprimer' : '' !!}</a>
                                             <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $invoice->id }})"><i class="fas fa-list"></i> Détails</button>
@@ -1789,7 +1789,7 @@ $(function () {
                 return '<label class="azv-mchip"><input type="radio" name="azvMode" value="' + A.esc(n) + '"' + (n === last ? ' checked' : '') + '><span>' + A.esc(n) + '</span></label>';
             }).join('') || '<span class="azv-muted">Aucun mode de paiement « encaissement » n\'est configuré.</span>';
             m.el.innerHTML =
-              '<div class="azv-mh"><div class="azv-mic azv-mic-green"><i class="fas fa-cash-register"></i></div><div><div class="azv-mt">Encaisser · ' + A.esc(b.getAttribute('data-numdoc')) + '</div><div class="azv-ms">' + A.esc(b.getAttribute('data-customer')) + '</div></div><button class="azv-x" data-azv-close aria-label="Fermer">&times;</button></div>' +
+              '<div class="azv-mh"><div class="azv-mic azv-mic-green"><i class="fas fa-money-bill-wave"></i></div><div><div class="azv-mt">Encaisser · ' + A.esc(b.getAttribute('data-numdoc')) + '</div><div class="azv-ms">' + A.esc(b.getAttribute('data-customer')) + '</div></div><button class="azv-x" data-azv-close aria-label="Fermer">&times;</button></div>' +
               '<div class="azv-mb"><div id="azvPayErr"></div>' +
                 '<div class="azv-rest"><span>Total facture <b>' + fmt(num(b.getAttribute('data-total'))) + ' €</b></span><span>Reste à payer <b>' + fmt(rest) + ' €</b></span></div>' +
                 '<div class="azv-fld"><label for="azvAmt">Montant encaissé (€)</label><input type="text" inputmode="decimal" id="azvAmt" class="azv-pay-amt" value="' + fmt(rest).replace(/\s/g, '').replace(/\u202f/g, '') + '" autocomplete="off"><div style="margin-top:6px"><button type="button" class="azv-link" id="azvAll">Solder la facture (' + fmt(rest) + ' €)</button></div></div>' +

@@ -102,7 +102,7 @@
     .azv-q-a:hover{background:#f1f5f9}.azv-q-a.on{background:#1572e8;border-color:#1572e8;color:#fff!important}
     .azv-q-a em{font-style:normal;background:rgba(15,23,42,.08);border-radius:999px;padding:0 8px;font-size:.74rem}.azv-q-a.on em{background:rgba(255,255,255,.25)}
     .azv-veh{display:inline-flex;align-items:center;gap:5px;font-weight:700;letter-spacing:.3px;background:#f1f5f9;border:1px solid #cbd5e1;color:#0f172a;border-radius:999px;padding:2px 10px;font-size:.74rem}
-    .azv-veh i{color:#475569}.azv-veh-m{font-weight:500;color:#475569;letter-spacing:0}
+    .azv-veh i{color:#475569}.azv-red-t{color:#dc2626}.azv-veh-m{font-weight:500;color:#475569;letter-spacing:0}
     .azv-date{display:inline-flex;align-items:center;gap:6px;color:#64748b;font-size:.85rem}
     .azv-time{display:inline-flex;align-items:center;gap:4px;background:#eef2ff;color:#3730a3;border-radius:999px;padding:0 8px;font-size:.74rem;font-weight:600}
     .azv-bl{padding:2px 9px;border-radius:999px;font-size:.74rem}
@@ -166,7 +166,7 @@ window.AZVC = (function () {
       '<p class="azv-ms" style="margin-top:10px">' + esc(a.getAttribute('data-text') || '') + '</p></div>' +
       '<div class="azv-mf" style="justify-content:center"><button class="azv-btn azv-ghost" data-azv-close>Annuler</button><button class="azv-btn ' + col[2] + '" id="azvConfirmOk">' + esc(a.getAttribute('data-btn') || 'Confirmer') + '</button></div>';
     var ok = m.el.querySelector('#azvConfirmOk'); ok.focus();
-    ok.addEventListener('click', function () { if (m.busy) return; m.busy = true; ok.disabled = true; ok.innerHTML = '<span class="azv-spin"></span> En cours…'; postForm(a.getAttribute('data-azv-post'), (a.getAttribute('data-method') || 'POST').toUpperCase()); });
+    ok.addEventListener('click', function () { if (m.busy) return; m.busy = true; ok.disabled = true; ok.innerHTML = '<span class="azv-spin"></span> En cours…'; var fx = {}; try { fx = JSON.parse(a.getAttribute('data-fields') || '{}'); } catch (e) {} postForm(a.getAttribute('data-azv-post'), (a.getAttribute('data-method') || 'POST').toUpperCase(), fx); });
   }
   document.addEventListener('click', function (e) {
     var t = e.target, dd = t.closest('[data-azv-dd]');

@@ -630,7 +630,7 @@ public function shippingNote(Request $request, $id)
 
     public function returnsList(Request $request)
 {
-    $query = SalesReturn::with(['deliveryNote.salesOrder', 'customer', 'lines.item'])->orderBy('updated_at', 'desc');
+    $query = SalesReturn::with(['deliveryNote:id,numdoc', 'customer', 'lines.item'])->orderBy('updated_at', 'desc');
 
     if ($request->filled('customer_id')) {
         $query->where('customer_id', $request->customer_id);
@@ -647,11 +647,16 @@ public function shippingNote(Request $request, $id)
     if ($request->filled('date_to')) {
         $query->whereDate('return_date', '<=', $request->date_to);
     }
+    if ($request->filled('invoiced')) {
+        $query->where('invoiced', $request->invoiced == '1');
+    }
+    if ($request->filled('numdoc')) {
+        $query->where('numdoc', 'like', '%' . trim($request->numdoc) . '%');
+    }
 
-    $returns = $query->paginate(10);
+    $returns = $query->paginate(30)->withQueryString();
     $customers = Customer::orderBy('name')->get();
-    // Update 'salesReturn' to 'salesReturns'
-    $deliveryNotes = DeliveryNote::whereHas('salesReturns')->get();
+    $deliveryNotes = DeliveryNote::select('id', 'numdoc')->whereHas('salesReturns')->orderBy('numdoc', 'desc')->get();
 
     return view('sales_returns.list', compact('returns', 'customers', 'deliveryNotes'));
 }
