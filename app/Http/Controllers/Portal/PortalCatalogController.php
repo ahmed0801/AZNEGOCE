@@ -119,20 +119,6 @@ class PortalCatalogController extends Controller
         return view('portal.catalog', $data);
     }
 
-    /** Raccourci d'une marque : titre, logo, familles de la marque et filtres préréglés (réglés dans l'ERP, « Marques vedettes »). */
-    public function shortcut(Request $request, $brandId)
-    {
-        $c = $this->ctx($request);
-        try {
-            $d = $this->service($c)->brandShortcut((int) $brandId);
-        } catch (\Throwable $e) {
-            \Log::error('Portail raccourci : ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
-            return response()->json(['ok' => false, 'message' => 'Raccourci indisponible pour le moment.'], 500);
-        }
-        if (!$d) return response()->json(['ok' => false, 'message' => 'Cette marque n\'est plus proposée.'], 404);
-        return response()->json(['ok' => true, 'shortcut' => $d])->header('X-Server-Ms', $this->ms());
-    }
-
     /** Véhicules du client (les plus récents) + nombre de devis par véhicule, pour l'accueil. Jamais bloquant. */
     private function vehicles($customer)
     {

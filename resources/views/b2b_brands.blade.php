@@ -608,6 +608,11 @@
 .bm-t i{font-style:normal;width:36px;height:36px;border-radius:50%;background:#EAF1FF;color:#1D4ED8;display:grid;place-items:center;font-weight:800}
 .bm-empty{color:var(--mut);font-size:.88rem;padding:16px 2px}
 .bm-sc{display:block;font-weight:600;color:#1D4ED8;font-size:.74rem;margin-top:2px}
+.bm-sp{grid-column:1/-1;border-top:1px dashed #D6DEEC;margin-top:4px;padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.bm-sl{display:flex;align-items:center;gap:10px;background:#F6F9FF;border:1px solid #E1E9F7;border-radius:12px;padding:7px 10px}
+.bm-sl.off{opacity:.55}.bm-sl b{font-size:.86rem;color:#1E2D4A}.bm-sl small{display:block;color:#6B7A99;font-size:.74rem;font-weight:500}
+.bm-sl .grow{flex:1;min-width:0}.bm-sl .btn{padding:2px 8px;font-size:.74rem}
+.bm-sn{font-size:.78rem;color:#6B7A99}
 .bsc-ov{position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px 14px;overflow:auto}
 .bsc{width:min(580px,100%);background:#fff;border-radius:18px;box-shadow:0 30px 80px rgba(15,23,42,.4);overflow:hidden;color:var(--ink,#1E2D4A)}
 .bsc-h{display:flex;align-items:center;gap:12px;padding:16px 20px;background:#F3F7FF;border-bottom:1px solid #E6EBF3}
@@ -624,7 +629,7 @@
 @media(max-width:560px){.bsc-2,.bsc-m{grid-template-columns:1fr}}
 </style>
 <div class="bm" id="bm">
-  <div class="bm-hero"><h3>Marques vedettes</h3><p>Les marques proposées dans le bouton « Raccourci » de l'en-tête du portail. Un clic du client ouvre la fenêtre de la marque avec ses filtres (famille, sous-famille, référence, désignation, top ventes) : réglez ici les filtres préremplis avec le bouton « Filtres ». Glissez les lignes pour changer l'ordre.</p></div>
+  <div class="bm-hero"><h3>Marques vedettes</h3><p>Les marques proposées dans le bouton « Raccourci » de l'en-tête du portail. Créez ici des raccourcis (bouton « Raccourcis » d'une marque) : chacun a un titre et des filtres (famille, sous-famille, référence, désignation, top ventes). Le client n'a qu'à cliquer :  Glissez les lignes pour changer l'ordre.</p></div>
   <div class="bm-grid">
     <div class="bm-c">
       <h5>Vos marques</h5><div class="sb">Ajoutez une marque, déposez son logo (PNG, JPG ou WebP, 1,5 Mo max, fond transparent de préférence) puis réglez l'ordre.</div>
@@ -710,27 +715,42 @@
   function call(url, opt) { opt = opt || {}; opt.credentials = 'same-origin'; opt.headers = Object.assign({'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, opt.headers || {}); return fetch(url, opt).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
   function post(url, body) { return call(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})}); }
   function ini(n) { return esc((n || '?').trim().charAt(0).toUpperCase()); }
-  function scSummary(r) {
+  var openSp = {};
+  function scText(x) {
     var a = [];
-    if (r.category) a.push('famille');
-    if (r.sub) a.push('sous-famille');
-    if (r.ref) a.push('réf. ' + (r.refm === 'contains' ? 'contient ' : 'commence par ') + r.ref);
-    if (r.desc) a.push('désignation ' + (r.descm === 'starts' ? 'commence par ' : 'contient ') + r.desc);
-    if (r.top > 0) a.push('top ' + r.top + ' ventes');
-    return a.length ? '<span class="bm-sc"><i class="fas fa-bolt"></i> Raccourci : ' + esc(a.join(' · ')) + '</span>' : '';
+    if (x.sub_name) a.push((x.category_name ? x.category_name + ' › ' : '') + x.sub_name); else if (x.category_name) a.push(x.category_name);
+    if (x.ref) a.push('réf. ' + (x.refm === 'contains' ? 'contient ' : 'commence par ') + x.ref);
+    if (x.desc) a.push('désignation ' + (x.descm === 'starts' ? 'commence par ' : 'contient ') + x.desc);
+    if (x.top > 0) a.push('top ' + x.top + ' ventes');
+    return a.length ? a.join(' · ') : 'Toute la marque (aucun filtre)';
+  }
+  function spPanel(r) {
+    var l = r.shortcuts.map(function (x) {
+      return '<div class="bm-sl' + (x.active ? '' : ' off') + '"><div class="grow"><b>' + esc(x.title || r.name) + '</b><small>' + esc(scText(x)) + '</small></div>' +
+        '<div class="form-check form-switch m-0" title="Afficher dans le portail"><input class="form-check-input" type="checkbox" data-sact="' + x.id + '"' + (x.active ? ' checked' : '') + '></div>' +
+        '<button class="btn btn-outline-secondary" type="button" data-sedit="' + r.id + ':' + x.id + '"><i class="fas fa-pen"></i></button>' +
+        '<button class="btn btn-outline-danger" type="button" data-sdel="' + x.id + '"><i class="fas fa-trash"></i></button></div>';
+    }).join('');
+    return '<div class="bm-sp">' + (l || '<div class="bm-sn">Aucun raccourci : le client voit la marque seule (clic = toute la marque).</div>') +
+      '<div><button class="btn btn-sm btn-primary" type="button" data-snew="' + r.id + '"><i class="fas fa-plus me-1"></i>Nouveau raccourci</button></div>' +
+      (l ? '<div class="bm-sn">Quand une marque a des raccourcis, le client voit un bouton par raccourci à la place du bouton de la marque.</div>' : '') + '</div>';
   }
   function paint() {
     $('bmList').innerHTML = rows.length ? rows.map(function (r) {
       return '<div class="bm-r' + (r.active ? '' : ' off') + '" draggable="true" data-id="' + r.id + '"><span class="bm-h" title="Glisser pour changer l\'ordre">⋮⋮</span>' +
         '<label class="bm-l" title="Cliquer pour déposer un logo">' + (r.logo ? '<img src="' + esc(r.logo) + '" alt="">' : '<span>Logo<br>à ajouter</span>') + '<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-logo="' + r.id + '"></label>' +
-        '<div class="bm-n">' + esc(r.name) + (r.title ? ' <span style="font-weight:600;color:#6B7A99">→ ' + esc(r.title) + '</span>' : '') + '<small>' + r.items + ' article' + (r.items > 1 ? 's' : '') + ' actif' + (r.items > 1 ? 's' : '') + (r.items === 0 ? ' — masquée côté client' : '') + '</small>' + scSummary(r) + '</div>' +
+        '<div class="bm-n">' + esc(r.name) + (r.title ? ' <span style="font-weight:600;color:#6B7A99">→ ' + esc(r.title) + '</span>' : '') + '<small>' + r.items + ' article' + (r.items > 1 ? 's' : '') + ' actif' + (r.items > 1 ? 's' : '') + (r.items === 0 ? ' — masquée côté client' : '') + '</small>' + '</div>' +
         '<div class="bm-a"><div class="form-check form-switch m-0" title="Afficher dans le portail"><input class="form-check-input" type="checkbox" data-act="' + r.id + '"' + (r.active ? ' checked' : '') + '></div>' +
-        '<button class="btn btn-outline-primary" data-sc="' + r.id + '" type="button" title="Régler les filtres du raccourci"><i class="fas fa-sliders-h"></i> Filtres</button>' +
+        '<button class="btn btn-outline-primary" data-sp="' + r.id + '" type="button" title="Créer et gérer les raccourcis de cette marque"><i class="fas fa-bolt"></i> Raccourcis' + (r.shortcuts.length ? ' (' + r.shortcuts.length + ')' : '') + '</button>' +
         (r.logo ? '<button class="btn btn-outline-secondary" data-rl="' + r.id + '" type="button" title="Retirer le logo"><i class="fas fa-image"></i></button>' : '') +
-        '<button class="btn btn-outline-danger" data-del="' + r.id + '" type="button" title="Retirer cette marque"><i class="fas fa-trash"></i></button></div></div>';
+        '<button class="btn btn-outline-danger" data-del="' + r.id + '" type="button" title="Retirer cette marque"><i class="fas fa-trash"></i></button></div>' + (openSp[r.id] ? spPanel(r) : '') + '</div>';
     }).join('') : '<div class="bm-empty">Aucune marque pour l\'instant. Ajoutez-en une, ou utilisez le bouton ci-dessous pour partir des marques les plus fournies.</div>';
     var live = rows.filter(function (r) { return r.active && r.items > 0; });
-    $('bmPv').innerHTML = live.length ? live.map(function (r) { return '<div class="bm-t">' + (r.logo ? '<img src="' + esc(r.logo) + '" alt="">' : '<i>' + ini(r.name) + '</i>') + '<b>' + esc(r.name) + '</b></div>'; }).join('') : '<div class="bm-empty" style="grid-column:1/-1">Rien à afficher.</div>';
+    $('bmPv').innerHTML = live.length ? live.map(function (r) {
+      var lg = r.logo ? '<img src="' + esc(r.logo) + '" alt="">' : '<i>' + ini(r.name) + '</i>', act = r.shortcuts.filter(function (x) { return x.active; });
+      if (!act.length) return '<div class="bm-t">' + lg + '<b>' + esc(r.name) + '</b></div>';
+      return act.map(function (x) { return '<div class="bm-t">' + lg + '<b>' + esc(x.title || r.name) + '</b></div>'; }).join('');
+    }).join('') : '<div class="bm-empty" style="grid-column:1/-1">Rien à afficher.</div>';
   }
   function load() {
     return call(U.data).then(function (j) {
@@ -743,6 +763,7 @@
   $('bmAuto').addEventListener('click', function () { post(U.auto).then(function (j) { toast(j.added + ' marque(s) ajoutée(s)'); return load(); }).catch(function () { toast('Action impossible', false); }); });
   $('bmList').addEventListener('change', function (e) {
     var t = e.target;
+    if (t.hasAttribute('data-sact')) { var f2 = new FormData(); f2.append('active', t.checked ? 1 : 0); call(U.base + '/raccourcis/' + t.getAttribute('data-sact') + '/actif', {method: 'POST', body: f2}).then(load).catch(function () { toast('Enregistrement impossible', false); load(); }); return; }
     if (t.hasAttribute('data-act')) { var fd = new FormData(); fd.append('active', t.checked ? 1 : 0); call(U.base + '/' + t.getAttribute('data-act') + '/save', {method: 'POST', body: fd}).then(load).catch(function () { toast('Enregistrement impossible', false); load(); }); }
     if (t.hasAttribute('data-logo') && t.files[0]) {
       if (t.files[0].size > 1.5 * 1024 * 1024) { toast('Logo trop lourd (1,5 Mo max)', false); t.value = ''; return; }
@@ -751,14 +772,20 @@
     }
   });
   $('bmList').addEventListener('click', function (e) {
-    var sc = e.target.closest('[data-sc]');
-    if (sc) { var rw = rows.filter(function (x) { return String(x.id) === sc.getAttribute('data-sc'); })[0]; if (rw) openShortcut(rw); return; }
+    var sp = e.target.closest('[data-sp]'), sn = e.target.closest('[data-snew]'), se = e.target.closest('[data-sedit]'), sd = e.target.closest('[data-sdel]');
+    var byId = function (id) { return rows.filter(function (x) { return String(x.id) === String(id); })[0]; };
+    if (sp) { var k = sp.getAttribute('data-sp'); openSp[k] = !openSp[k]; paint(); return; }
+    if (sn) { var rw = byId(sn.getAttribute('data-snew')); if (rw) openShortcut(rw, null); return; }
+    if (se) { var pr = se.getAttribute('data-sedit').split(':'), r2 = byId(pr[0]); if (r2) { var s2 = r2.shortcuts.filter(function (x) { return String(x.id) === pr[1]; })[0]; if (s2) openShortcut(r2, s2); } return; }
+    if (sd) { if (confirm('Supprimer ce raccourci ?')) call(U.base + '/raccourcis/' + sd.getAttribute('data-sdel'), {method: 'DELETE'}).then(load).catch(function () { toast('Suppression impossible', false); }); return; }
     var d = e.target.closest('[data-del]'), l = e.target.closest('[data-rl]');
     if (d && confirm('Retirer cette marque de la liste du portail ? (la marque et ses articles ne sont pas supprimés)')) call(U.base + '/' + d.getAttribute('data-del'), {method: 'DELETE'}).then(load);
     if (l) { var fd = new FormData(); fd.append('remove_logo', 1); call(U.base + '/' + l.getAttribute('data-rl') + '/save', {method: 'POST', body: fd}).then(load); }
   });
   /* ── réglage du raccourci d'une marque ── */
-  function openShortcut(row) {
+  function openShortcut(row, sc) {
+    sc = sc || {id: 0, title: '', category: '', sub: '', ref: '', refm: 'starts', desc: '', descm: 'contains', top: 0, active: true};
+    var rowSrc = row; row = Object.assign({}, sc, {id: rowSrc.id, name: rowSrc.name, brand_id: rowSrc.brand_id}); var scId = sc.id;
     var ov = document.createElement('div'); ov.className = 'bsc-ov';
     ov.innerHTML = '<div class="bsc"><div style="padding:40px;text-align:center;color:#6B7A99">Chargement…</div></div>';
     document.body.appendChild(ov);
@@ -771,15 +798,16 @@
     function draw(fam) {
       function o(list, sel, all) { return '<option value="">' + esc(all) + '</option>' + list.map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(sel) ? ' selected' : '') + '>' + esc(x.name) + ' (' + x.n + ')</option>'; }).join(''); }
       var topMode = row.top === 0 ? '0' : (row.top === 10 ? '10' : (row.top === 20 ? '20' : 'custom'));
-      ov.innerHTML = '<div class="bsc"><div class="bsc-h"><div><h5>Raccourci : ' + esc(row.name) + '</h5><small>Ces filtres sont préremplis quand le client ouvre la marque dans « Raccourci ». Il peut les modifier.</small></div><button type="button" class="x" data-x aria-label="Fermer">&times;</button></div>' +
+      ov.innerHTML = '<div class="bsc"><div class="bsc-h"><div><h5>' + (scId ? 'Modifier le raccourci' : 'Nouveau raccourci') + ' · ' + esc(row.name) + '</h5><small>Le client verra ce bouton dans « Raccourci » : un clic affiche directement les articles de cette sélection.</small></div><button type="button" class="x" data-x aria-label="Fermer">&times;</button></div>' +
         '<form id="bscF" autocomplete="off"><div class="bsc-b">' +
-        '<div class="bsc-f"><label for="bscTitle">Titre affiché au client</label><input type="text" id="bscTitle" class="form-control" maxlength="80" placeholder="' + esc(row.name) + '" value="' + esc(row.title) + '"><span class="bsc-hint">Laissez vide pour utiliser le nom de la marque.</span></div>' +
+        '<div class="bsc-f"><label for="bscTitle">Titre du raccourci</label><input type="text" id="bscTitle" class="form-control" maxlength="80" placeholder="' + esc(row.name) + '" value="' + esc(row.title) + '"><span class="bsc-hint">Laissez vide pour utiliser le nom de la marque.</span></div>' +
+        '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="bscAct"' + (sc.active ? ' checked' : '') + '><label class="form-check-label" for="bscAct" style="font-weight:600">Afficher dans le portail</label></div>' +
         '<div class="bsc-2"><div class="bsc-f"><label for="bscCat">Famille</label><select id="bscCat" class="form-select">' + o(fam, row.category, 'Toutes les familles') + '</select></div>' +
         '<div class="bsc-f"><label for="bscSub">Sous-famille</label><select id="bscSub" class="form-select"></select></div></div>' +
         '<div class="bsc-f"><label>Référence</label><div class="bsc-m"><select id="bscRm" class="form-select"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" id="bscR" class="form-control" maxlength="60" value="' + esc(row.ref) + '" placeholder="ex. 0986"></div></div>' +
         '<div class="bsc-f"><label>Désignation</label><div class="bsc-m"><select id="bscDm" class="form-select"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" id="bscD" class="form-control" maxlength="120" value="' + esc(row.desc) + '" placeholder="ex. plaquettes"></div></div>' +
         '<div class="bsc-f"><span>Top ventes de la marque (par défaut)</span><div class="bsc-t" id="bscT"><button type="button" data-t="0">Aucun</button><button type="button" data-t="10">Top 10</button><button type="button" data-t="20">Top 20</button><button type="button" data-t="custom">Personnalisé</button><input type="number" id="bscTn" class="form-control" min="1" max="200" placeholder="Nombre" value="' + (topMode === 'custom' ? row.top : '') + '"></div><span class="bsc-hint">Les articles les plus vendus de la sélection (quantités livrées, 12 derniers mois).</span></div>' +
-        '</div><div class="bsc-f2"><button type="button" class="btn btn-outline-secondary" id="bscClear">Tout effacer</button><button type="button" class="btn btn-light" data-x>Annuler</button><button type="submit" class="btn btn-primary" id="bscOk">Enregistrer</button></div></form></div>';
+        '</div><div class="bsc-f2"><button type="button" class="btn btn-outline-secondary" id="bscClear">Effacer les filtres</button><button type="button" class="btn btn-light" data-x>Annuler</button><button type="submit" class="btn btn-primary" id="bscOk">Enregistrer</button></div></form></div>';
       var $c = $('bscCat'), $s = $('bscSub'), $tn = $('bscTn'), mode = topMode;
       $('bscRm').value = row.refm; $('bscDm').value = row.descm;
       function subs(sel) { var f = fam.filter(function (x) { return x.id === $c.value; })[0], l = f ? f.subs : []; $s.innerHTML = o(l, sel, l.length ? 'Toutes les sous-familles' : (f ? 'Aucune sous-famille' : 'Choisir une famille')); $s.disabled = !l.length; }
@@ -789,15 +817,16 @@
       $c.addEventListener('change', function () { subs(''); });
       $('bscT').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { top(b.getAttribute('data-t')); if (mode === 'custom') $tn.focus(); } });
       ov.addEventListener('click', function (e) { if (e.target.closest('[data-x]')) close(); });
-      $('bscClear').addEventListener('click', function () { $('bscTitle').value = ''; $c.value = ''; subs(''); $('bscR').value = ''; $('bscD').value = ''; $('bscRm').value = 'starts'; $('bscDm').value = 'contains'; top('0'); });
+      $('bscClear').addEventListener('click', function () { $c.value = ''; subs(''); $('bscR').value = ''; $('bscD').value = ''; $('bscRm').value = 'starts'; $('bscDm').value = 'contains'; top('0'); });
       $('bscF').addEventListener('submit', function (e) {
         e.preventDefault();
         var n = mode === 'custom' ? Math.max(1, Math.min(200, parseInt($tn.value, 10) || 0)) : (parseInt(mode, 10) || 0);
         var fd = new FormData();
-        fd.append('save_shortcut', 1); fd.append('title', $('bscTitle').value.trim()); fd.append('category_id', $c.value); fd.append('subcategory_id', $s.value);
+        fd.append('active', $('bscAct').checked ? 1 : 0); fd.append('title', $('bscTitle').value.trim()); fd.append('category_id', $c.value); fd.append('subcategory_id', $s.value);
         fd.append('ref_q', $('bscR').value.trim()); fd.append('ref_mode', $('bscRm').value); fd.append('desc_q', $('bscD').value.trim()); fd.append('desc_mode', $('bscDm').value); fd.append('top_n', n);
+        if (mode === 'custom' && !(parseInt($tn.value, 10) > 0)) { toast('Indiquez le nombre d\'articles du top', false); return; }
         var ok = $('bscOk'); ok.disabled = true; ok.textContent = 'Enregistrement…';
-        call(U.base + '/' + row.id + '/save', {method: 'POST', body: fd}).then(function () { close(); toast('Raccourci enregistré'); return load(); })
+        call(U.base + '/' + row.id + '/raccourcis' + (scId ? '/' + scId : ''), {method: 'POST', body: fd}).then(function () { close(); openSp[row.id] = true; toast('Raccourci enregistré'); return load(); })
           .catch(function () { ok.disabled = false; ok.textContent = 'Enregistrer'; toast('Enregistrement impossible', false); });
       });
     }

@@ -12,7 +12,7 @@
   <div class="brandwrap" id="brandWrap">
     <button type="button" class="brandbtn" id="brandBtn" aria-haspopup="true" aria-expanded="false" aria-controls="brandMenu" title="Raccourcis par marque"><svg class="ic"><use href="#i-list"/></svg><span>Raccourci</span><svg class="ic sm chev"><use href="#i-arrow"/></svg></button>
     <div class="brandmenu" id="brandMenu" hidden role="menu" aria-label="Raccourcis par marque">
-      <p class="bm-hint">Choisissez une marque : vous pourrez affiner par famille, référence, désignation ou top ventes.</p>
+      <p class="bm-hint">Un clic ouvre directement la sélection préparée pour vous.</p>
       <div class="bm-grid">@include('portal._brands', ['featured' => $featured])</div>
       <button type="button" class="bm-all" id="brandAll">Voir tout le catalogue</button>
     </div>
@@ -136,8 +136,7 @@
       URL_CARTGET = {!! json_encode(route('portal.cart', [], false)) !!},
       URL_CLR = {!! json_encode(route('portal.cart.clear', [], false)) !!},
       URL_BULK = {!! json_encode(route('portal.bulk', [], false)) !!},
-      URL_ORDER = {!! json_encode(route('portal.order.store', [], false)) !!},
-      URL_SC = {!! json_encode(route('portal.shortcut', ['brand' => 999999999], false)) !!}.replace('999999999', '__ID__');
+      URL_ORDER = {!! json_encode(route('portal.order.store', [], false)) !!};
   var OPT = {!! json_encode(['brands' => collect($options['brands'])->pluck('name', 'id'), 'categories' => collect($options['categories'])->pluck('name', 'id'), 'subs' => array_map(function ($m) { return $m['name']; }, $options['subMap'] ?? []), 'subParent' => array_map(function ($m) { return $m['parent']; }, $options['subMap'] ?? [])], 15) !!};
   var CSRF = document.querySelector('meta[name=csrf-token]').content;
   var st = {!! json_encode(['q' => $filters['q'], 'brand' => $filters['brand'], 'category' => $filters['category'], 'sub' => $filters['sub'], 'stock' => $filters['stock'], 'fav' => $filters['fav'], 'sort' => $filters['sort'], 'ref' => $filters['ref'], 'refm' => $filters['refm'], 'desc' => $filters['desc'], 'descm' => $filters['descm'], 'top' => $filters['top'], 'page' => (int) request('page', 1), 'all' => false], 15) !!};
@@ -663,121 +662,29 @@
     apply();
   })();
 
-  /* ── Raccourci : bouton de l'en-tête → marque → fenêtre de filtres (famille, référence, désignation, top ventes) ── */
+  /* ── Raccourci : bouton de l'en-tête → un clic sur une tuile applique directement les filtres préréglés dans l'ERP ── */
   (function () {
     var btn = document.getElementById('brandBtn'), pn = document.getElementById('brandMenu');
     function toggle(on) { if (!pn) return; pn.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
     if (btn) btn.addEventListener('click', function (e) { e.stopPropagation(); toggle(pn.hidden); });
-    var ov = null, scSeq = 0;
-
-    function closeSc() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); ov = null; document.body.style.overflow = ''; }
-    function shell(inner) {
-      if (!ov) {
-        ov = document.createElement('div'); ov.className = 'scm-ov';
-        ov.addEventListener('mousedown', function (e) { if (e.target === ov) closeSc(); });
-        document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-      }
-      ov.innerHTML = '<div class="scm" role="dialog" aria-modal="true" aria-labelledby="scmT">' + inner + '</div>';
-      return ov.firstChild;
-    }
-    function opts(list, sel, all) {
-      return '<option value="">' + esc(all) + '</option>' + list.map(function (o) { return '<option value="' + esc(o.id) + '"' + (String(o.id) === String(sel) ? ' selected' : '') + '>' + esc(o.name) + ' (' + o.n + ')</option>'; }).join('');
-    }
-
-    function openShortcut(id) {
-      var my = ++scSeq;
-      shell('<div class="scm-load"><span class="spin lg"></span><span>Ouverture du raccourci…</span></div>');
-      getJson(URL_SC.replace('__ID__', encodeURIComponent(id))).then(function (j) {
-        if (my !== scSeq || !ov) return;
-        if (!j || !j.ok) { closeSc(); toast((j && j.message) || 'Raccourci indisponible.', {err: true}); return; }
-        render(j.shortcut);
-      }).catch(function (e) { if (my === scSeq) { closeSc(); if (e && e.message !== 'session') toast('Raccourci indisponible. Vérifiez votre connexion.', {err: true}); } });
-    }
-
-    function render(d) {
-      // si ce raccourci est déjà appliqué, on repart des filtres en cours ; sinon des préréglages réglés dans l'ERP
-      var cur = st.brand.length === 1 && st.brand[0] === d.id && (st.ref || st.desc || st.top > 0 || st.category.length);
-      var v = cur ? {category: st.category[0] || '', sub: st.sub[0] || '', ref: st.ref, refm: st.refm, desc: st.desc, descm: st.descm, top: st.top} : d.preset;
-      var fam = d.families || [];
-      var h = '<div class="scm-h">' +
-        (d.logo ? '<span class="scm-logo"><img src="' + esc(d.logo) + '" alt=""></span>' : '<span class="scm-logo scm-ini">' + esc((d.name || '?').charAt(0).toUpperCase()) + '</span>') +
-        '<div class="scm-ht"><h2 id="scmT">' + esc(d.title) + '</h2><p>' + Number(d.n).toLocaleString('fr-FR') + ' article' + (d.n > 1 ? 's' : '') + ' disponibles au catalogue' + (d.title !== d.name ? ' · ' + esc(d.name) : '') + '</p></div>' +
-        '<button type="button" class="scm-x" data-scx aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button></div>' +
-        '<form class="scm-b" id="scmF" autocomplete="off">' +
-          '<div class="scm-row2"><label class="scm-f"><span>Famille</span><select name="cat" id="scCat">' + opts(fam, v.category, 'Toutes les familles') + '</select></label>' +
-          '<label class="scm-f"><span>Sous-famille</span><select name="sub" id="scSub"></select></label></div>' +
-          '<div class="scm-f"><span>Référence</span><div class="scm-in"><select name="refm" id="scRefM"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" name="ref" id="scRef" maxlength="60" placeholder="ex. 0986" inputmode="text" autocapitalize="characters" spellcheck="false"></div></div>' +
-          '<div class="scm-f"><span>Désignation</span><div class="scm-in"><select name="descm" id="scDescM"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" name="desc" id="scDesc" maxlength="120" placeholder="ex. plaquettes avant" spellcheck="false"></div></div>' +
-          '<div class="scm-f"><span>Top ventes de cette marque</span><div class="scm-top" id="scTop" role="radiogroup" aria-label="Top ventes">' +
-            '<button type="button" role="radio" data-top="0">Tous les articles</button><button type="button" role="radio" data-top="10">Top 10</button><button type="button" role="radio" data-top="20">Top 20</button><button type="button" role="radio" data-top="custom">Personnalisé</button>' +
-            '<input type="number" id="scTopN" min="1" max="200" step="1" inputmode="numeric" placeholder="Nombre" aria-label="Nombre d\'articles" hidden></div>' +
-          '<small class="scm-hint" id="scTopHint"></small></div>' +
-          '<div class="scm-sum" id="scSum" aria-live="polite"></div>' +
-        '</form>' +
-        '<div class="scm-ft"><button type="button" class="scm-ghost" id="scReset">Réinitialiser</button><span class="scm-sp"></span>' +
-          '<button type="button" class="scm-ghost" id="scAll">Toute la marque</button><button type="submit" form="scmF" class="scm-go" id="scGo">Afficher les articles</button></div>';
-      var box = shell(h);
-      var $c = box.querySelector('#scCat'), $s = box.querySelector('#scSub'), $rm = box.querySelector('#scRefM'), $r = box.querySelector('#scRef'),
-          $dm = box.querySelector('#scDescM'), $d = box.querySelector('#scDesc'), $t = box.querySelector('#scTop'), $tn = box.querySelector('#scTopN');
-      var topMode = '0';
-
-      function fillSubs(sel) {
-        var f = fam.filter(function (x) { return x.id === $c.value; })[0], subs = f ? f.subs : [];
-        $s.innerHTML = opts(subs, sel, subs.length ? 'Toutes les sous-familles' : (f ? 'Aucune sous-famille' : 'Choisissez une famille'));
-        $s.disabled = !subs.length;
-      }
-      function setTop(m, n) {
-        topMode = m;
-        [].forEach.call($t.querySelectorAll('button'), function (b) { var on = b.getAttribute('data-top') === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
-        $tn.hidden = m !== 'custom'; if (m === 'custom') { if (n) $tn.value = n; try { $tn.focus(); $tn.select(); } catch (e) { } }
-        box.querySelector('#scTopHint').textContent = m === '0' ? '' : 'Les articles de cette sélection les plus vendus (12 derniers mois), du plus vendu au moins vendu.';
-        sum();
-      }
-      function topVal() { if (topMode === 'custom') return Math.max(0, Math.min(200, parseInt($tn.value, 10) || 0)); return parseInt(topMode, 10) || 0; }
-      function sum() {
-        var a = [], f = fam.filter(function (x) { return x.id === $c.value; })[0];
-        if (f) a.push(f.name + ($s.value ? ' › ' + $s.options[$s.selectedIndex].text.replace(/\s*\(\d+\)$/, '') : ''));
-        if ($r.value.trim()) a.push('référence ' + ($rm.value === 'contains' ? 'contient ' : 'commence par ') + '« ' + $r.value.trim() + ' »');
-        if ($d.value.trim()) a.push('désignation ' + ($dm.value === 'starts' ? 'commence par ' : 'contient ') + '« ' + $d.value.trim() + ' »');
-        var t = topVal(); if (t > 0) a.push('top ' + t + ' des ventes');
-        box.querySelector('#scSum').innerHTML = a.length ? '<b>Sélection :</b> ' + a.map(esc).join(' · ') : 'Aucun filtre : toute la marque sera affichée.';
-      }
-      function apply(vv) {
-        $c.value = vv.category || ''; if ($c.value !== (vv.category || '')) $c.value = '';
-        fillSubs(vv.sub || '');
-        $rm.value = vv.refm === 'contains' ? 'contains' : 'starts'; $r.value = vv.ref || '';
-        $dm.value = vv.descm === 'starts' ? 'starts' : 'contains'; $d.value = vv.desc || '';
-        var t = parseInt(vv.top, 10) || 0;
-        setTop(t === 0 ? '0' : (t === 10 ? '10' : (t === 20 ? '20' : 'custom')), t);
-      }
-      function submit(onlyBrand) {
-        var p = {brand: [d.id], q: '', stock: false, fav: false, all: false, category: [], sub: [], ref: '', refm: 'starts', desc: '', descm: 'contains', top: 0};
-        if (!onlyBrand) {
-          if ($c.value) { p.category = [$c.value]; if ($s.value) p.sub = [$s.value]; }
-          p.ref = $r.value.trim(); p.refm = $rm.value; p.desc = $d.value.trim(); p.descm = $dm.value; p.top = topVal();
-        }
-        closeSc(); setQ(''); go(p);
-      }
-      apply(v);
-      box.addEventListener('click', function (e) {
-        if (e.target.closest('[data-scx]')) { closeSc(); return; }
-        var tb = e.target.closest('[data-top]'); if (tb && $t.contains(tb)) { setTop(tb.getAttribute('data-top'), parseInt($tn.value, 10) || 20); return; }
-        if (e.target.closest('#scReset')) { apply(d.preset); return; }
-        if (e.target.closest('#scAll')) { submit(true); return; }
-      });
-      box.addEventListener('input', sum);
-      $c.addEventListener('change', function () { fillSubs(''); sum(); });
-      $s.addEventListener('change', sum);
-      box.querySelector('#scmF').addEventListener('submit', function (e) { e.preventDefault(); submit(false); });
-      var first = box.querySelector('#scRef'); try { first.focus(); } catch (x) { }
-    }
-
     document.addEventListener('click', function (e) {
       if (pn && !pn.hidden && !e.target.closest('#brandWrap')) toggle(false);
-      var t = e.target.closest('[data-brandgo]');
-      if (t) { e.preventDefault(); toggle(false); openShortcut(t.getAttribute('data-brandgo')); }
+      var sc = e.target.closest('[data-sc]'), t = sc ? null : e.target.closest('[data-brandgo]');
+      if (!sc && !t) return;
+      e.preventDefault(); toggle(false);
+      var qi = document.getElementById('q'); if (qi) qi.value = '';
+      var g = function (k) { return sc.getAttribute('data-' + k) || ''; };
+      var p = {brand: [sc ? g('b') : t.getAttribute('data-brandgo')], q: '', category: [], sub: [], ref: '', refm: 'starts', desc: '', descm: 'contains', top: 0, stock: false, fav: false, all: false};
+      if (sc) {
+        if (g('cat')) { p.category = [g('cat')]; if (g('sub')) p.sub = [g('sub')]; }
+        p.ref = g('ref'); p.refm = g('refm') === 'contains' ? 'contains' : 'starts';
+        p.desc = g('desc'); p.descm = g('descm') === 'starts' ? 'starts' : 'contains';
+        p.top = Math.max(0, Math.min(200, parseInt(g('top'), 10) || 0));
+      }
+      go(p);
+      try { window.scrollTo({top: 0, behavior: 'smooth'}); } catch (x) { window.scrollTo(0, 0); }
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { toggle(false); if (ov) closeSc(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggle(false); });
     var all = document.getElementById('brandAll');
     if (all) all.addEventListener('click', function () { toggle(false); var qi = document.getElementById('q'); if (qi) qi.value = ''; go({brand: [], q: '', category: [], sub: [], stock: false, fav: false, all: true}); });
   })();

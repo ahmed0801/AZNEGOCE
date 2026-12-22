@@ -1,7 +1,20 @@
-{{-- Tuiles « marques vedettes » (logo + nom). $featured vient de PortalCatalogService::featuredBrands(). Un clic ouvre la fenêtre du raccourci (filtres de la marque) (data-brandgo, géré dans catalog.blade.php). --}}
+{{-- Tuiles du bouton « Raccourci » (logo + titre). $featured vient de PortalCatalogService::featuredBrands().
+     Une marque avec des raccourcis (créés dans l'ERP, « Marques vedettes ») affiche une tuile par raccourci, avec ses filtres déjà réglés (data-sc, géré dans catalog.blade.php).
+     Une marque sans raccourci affiche une tuile simple qui ouvre toute la marque (data-brandgo). --}}
 @foreach($featured as $b)
-  <button type="button" class="bt" data-brandgo="{{ $b['id'] }}" title="Raccourci {{ $b['title'] ?? $b['name'] }}">
-    @if(!empty($b['logo']))<img src="{{ asset($b['logo']) }}" alt="" loading="lazy" decoding="async">@else<i aria-hidden="true">{{ mb_strtoupper(mb_substr($b['name'], 0, 1)) }}</i>@endif
-    <b>{{ $b['title'] ?? $b['name'] }}</b>
-  </button>
+  @php $logo = !empty($b['logo']) ? '<img src="' . e(asset($b['logo'])) . '" alt="" loading="lazy" decoding="async">' : '<i aria-hidden="true">' . e(mb_strtoupper(mb_substr($b['name'], 0, 1))) . '</i>'; @endphp
+  @if(!empty($b['shortcuts']))
+    @foreach($b['shortcuts'] as $sc)
+      <button type="button" class="bt" data-sc="1" data-b="{{ $b['id'] }}" data-cat="{{ $sc['cat'] }}" data-sub="{{ $sc['sub'] }}" data-ref="{{ $sc['ref'] }}" data-refm="{{ $sc['refm'] }}" data-desc="{{ $sc['desc'] }}" data-descm="{{ $sc['descm'] }}" data-top="{{ $sc['top'] }}" title="{{ $sc['title'] }}{{ $sc['label'] !== '' ? ' — ' . $sc['label'] : '' }}">
+        {!! $logo !!}
+        <b>{{ $sc['title'] }}</b>
+        @if($sc['label'] !== '')<small>{{ $sc['label'] }}</small>@endif
+      </button>
+    @endforeach
+  @else
+    <button type="button" class="bt" data-brandgo="{{ $b['id'] }}" title="Catalogue {{ $b['name'] }}">
+      {!! $logo !!}
+      <b>{{ $b['name'] }}</b>
+    </button>
+  @endif
 @endforeach

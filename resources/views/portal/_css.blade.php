@@ -500,40 +500,6 @@ button.tk{width:100%;font:inherit}
 @media (max-width:640px){.omni-row{grid-column:1/-1;grid-row:2;max-width:none}.brandbtn span{display:none}.brandbtn{padding:0 12px}.brandmenu{position:fixed;left:8px;right:8px;top:116px;width:auto}.bm-grid{grid-template-columns:repeat(3,1fr)}}
 @media (prefers-reduced-motion:reduce){.hero-disc .disc,.tk-dot{animation:none!important}.tk:hover,.pc:hover,.kpi:hover{transform:none}}
 
-/* ─────────── raccourci (fenêtre de filtres d'une marque) ─────────── */
 .bm-hint{margin:0 2px 12px;font-size:.84rem;color:var(--ink3)}
-.scm-ov{position:fixed;inset:0;z-index:300;background:rgba(10,14,20,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px 14px;overflow:auto;animation:scmf .16s ease-out}
-.scm{width:min(560px,100%);background:var(--surface);color:var(--ink);border-radius:20px;box-shadow:0 30px 80px rgba(10,14,20,.4);overflow:hidden;animation:scmu .2s ease-out}
-@keyframes scmf{from{opacity:0}to{opacity:1}}@keyframes scmu{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.scm-ov,.scm{animation:none}}
-.scm-load{display:flex;align-items:center;gap:12px;justify-content:center;padding:44px 20px;color:var(--ink2);font-weight:600}
-.scm-h{display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1px solid var(--line);background:var(--wash)}
-.scm-logo{flex:0 0 auto;width:64px;height:48px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
-.scm-logo img{max-width:88%;max-height:88%;object-fit:contain}
-.scm-ini{font-weight:800;font-size:1.3rem;color:var(--brand)}
-.scm-ht{min-width:0;flex:1}.scm-ht h2{margin:0;font-size:1.2rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}.scm-ht p{margin:2px 0 0;font-size:.82rem;color:var(--ink3)}
-.scm-x{flex:0 0 auto;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink2);display:grid;place-items:center;cursor:pointer}
-.scm-x:hover{border-color:var(--brand);color:var(--brand)}
-.scm-b{padding:18px 20px 6px;display:flex;flex-direction:column;gap:14px}
-.scm-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.scm-f{display:flex;flex-direction:column;gap:6px;min-width:0}
-.scm-f>span{font-size:.8rem;font-weight:700;color:var(--ink2)}
-.scm-f select,.scm-f input[type=text],.scm-top input{height:44px;width:100%;min-width:0;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;padding:0 12px}
-.scm-f select:disabled{background:var(--ground);color:var(--ink3)}
-.scm-f select:focus,.scm-f input:focus,.scm-top input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px var(--wash2)}
-.scm-in{display:grid;grid-template-columns:150px 1fr;gap:8px}
-.scm-top{display:flex;flex-wrap:wrap;gap:8px}
-.scm-top button{height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:.88rem;cursor:pointer}
-.scm-top button:hover{border-color:var(--brand)}
-.scm-top button.on{border-color:var(--brand);background:var(--brand);color:#fff}
-.scm-top input{width:110px;height:40px;border-radius:99px;text-align:center}
-.scm-hint{color:var(--ink3);font-size:.78rem}
-.scm-sum{font-size:.84rem;color:var(--ink2);background:var(--ground);border-radius:12px;padding:10px 12px;line-height:1.4}
-.scm-ft{display:flex;align-items:center;gap:10px;padding:14px 20px 18px;flex-wrap:wrap}
-.scm-sp{flex:1}
-.scm-ghost{height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
-.scm-ghost:hover{border-color:var(--brand);color:var(--brand)}
-.scm-go{height:44px;padding:0 20px;border-radius:12px;border:0;background:var(--brand);color:#fff;font:inherit;font-weight:800;cursor:pointer}
-.scm-go:hover{filter:brightness(1.1)}
-@media (max-width:560px){.scm-ov{padding:0;align-items:flex-end}.scm{border-radius:20px 20px 0 0;max-height:94vh;overflow:auto}.scm-row2{grid-template-columns:1fr}.scm-in{grid-template-columns:1fr}.scm-sp{display:none}.scm-ft>*{flex:1 1 100%}}
+.bt small{font-size:.68rem;font-weight:600;color:var(--ink3);text-align:center;line-height:1.2;overflow-wrap:anywhere}
 </style>

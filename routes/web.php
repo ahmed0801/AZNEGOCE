@@ -128,7 +128,9 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
             Route::get('/catalogue', [PortalCatalogController::class, 'index'])->name('portal.catalog');
             Route::get('/suggestions', [PortalCatalogController::class, 'suggest'])->middleware('throttle:120,1')->name('portal.suggest');
 
-            Route::get('/raccourci/{brand}', [PortalCatalogController::class, 'shortcut'])->whereNumber('brand')->name('portal.shortcut');
+
+            Route::get('/b2b/marques/{brandId}/familles', [PortalBrandAdminController::class, 'families'])->whereNumber('brandId')->name('b2b.brands.families');
+
             Route::get('/article/{item}', [PortalCatalogController::class, 'item'])->whereNumber('item')->name('portal.item');
             Route::get('/article/{item}/equivalents', [PortalCatalogController::class, 'equivalents'])->whereNumber('item')->name('portal.equivalents');
 
@@ -963,6 +965,12 @@ Route::post('/b2b/marques/auto', [PortalBrandAdminController::class, 'auto'])->n
 Route::post('/b2b/marques/order', [PortalBrandAdminController::class, 'order'])->name('b2b.brands.order');
 
 Route::get('/b2b/marques/{brandId}/familles', [PortalBrandAdminController::class, 'families'])->whereNumber('brandId')->name('b2b.brands.families');
+
+Route::post('/b2b/marques/{id}/raccourcis', [PortalBrandAdminController::class, 'shortcutSave'])->whereNumber('id')->name('b2b.brands.shortcut.add');
+Route::post('/b2b/marques/{id}/raccourcis/{sid}', [PortalBrandAdminController::class, 'shortcutSave'])->whereNumber('id')->whereNumber('sid')->name('b2b.brands.shortcut.save');
+Route::post('/b2b/marques/raccourcis/{sid}/actif', [PortalBrandAdminController::class, 'shortcutToggle'])->whereNumber('sid')->name('b2b.brands.shortcut.toggle');
+Route::delete('/b2b/marques/raccourcis/{sid}', [PortalBrandAdminController::class, 'shortcutDestroy'])->whereNumber('sid')->name('b2b.brands.shortcut.delete');
+
 Route::post('/b2b/marques/{id}/save', [PortalBrandAdminController::class, 'save'])->whereNumber('id')->name('b2b.brands.save');
 Route::delete('/b2b/marques/{id}', [PortalBrandAdminController::class, 'destroy'])->whereNumber('id')->name('b2b.brands.delete');
 

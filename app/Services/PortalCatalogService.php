@@ -650,17 +650,41 @@ class PortalCatalogService
      */
     public function featuredBrands()
     {
-        return Cache::remember('portal_featured_brands_v2', 600, function () {
+        return Cache::remember('portal_featured_brands_v3', 600, function () {
             try {
                 if (!Schema::hasTable('portal_featured_brands')) return [];
                 $n = [];
                 foreach ($this->filterOptions()['brands'] as $b) { $n[(string) $b['id']] = (int) $b['n']; }
+
+                // raccourcis créés dans l'ERP (Marques vedettes) : filtres préréglés, le client n'a qu'à cliquer
+                $sc = [];
+                if (Schema::hasTable('portal_brand_shortcuts')) {
+                    $cat = DB::table('item_categories')->pluck('name', 'id')->all();
+                    $sub = []; try { $sub = DB::table('item_subcategories')->pluck('name', 'id')->all(); } catch (\Throwable $e) { }
+                    foreach (DB::table('portal_brand_shortcuts')->where('active', 1)->orderBy('position')->orderBy('id')->get() as $r) {
+                        $lab = [];
+                        if ($r->subcategory_id !== null && isset($sub[$r->subcategory_id])) $lab[] = $sub[$r->subcategory_id];
+                        elseif ($r->category_id !== null && isset($cat[$r->category_id])) $lab[] = $cat[$r->category_id];
+                        if (trim((string) $r->ref_q) !== '') $lab[] = 'réf. ' . ($r->ref_mode === 'contains' ? '…' . $r->ref_q . '…' : $r->ref_q . '…');
+                        if (trim((string) $r->desc_q) !== '') $lab[] = '« ' . $r->desc_q . ' »';
+                        if ((int) $r->top_n > 0) $lab[] = 'Top ' . (int) $r->top_n;
+                        $sc[(string) $r->brand_id][] = [
+                            'id' => (string) $r->id, 'title' => trim((string) $r->title), 'label' => implode(' · ', $lab),
+                            'cat' => $r->category_id !== null ? (string) $r->category_id : '', 'sub' => $r->subcategory_id !== null ? (string) $r->subcategory_id : '',
+                            'ref' => (string) $r->ref_q, 'refm' => $r->ref_mode === 'contains' ? 'contains' : 'starts',
+                            'desc' => (string) $r->desc_q, 'descm' => $r->desc_mode === 'starts' ? 'starts' : 'contains', 'top' => (int) $r->top_n,
+                        ];
+                    }
+                }
+
                 $out = [];
                 $rows = DB::table('portal_featured_brands as f')->join('brands as b', 'b.id', '=', 'f.brand_id')->where('f.active', 1)
-                    ->orderBy('f.position')->orderBy('b.name')->get(['b.id', 'b.name', 'f.logo_path', 'f.title']);
+                    ->orderBy('f.position')->orderBy('b.name')->get(['b.id', 'b.name', 'f.logo_path']);
                 foreach ($rows as $r) {
                     if (empty($n[(string) $r->id])) continue;
-                    $out[] = ['id' => (string) $r->id, 'name' => $r->name, 'title' => trim((string) $r->title) !== '' ? trim((string) $r->title) : $r->name, 'logo' => $r->logo_path, 'n' => $n[(string) $r->id]];
+                    $list = [];
+                    foreach (($sc[(string) $r->id] ?? []) as $x) { if ($x['title'] === '') $x['title'] = $r->name; $list[] = $x; }
+                    $out[] = ['id' => (string) $r->id, 'name' => $r->name, 'logo' => $r->logo_path, 'n' => $n[(string) $r->id], 'shortcuts' => $list];
                 }
                 return $out;
             } catch (\Throwable $e) { return []; }
@@ -691,33 +715,6 @@ class PortalCatalogService
             usort($out, function ($a, $b) { return strcasecmp($a['name'], $b['name']); });
             return $out;
         });
-    }
-
-    /** Données du raccourci d'une marque vedette active : titre, logo, filtres préréglés, familles. null si la marque n'est pas un raccourci. */
-    public function brandShortcut($brandId)
-    {
-        $row = DB::table('portal_featured_brands as f')->join('brands as b', 'b.id', '=', 'f.brand_id')
-            ->where('f.brand_id', (int) $brandId)->where('f.active', 1)->first(['b.id', 'b.name', 'f.logo_path', 'f.title', 'f.category_id', 'f.subcategory_id', 'f.ref_q', 'f.ref_mode', 'f.desc_q', 'f.desc_mode', 'f.top_n']);
-        if (!$row) return null;
-        $fam = $this->brandFamilies($row->id);
-        $cat = (string) $row->category_id; $sub = $row->subcategory_id !== null ? (string) $row->subcategory_id : '';
-        // un préréglage qui ne correspond plus à aucun article est ignoré (famille supprimée, par exemple)
-        $catOk = false; $subOk = false;
-        foreach ($fam as $c) { if ($c['id'] === $cat) { $catOk = true; foreach ($c['subs'] as $s) if ($s['id'] === $sub) $subOk = true; } }
-        if (!$catOk) { $cat = ''; $sub = ''; } elseif (!$subOk) { $sub = ''; }
-        return [
-            'id' => (string) $row->id, 'name' => $row->name,
-            'title' => trim((string) $row->title) !== '' ? trim((string) $row->title) : $row->name,
-            'logo' => $row->logo_path ? asset($row->logo_path) : null,
-            'n' => array_sum(array_map(function ($c) { return $c['n']; }, $fam)),
-            'families' => $fam,
-            'preset' => [
-                'category' => $cat, 'sub' => $sub,
-                'ref' => (string) $row->ref_q, 'refm' => $row->ref_mode === 'contains' ? 'contains' : 'starts',
-                'desc' => (string) $row->desc_q, 'descm' => $row->desc_mode === 'starts' ? 'starts' : 'contains',
-                'top' => (int) $row->top_n,
-            ],
-        ];
     }
 
     /**
