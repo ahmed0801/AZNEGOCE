@@ -225,6 +225,68 @@ class PortalCatalogService
                 $s->select('item_id')->from('portal_favorites')->where('customer_id', $this->customerId);
             });
         }
+        $this->applyShortcut($qb, $f);
+    }
+
+    /** Vrai si au moins un filtre « raccourci » (référence, désignation, top ventes) est actif. */
+    public static function hasShortcut(array $f)
+    {
+        return trim((string) ($f['ref'] ?? '')) !== '' || trim((string) ($f['desc'] ?? '')) !== '' || (int) ($f['top'] ?? 0) > 0;
+    }
+
+    /** Filtres du raccourci d'une marque : référence commence par / contient, désignation commence par / contient, top ventes. */
+    private function applyShortcut($qb, array $f)
+    {
+        $ref = trim((string) ($f['ref'] ?? ''));
+        if ($ref !== '') {
+            $starts = ($f['refm'] ?? 'starts') !== 'contains';
+            $norm = self::normalizeRef($ref);
+            if ($norm !== '' && $this->hasNormColumns()) {
+                $qb->where('items.code_norm', 'LIKE', ($starts ? '' : '%') . $this->likeEscape($norm) . '%');
+            } else {
+                $qb->where('items.code', 'LIKE', ($starts ? '' : '%') . $this->likeEscape($ref) . '%');
+            }
+        }
+        $desc = trim((string) ($f['desc'] ?? ''));
+        if ($desc !== '') {
+            if (($f['descm'] ?? 'contains') === 'starts') {
+                $qb->where('items.name', 'LIKE', $this->likeEscape($desc) . '%');
+            } else {
+                foreach (array_slice(self::tokens($desc), 0, 6) as $t) $qb->where('items.name', 'LIKE', '%' . $this->likeEscape($t) . '%');
+            }
+        }
+        if ((int) ($f['top'] ?? 0) > 0) $qb->whereIn('items.id', $this->topItemIds($f) ?: [0]);
+    }
+
+    /**
+     * Articles les plus vendus (quantités livrées sur les 12 derniers mois, BL annulés exclus ; tout l'historique si rien sur 12 mois),
+     * parmi ceux qui respectent les autres filtres (marque, famille, sous-famille, référence, désignation). Classés du plus vendu au moins vendu.
+     * Ne renvoie que des identifiants d'articles : aucune donnée de vente d'un client. Cache 10 min.
+     */
+    public function topItemIds(array $f)
+    {
+        $n = max(0, min(200, (int) ($f['top'] ?? 0)));
+        if ($n < 1) return [];
+        $g = $f; $g['top'] = 0;
+        $key = 'portal_top_' . md5(json_encode([$n, $g['brand'] ?? [], $g['category'] ?? [], $g['sub'] ?? [], $g['ref'] ?? '', $g['refm'] ?? '', $g['desc'] ?? '', $g['descm'] ?? '', $this->hasNormColumns()]));
+        return Cache::remember($key, 600, function () use ($g, $n) {
+            $run = function ($since) use ($g, $n) {
+                $qb = DB::table('items')->where('items.is_active', 1);
+                if (!empty($g['brand']))    $qb->whereIn('items.brand_id', $g['brand']);
+                if (!empty($g['category'])) $qb->whereIn('items.category_id', $g['category']);
+                if (!empty($g['sub']))      $qb->whereIn('items.subcategory_id', $g['sub']);
+                $this->applyShortcut($qb, $g);
+                $qb->join('delivery_note_lines as dnl', 'dnl.article_code', '=', 'items.code')
+                    ->join('delivery_notes as dn', 'dn.id', '=', 'dnl.delivery_note_id')
+                    ->where('dn.status', '!=', 'annulé');
+                if ($since) $qb->where('dn.delivery_date', '>=', $since);
+                return $qb->groupBy('items.id')->orderByRaw('SUM(dnl.delivered_quantity) DESC')->orderBy('items.id')->limit($n)->pluck('items.id')->map(function ($i) { return (int) $i; })->all();
+            };
+            try {
+                $ids = $run(now()->subMonths(12)->toDateString());
+                return $ids ?: $run(null);
+            } catch (\Throwable $e) { return []; }
+        });
     }
 
     private function baseQuery()
@@ -281,6 +343,10 @@ class PortalCatalogService
             case 'stock':      $qb->orderByDesc('stock_qty'); break;
             case 'ref':        $qb->orderBy('items.code'); break;
             default:
+                if ((int) ($f['top'] ?? 0) > 0) {
+                    $top = $this->topItemIds($f);
+                    if ($top) $qb->orderByRaw('FIELD(items.id, ' . implode(',', array_map('intval', $top)) . ')');
+                }
                 if ($q !== '') $this->relevanceOrder($qb, $q, $approx);
                 // « en stock d'abord » : calculé seulement si la liste est raisonnable (sinon on trierait le stock de dizaines de milliers d'articles)
                 if (!$capped) $qb->orderByRaw('(' . self::STOCK . ' > 0) DESC');
@@ -310,7 +376,7 @@ class PortalCatalogService
     /** Nombre de résultats, plafonné à COUNT_CAP + 1 (donc jamais plus que ça à parcourir), en cache 60 s. */
     private function countCapped(array $f, $approx)
     {
-        $key = 'portal_cnt_' . md5(json_encode([$f['q'] ?? '', $f['brand'] ?? [], $f['category'] ?? [], $f['sub'] ?? [], !empty($f['stock']), !empty($f['fav']) ? $this->customerId : 0, (bool) $approx, $this->legacy, $this->hasNameFt()]));
+        $key = 'portal_cnt_' . md5(json_encode([$f['q'] ?? '', $f['brand'] ?? [], $f['category'] ?? [], $f['sub'] ?? [], !empty($f['stock']), !empty($f['fav']) ? $this->customerId : 0, $f['ref'] ?? '', $f['refm'] ?? '', $f['desc'] ?? '', $f['descm'] ?? '', (int) ($f['top'] ?? 0), (bool) $approx, $this->legacy, $this->hasNameFt()]));
         return (int) Cache::remember($key, 60, function () use ($f, $approx) {
             $qb = DB::table('items')->where('items.is_active', 1);
             $this->applyQuery($qb, $f['q'] ?? '', $approx);
@@ -356,11 +422,15 @@ class PortalCatalogService
         $opts = $this->filterOptions();
 
         // UN SEUL balayage des articles qui correspondent au texte (au lieu d'un par filtre), puis comptage en mémoire.
-        $key = 'portal_facets_' . md5(json_encode([$f['q'] ?? '', !empty($f['stock']), $approx, $this->legacy, $this->hasNameFt()]));
+        $key = 'portal_facets_' . md5(json_encode([$f['q'] ?? '', !empty($f['stock']), $f['ref'] ?? '', $f['refm'] ?? '', $f['desc'] ?? '', $f['descm'] ?? '', (int) ($f['top'] ?? 0), $f['brand'] ?? [], $approx, $this->legacy, $this->hasNameFt()]));
         $rows = Cache::remember($key, 120, function () use ($f, $approx) {
             $qb = DB::table('items')->where('items.is_active', 1);
             if (!empty($f['stock'])) $qb->whereRaw(self::STOCK . ' > 0');
             $this->applyQuery($qb, $f['q'] ?? '', $approx);
+            if (self::hasShortcut($f)) {   // raccourci : les compteurs tiennent compte de la marque et des filtres du raccourci
+                if (!empty($f['brand'])) $qb->whereIn('items.brand_id', $f['brand']);
+                $this->applyShortcut($qb, $f);
+            }
             return $qb->limit(20000)->get(['items.id', 'items.brand_id', 'items.category_id', 'items.subcategory_id'])
                 ->map(function ($r) { return [(int) $r->id, $r->brand_id, $r->category_id, $r->subcategory_id]; })->all();
         });
@@ -580,21 +650,74 @@ class PortalCatalogService
      */
     public function featuredBrands()
     {
-        return Cache::remember('portal_featured_brands_v1', 600, function () {
+        return Cache::remember('portal_featured_brands_v2', 600, function () {
             try {
                 if (!Schema::hasTable('portal_featured_brands')) return [];
                 $n = [];
                 foreach ($this->filterOptions()['brands'] as $b) { $n[(string) $b['id']] = (int) $b['n']; }
                 $out = [];
                 $rows = DB::table('portal_featured_brands as f')->join('brands as b', 'b.id', '=', 'f.brand_id')->where('f.active', 1)
-                    ->orderBy('f.position')->orderBy('b.name')->get(['b.id', 'b.name', 'f.logo_path']);
+                    ->orderBy('f.position')->orderBy('b.name')->get(['b.id', 'b.name', 'f.logo_path', 'f.title']);
                 foreach ($rows as $r) {
                     if (empty($n[(string) $r->id])) continue;
-                    $out[] = ['id' => (string) $r->id, 'name' => $r->name, 'logo' => $r->logo_path, 'n' => $n[(string) $r->id]];
+                    $out[] = ['id' => (string) $r->id, 'name' => $r->name, 'title' => trim((string) $r->title) !== '' ? trim((string) $r->title) : $r->name, 'logo' => $r->logo_path, 'n' => $n[(string) $r->id]];
                 }
                 return $out;
             } catch (\Throwable $e) { return []; }
         });
+    }
+
+    /** Familles / sous-familles des articles actifs d'une marque, avec compteurs : [['id','name','n','subs'=>[['id','name','n']]]]. Cache 10 min. */
+    public function brandFamilies($brandId)
+    {
+        $brandId = (int) $brandId;
+        return Cache::remember('portal_brand_fam_' . $brandId, 600, function () use ($brandId) {
+            $rows = DB::table('items')->where('is_active', 1)->where('brand_id', $brandId)->whereNotNull('category_id')
+                ->select('category_id', 'subcategory_id', DB::raw('COUNT(*) as n'))->groupBy('category_id', 'subcategory_id')->get();
+            if ($rows->isEmpty()) return [];
+            $cat = DB::table('item_categories')->pluck('name', 'id')->all();
+            $sub = [];
+            try { $sub = DB::table('item_subcategories')->pluck('name', 'id')->all(); } catch (\Throwable $e) { }
+            $out = [];
+            foreach ($rows as $r) {
+                $c = (string) $r->category_id;
+                if (!isset($out[$c])) $out[$c] = ['id' => $c, 'name' => $cat[$r->category_id] ?? $c, 'n' => 0, 'subs' => []];
+                $out[$c]['n'] += (int) $r->n;
+                if ($r->subcategory_id !== null && isset($sub[$r->subcategory_id])) $out[$c]['subs'][] = ['id' => (string) $r->subcategory_id, 'name' => $sub[$r->subcategory_id], 'n' => (int) $r->n];
+            }
+            foreach ($out as &$o) { usort($o['subs'], function ($a, $b) { return strcasecmp($a['name'], $b['name']); }); }
+            unset($o);
+            $out = array_values($out);
+            usort($out, function ($a, $b) { return strcasecmp($a['name'], $b['name']); });
+            return $out;
+        });
+    }
+
+    /** Données du raccourci d'une marque vedette active : titre, logo, filtres préréglés, familles. null si la marque n'est pas un raccourci. */
+    public function brandShortcut($brandId)
+    {
+        $row = DB::table('portal_featured_brands as f')->join('brands as b', 'b.id', '=', 'f.brand_id')
+            ->where('f.brand_id', (int) $brandId)->where('f.active', 1)->first(['b.id', 'b.name', 'f.logo_path', 'f.title', 'f.category_id', 'f.subcategory_id', 'f.ref_q', 'f.ref_mode', 'f.desc_q', 'f.desc_mode', 'f.top_n']);
+        if (!$row) return null;
+        $fam = $this->brandFamilies($row->id);
+        $cat = (string) $row->category_id; $sub = $row->subcategory_id !== null ? (string) $row->subcategory_id : '';
+        // un préréglage qui ne correspond plus à aucun article est ignoré (famille supprimée, par exemple)
+        $catOk = false; $subOk = false;
+        foreach ($fam as $c) { if ($c['id'] === $cat) { $catOk = true; foreach ($c['subs'] as $s) if ($s['id'] === $sub) $subOk = true; } }
+        if (!$catOk) { $cat = ''; $sub = ''; } elseif (!$subOk) { $sub = ''; }
+        return [
+            'id' => (string) $row->id, 'name' => $row->name,
+            'title' => trim((string) $row->title) !== '' ? trim((string) $row->title) : $row->name,
+            'logo' => $row->logo_path ? asset($row->logo_path) : null,
+            'n' => array_sum(array_map(function ($c) { return $c['n']; }, $fam)),
+            'families' => $fam,
+            'preset' => [
+                'category' => $cat, 'sub' => $sub,
+                'ref' => (string) $row->ref_q, 'refm' => $row->ref_mode === 'contains' ? 'contains' : 'starts',
+                'desc' => (string) $row->desc_q, 'descm' => $row->desc_mode === 'starts' ? 'starts' : 'contains',
+                'top' => (int) $row->top_n,
+            ],
+        ];
     }
 
     /**

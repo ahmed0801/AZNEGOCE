@@ -46,6 +46,11 @@ class PortalCatalogController extends Controller
             'brand'    => $this->ids($request->query('brand', [])),
             'category' => $this->ids($request->query('category', [])),
             'sub'      => $this->ids($request->query('sub', [])),
+            'ref'      => mb_substr(trim((string) $request->query('ref', '')), 0, 60),
+            'refm'     => $request->query('refm') === 'contains' ? 'contains' : 'starts',
+            'desc'     => mb_substr(trim((string) $request->query('desc', '')), 0, 120),
+            'descm'    => $request->query('descm') === 'starts' ? 'starts' : 'contains',
+            'top'      => max(0, min(200, (int) $request->query('top', 0))),
             'stock'    => $request->boolean('stock'),
             'fav'      => $request->boolean('fav'),
             'sort'     => in_array($request->query('sort'), ['price_asc', 'price_desc', 'stock', 'ref'], true) ? $request->query('sort') : 'relevance',
@@ -71,7 +76,7 @@ class PortalCatalogController extends Controller
 
         $filters = $this->filtersFrom($request);
         $all = $request->boolean('all');
-        $browse = !$all && $filters['q'] === '' && !$filters['brand'] && !$filters['category'] && !$filters['sub'] && !$filters['stock'] && !$filters['fav'];
+        $browse = !$all && $filters['q'] === '' && !$filters['brand'] && !$filters['category'] && !$filters['sub'] && !$filters['stock'] && !$filters['fav'] && !PortalCatalogService::hasShortcut($filters);
 
         $data = $c + ['filters' => $filters, 'browse' => $browse, 'options' => $svc->filterOptions(), 'featured' => $svc->featuredBrands()];
 
@@ -112,6 +117,20 @@ class PortalCatalogController extends Controller
             ])->header('X-Server-Ms', $this->ms());
         }
         return view('portal.catalog', $data);
+    }
+
+    /** Raccourci d'une marque : titre, logo, familles de la marque et filtres préréglés (réglés dans l'ERP, « Marques vedettes »). */
+    public function shortcut(Request $request, $brandId)
+    {
+        $c = $this->ctx($request);
+        try {
+            $d = $this->service($c)->brandShortcut((int) $brandId);
+        } catch (\Throwable $e) {
+            \Log::error('Portail raccourci : ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+            return response()->json(['ok' => false, 'message' => 'Raccourci indisponible pour le moment.'], 500);
+        }
+        if (!$d) return response()->json(['ok' => false, 'message' => 'Cette marque n\'est plus proposée.'], 404);
+        return response()->json(['ok' => true, 'shortcut' => $d])->header('X-Server-Ms', $this->ms());
     }
 
     /** Véhicules du client (les plus récents) + nombre de devis par véhicule, pour l'accueil. Jamais bloquant. */

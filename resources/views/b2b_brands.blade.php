@@ -607,9 +607,24 @@
 .bm-t img{max-width:78%;max-height:38px;object-fit:contain}.bm-t b{font-size:.72rem;color:var(--ink);line-height:1.15}
 .bm-t i{font-style:normal;width:36px;height:36px;border-radius:50%;background:#EAF1FF;color:#1D4ED8;display:grid;place-items:center;font-weight:800}
 .bm-empty{color:var(--mut);font-size:.88rem;padding:16px 2px}
+.bm-sc{display:block;font-weight:600;color:#1D4ED8;font-size:.74rem;margin-top:2px}
+.bsc-ov{position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px 14px;overflow:auto}
+.bsc{width:min(580px,100%);background:#fff;border-radius:18px;box-shadow:0 30px 80px rgba(15,23,42,.4);overflow:hidden;color:var(--ink,#1E2D4A)}
+.bsc-h{display:flex;align-items:center;gap:12px;padding:16px 20px;background:#F3F7FF;border-bottom:1px solid #E6EBF3}
+.bsc-h h5{margin:0;font-weight:800;font-size:1.05rem}.bsc-h small{display:block;color:#6B7A99;font-weight:500;font-size:.78rem}
+.bsc-h .x{margin-left:auto;border:0;background:none;font-size:1.6rem;line-height:1;color:#6B7A99;cursor:pointer}
+.bsc-b{padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.bsc-f{display:flex;flex-direction:column;gap:5px}.bsc-f>label,.bsc-f>span{font-size:.78rem;font-weight:700;color:#46557A;margin:0}
+.bsc-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bsc-m{display:grid;grid-template-columns:150px 1fr;gap:8px}
+.bsc-t{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bsc-t button{border:1.5px solid #D6DEEC;background:#fff;border-radius:99px;padding:6px 14px;font-weight:700;font-size:.84rem;cursor:pointer;color:#1E2D4A}
+.bsc-t button.on{background:#2563EB;border-color:#2563EB;color:#fff}.bsc-t input{width:100px;border-radius:99px;text-align:center}
+.bsc-hint{font-size:.76rem;color:#6B7A99}
+.bsc-f2{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 20px 18px;border-top:1px solid #E6EBF3}
+@media(max-width:560px){.bsc-2,.bsc-m{grid-template-columns:1fr}}
 </style>
 <div class="bm" id="bm">
-  <div class="bm-hero"><h3>Marques vedettes</h3><p>Les marques affichées dans le bouton « Marques » de l'en-tête du portail et dans le bandeau « Nos marques » de l'accueil. Un clic du client ouvre le catalogue de la marque. Glissez les lignes pour changer l'ordre.</p></div>
+  <div class="bm-hero"><h3>Marques vedettes</h3><p>Les marques proposées dans le bouton « Raccourci » de l'en-tête du portail. Un clic du client ouvre la fenêtre de la marque avec ses filtres (famille, sous-famille, référence, désignation, top ventes) : réglez ici les filtres préremplis avec le bouton « Filtres ». Glissez les lignes pour changer l'ordre.</p></div>
   <div class="bm-grid">
     <div class="bm-c">
       <h5>Vos marques</h5><div class="sb">Ajoutez une marque, déposez son logo (PNG, JPG ou WebP, 1,5 Mo max, fond transparent de préférence) puis réglez l'ordre.</div>
@@ -695,12 +710,22 @@
   function call(url, opt) { opt = opt || {}; opt.credentials = 'same-origin'; opt.headers = Object.assign({'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, opt.headers || {}); return fetch(url, opt).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
   function post(url, body) { return call(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})}); }
   function ini(n) { return esc((n || '?').trim().charAt(0).toUpperCase()); }
+  function scSummary(r) {
+    var a = [];
+    if (r.category) a.push('famille');
+    if (r.sub) a.push('sous-famille');
+    if (r.ref) a.push('réf. ' + (r.refm === 'contains' ? 'contient ' : 'commence par ') + r.ref);
+    if (r.desc) a.push('désignation ' + (r.descm === 'starts' ? 'commence par ' : 'contient ') + r.desc);
+    if (r.top > 0) a.push('top ' + r.top + ' ventes');
+    return a.length ? '<span class="bm-sc"><i class="fas fa-bolt"></i> Raccourci : ' + esc(a.join(' · ')) + '</span>' : '';
+  }
   function paint() {
     $('bmList').innerHTML = rows.length ? rows.map(function (r) {
       return '<div class="bm-r' + (r.active ? '' : ' off') + '" draggable="true" data-id="' + r.id + '"><span class="bm-h" title="Glisser pour changer l\'ordre">⋮⋮</span>' +
         '<label class="bm-l" title="Cliquer pour déposer un logo">' + (r.logo ? '<img src="' + esc(r.logo) + '" alt="">' : '<span>Logo<br>à ajouter</span>') + '<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-logo="' + r.id + '"></label>' +
-        '<div class="bm-n">' + esc(r.name) + '<small>' + r.items + ' article' + (r.items > 1 ? 's' : '') + ' actif' + (r.items > 1 ? 's' : '') + (r.items === 0 ? ' — masquée côté client' : '') + '</small></div>' +
+        '<div class="bm-n">' + esc(r.name) + (r.title ? ' <span style="font-weight:600;color:#6B7A99">→ ' + esc(r.title) + '</span>' : '') + '<small>' + r.items + ' article' + (r.items > 1 ? 's' : '') + ' actif' + (r.items > 1 ? 's' : '') + (r.items === 0 ? ' — masquée côté client' : '') + '</small>' + scSummary(r) + '</div>' +
         '<div class="bm-a"><div class="form-check form-switch m-0" title="Afficher dans le portail"><input class="form-check-input" type="checkbox" data-act="' + r.id + '"' + (r.active ? ' checked' : '') + '></div>' +
+        '<button class="btn btn-outline-primary" data-sc="' + r.id + '" type="button" title="Régler les filtres du raccourci"><i class="fas fa-sliders-h"></i> Filtres</button>' +
         (r.logo ? '<button class="btn btn-outline-secondary" data-rl="' + r.id + '" type="button" title="Retirer le logo"><i class="fas fa-image"></i></button>' : '') +
         '<button class="btn btn-outline-danger" data-del="' + r.id + '" type="button" title="Retirer cette marque"><i class="fas fa-trash"></i></button></div></div>';
     }).join('') : '<div class="bm-empty">Aucune marque pour l\'instant. Ajoutez-en une, ou utilisez le bouton ci-dessous pour partir des marques les plus fournies.</div>';
@@ -726,10 +751,57 @@
     }
   });
   $('bmList').addEventListener('click', function (e) {
+    var sc = e.target.closest('[data-sc]');
+    if (sc) { var rw = rows.filter(function (x) { return String(x.id) === sc.getAttribute('data-sc'); })[0]; if (rw) openShortcut(rw); return; }
     var d = e.target.closest('[data-del]'), l = e.target.closest('[data-rl]');
     if (d && confirm('Retirer cette marque de la liste du portail ? (la marque et ses articles ne sont pas supprimés)')) call(U.base + '/' + d.getAttribute('data-del'), {method: 'DELETE'}).then(load);
     if (l) { var fd = new FormData(); fd.append('remove_logo', 1); call(U.base + '/' + l.getAttribute('data-rl') + '/save', {method: 'POST', body: fd}).then(load); }
   });
+  /* ── réglage du raccourci d'une marque ── */
+  function openShortcut(row) {
+    var ov = document.createElement('div'); ov.className = 'bsc-ov';
+    ov.innerHTML = '<div class="bsc"><div style="padding:40px;text-align:center;color:#6B7A99">Chargement…</div></div>';
+    document.body.appendChild(ov);
+    function close() { document.removeEventListener('keydown', onKey); if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+    ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); });
+    call(U.base + '/' + row.brand_id + '/familles').then(function (j) { draw(j.families || []); }).catch(function () { close(); toast('Familles indisponibles', false); });
+
+    function draw(fam) {
+      function o(list, sel, all) { return '<option value="">' + esc(all) + '</option>' + list.map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(sel) ? ' selected' : '') + '>' + esc(x.name) + ' (' + x.n + ')</option>'; }).join(''); }
+      var topMode = row.top === 0 ? '0' : (row.top === 10 ? '10' : (row.top === 20 ? '20' : 'custom'));
+      ov.innerHTML = '<div class="bsc"><div class="bsc-h"><div><h5>Raccourci : ' + esc(row.name) + '</h5><small>Ces filtres sont préremplis quand le client ouvre la marque dans « Raccourci ». Il peut les modifier.</small></div><button type="button" class="x" data-x aria-label="Fermer">&times;</button></div>' +
+        '<form id="bscF" autocomplete="off"><div class="bsc-b">' +
+        '<div class="bsc-f"><label for="bscTitle">Titre affiché au client</label><input type="text" id="bscTitle" class="form-control" maxlength="80" placeholder="' + esc(row.name) + '" value="' + esc(row.title) + '"><span class="bsc-hint">Laissez vide pour utiliser le nom de la marque.</span></div>' +
+        '<div class="bsc-2"><div class="bsc-f"><label for="bscCat">Famille</label><select id="bscCat" class="form-select">' + o(fam, row.category, 'Toutes les familles') + '</select></div>' +
+        '<div class="bsc-f"><label for="bscSub">Sous-famille</label><select id="bscSub" class="form-select"></select></div></div>' +
+        '<div class="bsc-f"><label>Référence</label><div class="bsc-m"><select id="bscRm" class="form-select"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" id="bscR" class="form-control" maxlength="60" value="' + esc(row.ref) + '" placeholder="ex. 0986"></div></div>' +
+        '<div class="bsc-f"><label>Désignation</label><div class="bsc-m"><select id="bscDm" class="form-select"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" id="bscD" class="form-control" maxlength="120" value="' + esc(row.desc) + '" placeholder="ex. plaquettes"></div></div>' +
+        '<div class="bsc-f"><span>Top ventes de la marque (par défaut)</span><div class="bsc-t" id="bscT"><button type="button" data-t="0">Aucun</button><button type="button" data-t="10">Top 10</button><button type="button" data-t="20">Top 20</button><button type="button" data-t="custom">Personnalisé</button><input type="number" id="bscTn" class="form-control" min="1" max="200" placeholder="Nombre" value="' + (topMode === 'custom' ? row.top : '') + '"></div><span class="bsc-hint">Les articles les plus vendus de la sélection (quantités livrées, 12 derniers mois).</span></div>' +
+        '</div><div class="bsc-f2"><button type="button" class="btn btn-outline-secondary" id="bscClear">Tout effacer</button><button type="button" class="btn btn-light" data-x>Annuler</button><button type="submit" class="btn btn-primary" id="bscOk">Enregistrer</button></div></form></div>';
+      var $c = $('bscCat'), $s = $('bscSub'), $tn = $('bscTn'), mode = topMode;
+      $('bscRm').value = row.refm; $('bscDm').value = row.descm;
+      function subs(sel) { var f = fam.filter(function (x) { return x.id === $c.value; })[0], l = f ? f.subs : []; $s.innerHTML = o(l, sel, l.length ? 'Toutes les sous-familles' : (f ? 'Aucune sous-famille' : 'Choisir une famille')); $s.disabled = !l.length; }
+      function top(m) { mode = m; [].forEach.call($('bscT').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-t') === m); }); $tn.style.display = m === 'custom' ? '' : 'none'; }
+      if ($c.value !== String(row.category)) $c.value = '';
+      subs(row.sub); top(mode);
+      $c.addEventListener('change', function () { subs(''); });
+      $('bscT').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { top(b.getAttribute('data-t')); if (mode === 'custom') $tn.focus(); } });
+      ov.addEventListener('click', function (e) { if (e.target.closest('[data-x]')) close(); });
+      $('bscClear').addEventListener('click', function () { $('bscTitle').value = ''; $c.value = ''; subs(''); $('bscR').value = ''; $('bscD').value = ''; $('bscRm').value = 'starts'; $('bscDm').value = 'contains'; top('0'); });
+      $('bscF').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var n = mode === 'custom' ? Math.max(1, Math.min(200, parseInt($tn.value, 10) || 0)) : (parseInt(mode, 10) || 0);
+        var fd = new FormData();
+        fd.append('save_shortcut', 1); fd.append('title', $('bscTitle').value.trim()); fd.append('category_id', $c.value); fd.append('subcategory_id', $s.value);
+        fd.append('ref_q', $('bscR').value.trim()); fd.append('ref_mode', $('bscRm').value); fd.append('desc_q', $('bscD').value.trim()); fd.append('desc_mode', $('bscDm').value); fd.append('top_n', n);
+        var ok = $('bscOk'); ok.disabled = true; ok.textContent = 'Enregistrement…';
+        call(U.base + '/' + row.id + '/save', {method: 'POST', body: fd}).then(function () { close(); toast('Raccourci enregistré'); return load(); })
+          .catch(function () { ok.disabled = false; ok.textContent = 'Enregistrer'; toast('Enregistrement impossible', false); });
+      });
+    }
+  }
   var dragEl = null;
   $('bmList').addEventListener('dragstart', function (e) { var r = e.target.closest('.bm-r'); if (!r) return; dragEl = r; r.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', r.getAttribute('data-id')); } catch (x) {} });
   $('bmList').addEventListener('dragover', function (e) { e.preventDefault(); var r = e.target.closest('.bm-r'); [].forEach.call(this.children, function (c) { c.classList.toggle('over', c === r && c !== dragEl); }); });
