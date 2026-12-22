@@ -32,7 +32,7 @@ class ItemController extends Controller
 
 public function index(Request $request)
 {
-$query = Item::with(['category', 'subcategory', 'brand', 'tvaGroup', 'store', 'supplier','stocks']);
+$query = Item::with(['category', 'subcategory', 'brand', 'tvaGroup', 'store', 'supplier', 'supplier2', 'supplier3', 'discountGroup', 'stocks']);
 
     // Recherche globale
     if ($request->filled('search')) {
@@ -95,6 +95,14 @@ if ($request->has('is_active') && $request->is_active !== null && $request->is_a
     ]);
 }
 
+
+/** Contenu de la fenêtre « Détail du stock » (magasins + 20 derniers mouvements), chargé à l'ouverture pour alléger la liste. */
+public function stockModal($id)
+{
+    $item = Item::with(['stocks.store', 'tvaGroup'])->findOrFail($id);
+    $movements = $item->stockMovements()->with('store')->latest()->limit(20)->get();
+    return view('articles._stock_body', compact('item', 'movements'));
+}
 
 /** Sous-famille valide uniquement si elle appartient à la famille choisie. */
 private function resolveSubcategoryId(array $validated)

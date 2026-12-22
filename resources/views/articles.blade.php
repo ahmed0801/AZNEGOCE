@@ -1142,315 +1142,178 @@
 <!-- fin recherche dans le tableau -->
 
 
+<style>
+/* ===== Tableau des articles ===== */
+.az-meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;margin:0 2px .6rem;font-size:.82rem;color:#64748b}
+.az-meta b{color:#1e2d4a}
+.az-leg{display:inline-flex;align-items:center;gap:.4rem;font-size:.72rem}
+.az-leg .az-dot{margin-left:.45rem}
+.az-wrap{background:#fff;border:1px solid #e5e9f2;border-radius:14px;box-shadow:0 1px 3px rgba(30,45,74,.06);overflow-x:auto}
+.az-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:.84rem;color:#1e2d4a;min-width:1040px}
+.az-tbl thead th{position:sticky;top:0;z-index:2;background:#f4f7fc;color:#5b6b88;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:.7rem .8rem;border-bottom:1px solid #e5e9f2;white-space:nowrap;text-align:left}
+.az-tbl tbody td{padding:.7rem .8rem;border-bottom:1px solid #eef1f6;vertical-align:middle}
+.az-tbl tbody tr:last-child td{border-bottom:0}
+.az-tbl tbody tr:hover td{background:#f8fbff}
+.az-tbl tr.is-off td{background:#fffafa}
+.az-tbl tr.is-off:hover td{background:#fff3f3}
+.az-tbl .c-art{width:30%;min-width:250px}.az-tbl .c-fam{width:15%;min-width:140px}.az-tbl .c-rem{width:12%;min-width:130px}.az-tbl .c-ach{width:15%;min-width:160px}.az-tbl .c-ven{width:10%;min-width:120px;text-align:right}.az-tbl .c-stk{width:7%;min-width:84px;text-align:center}.az-tbl .c-act{width:1%;white-space:nowrap}
+.az-tbl thead .c-ven{text-align:right}.az-tbl thead .c-stk{text-align:center}
+.az-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:0 0 9px;vertical-align:middle}
+.az-dot.on{background:#22c55e;box-shadow:0 0 0 3px #dcfce7}.az-dot.off{background:#ef4444;box-shadow:0 0 0 3px #fee2e2}
+.az-code{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;font-size:.92rem}
+.az-code b{font-weight:800;letter-spacing:.01em}
+.az-tag{font-size:.62rem;font-weight:700;border-radius:99px;padding:1px 8px;line-height:1.6}
+.az-tag.red{background:#fee2e2;color:#b91c1c}.az-tag.amber{background:#fef3c7;color:#92400e}
+.az-name{margin-top:2px;color:#334155;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.az-name.empty{color:#a0aec0;font-style:italic}
+.az-appel{margin-top:2px;font-size:.72rem;font-weight:600;color:#6b7a99}
+.az-tools{display:flex;gap:.35rem;margin-top:.4rem;flex-wrap:wrap}
+.az-tools .js-eqm,.az-tools .dsm-b{margin:0!important}
+.az-brand{display:inline-block;background:#eef2ff;color:#3730a3;font-weight:700;font-size:.74rem;border-radius:8px;padding:2px 9px}
+.az-fam{margin-top:5px;font-weight:600;font-size:.8rem;color:#334155;line-height:1.25}
+.az-sub{font-size:.72rem;color:#8392ab;line-height:1.25;margin-top:1px}
+.az-none{color:#b0b9c9}
+.az-grp{font-weight:700;font-size:.8rem}
+.az-rates{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.az-rates span{background:#ecfdf5;color:#047857;border-radius:6px;padding:1px 6px;font-size:.68rem;white-space:nowrap}
+.az-rates b{font-weight:800}
+.az-sup{display:flex;align-items:baseline;gap:.4rem;line-height:1.5;font-size:.78rem}
+.az-sup i{font-style:normal;flex:0 0 16px;height:16px;border-radius:50%;background:#dbeafe;color:#1d4ed8;font-size:.62rem;font-weight:800;display:inline-grid;place-items:center;align-self:center}
+.az-sup .nm{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#475569}
+.az-sup b{color:#1e2d4a}
+.az-sup em{font-style:normal;color:#16a34a;font-weight:700;font-size:.7rem}
+.az-price{font-size:1rem;font-weight:800;white-space:nowrap}.az-price small{font-size:.66rem;color:#8392ab;font-weight:600}
+.az-marge{display:inline-block;margin-top:3px;border-radius:99px;padding:1px 9px;font-size:.7rem;font-weight:700;white-space:nowrap}
+.az-marge.pos{background:#dcfce7;color:#15803d}.az-marge.neg{background:#fee2e2;color:#b91c1c}.az-marge.nul{background:#f1f5f9;color:#64748b}
+.az-stk{min-width:52px;height:34px;border-radius:10px;border:1.5px solid;font-weight:800;font-size:.9rem;cursor:pointer;padding:0 10px;background:#fff;transition:transform .12s,box-shadow .12s}
+.az-stk:hover{transform:translateY(-1px);box-shadow:0 4px 10px rgba(30,45,74,.14)}
+.az-stk.ok{color:#15803d;border-color:#86efac;background:#f0fdf4}.az-stk.low{color:#b45309;border-color:#fcd34d;background:#fffbeb}.az-stk.out{color:#b91c1c;border-color:#fca5a5;background:#fef2f2}
+.az-pill{border-radius:99px;padding:0 8px;font-weight:700;font-size:.66rem}
+.az-pill.ok{background:#f0fdf4;color:#15803d}.az-pill.low{background:#fffbeb;color:#b45309}.az-pill.out{background:#fef2f2;color:#b91c1c}
+.az-loc{margin-top:4px;font-size:.68rem;color:#8392ab;max-width:90px;margin-left:auto;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.az-acts{display:flex;align-items:center;gap:.35rem}
+.az-b{height:34px;min-width:34px;border-radius:10px;border:1.5px solid #dbe3f0;background:#fff;color:#475569;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;font-weight:700;font-size:.8rem;cursor:pointer;padding:0 9px;transition:background .12s,border-color .12s,color .12s}
+.az-b:hover{border-color:#93b4ff;background:#eef4ff;color:#1d4ed8}
+.az-b.prim{background:#2563eb;border-color:#2563eb;color:#fff;padding:0 13px}.az-b.prim:hover{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.az-b.del:hover{border-color:#fca5a5;background:#fef2f2;color:#b91c1c}
+.az-b.lock{background:#f1f5f9;color:#a0aec0;border-color:#e5e9f2;cursor:not-allowed}.az-b.lock:hover{background:#f1f5f9;color:#a0aec0;border-color:#e5e9f2}
+.az-tbl .eqm-b,.az-tbl .dsm-b{font-size:.68rem!important}
+.az-m .modal-content{border:0;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(15,23,42,.3)}
+.az-m .modal-header{padding:.8rem 1.2rem;background:linear-gradient(180deg,#fbfcfe,#f3f6fc);border-bottom:1px solid #e8edf5;align-items:center}
+.az-m .modal-title{font-size:1.05rem;font-weight:800;color:#1e2d4a}
+.az-msub{font-size:.78rem;color:#64748b;margin-top:1px;max-width:60ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.az-m .modal-body{background:#f6f8fc}
+#azAdjModal .modal-body,#azDelModal .modal-body{background:#fff}
+.az-load{display:flex;gap:.6rem;align-items:center;justify-content:center;padding:44px 0;color:#64748b;font-weight:600}
+.az-delic{width:58px;height:58px;border-radius:50%;background:#fee2e2;color:#dc2626;display:grid;place-items:center;font-size:1.35rem;margin:0 auto}
+.az-delwho{font-weight:700;color:#1e2d4a;overflow-wrap:anywhere}.az-delwho small{display:block;font-weight:500;color:#64748b}
+.azs-h{font-weight:800;color:#1e2d4a;margin-bottom:.45rem;display:flex;align-items:center;gap:.5rem;font-size:.9rem}.azs-h i{color:#2563eb}.azs-h small{font-weight:500;color:#8392ab}
+.azs-tw{background:#fff;border:1px solid #e5e9f2;border-radius:12px;overflow:auto}
+.azs-t{width:100%;border-collapse:collapse;font-size:.82rem}
+.azs-t th{background:#f4f7fc;color:#5b6b88;font-size:.66rem;text-transform:uppercase;letter-spacing:.04em;padding:.55rem .7rem;text-align:left;white-space:nowrap}
+.azs-t td{padding:.5rem .7rem;border-top:1px solid #eef1f6;vertical-align:top}
+.azs-t .r{text-align:right}.azs-t small{display:block;color:#8392ab;font-size:.7rem}
+.azs-e{text-align:center;color:#94a3b8;padding:18px!important}
+.azs-pos{color:#15803d}.azs-neg{color:#b91c1c}.azs-nul{color:#94a3b8}
+.azs-b{display:inline-block;border-radius:99px;padding:0 9px;font-size:.68rem;font-weight:700}.azs-b.in{background:#dcfce7;color:#15803d}.azs-b.out{background:#fee2e2;color:#b91c1c}
+.form-control[disabled],.form-select[disabled],textarea[disabled]{background-color:#e9ecef;cursor:not-allowed}
+@media (max-width:991px){.az-tbl{min-width:0}.az-tbl .c-rem,.az-tbl .c-ach{display:none}.az-b.prim span{display:none}.az-b.prim{padding:0 10px}}
+</style>
   @if ($items->count() > 0)
-    <div class="table-responsive">
-        @php $lockedCodes = \App\Models\Item::lockedCodes($items->pluck('code')->all()); @endphp
-        <table class="table table-bordered table-hover table-text-small" id="itemsTable">
-            <thead class="table-dark">
-                <tr>
-                    <th>Réference</th>
-                    <th>Désignation</th>
-                    <th>Marque</th>
-                    <th>Famille / Sous-famille</th>
-                    <th>Groupe Rem%</th>
-                    <!-- <th>Prix A.HT</th> -->
-                     <th>Fourn./Prix A.HT</th>
-                     <th>Prix.V/Marge</th>
-                    <th>Stock</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($items as $item)
-                <tr>
-<td>
-    {{ $item->code }}<br>
-    @if(!empty($item->ref_appel))<small style="color:#6B7A99;font-weight:600" title="Référence d'appel">↪ {{ \Illuminate\Support\Str::limit($item->ref_appel, 40) }}</small><br>@endif
-    <button type="button" class="js-eqm" data-code="{{ $item->code }}" title="Équivalents de cet article">⇄</button><button type="button" class="dsm-b js-dsm" data-code="{{ $item->code }}" title="Remises par groupe client">%</button><br>
-    @if ($item->is_active)
-        <span class="badge bg-success badge-very-sm">🟢 actif</span>
-    @else
-        <span class="badge bg-danger badge-very-sm">🔴 bloqué</span>
-    @endif
-    @if ($item->prix_net)
-        <span class="badge bg-warning text-dark badge-very-sm" title="Prix net : non modifié par les imports Excel / GOLDA">prix net</span>
-    @endif
-</td>
-
-
-                        <td>{{ $item->name }}</td>
-                        <td>{{ $item->brand->name ?? '-' }}</td>
-                        <td>{{ $item->category->name ?? '-' }}
-                            @if($item->subcategory)<br><small class="text-muted">{{ $item->subcategory->code }} · {{ $item->subcategory->name }}</small>@endif</td>
-                        
-                        <td>
-    {{ $item->discountGroup->name ?? 'Standard' }}<br>
-    <small class="text-muted">
-        Particulier: {{ $item->discountGroup->discount_rate ?? 0 }}%
-        | Jobbeur: {{ $item->discountGroup->discount_rate_jobber ?? 0 }}%
-        | Pro: {{ $item->discountGroup->discount_rate_professionnel ?? 0 }}%
-    </small>
-</td>
-
-                        <!-- <td>{{ number_format($item->cost_price, 2, ',', ' ') }} €</td> -->
-
-
-
-              
-<td class="multi-supplier-cell">
-    @if($item->codefournisseur)
-        <span class="sup">1</span>: {{ $item->supplier->name  }}<br>
-        <span class="price">{{ number_format($item->cost_price, 2, ',', ' ') }} €</span> 
-        <span class="rem">(-{{ number_format($item->remise_achat ?? 0, 2) }}%)</span><br>
-    @endif
-
-    @if($item->codefournisseur_2)
-        <span class="sup">2</span>: {{ $item->supplier2->name  }}<br>
-        <span class="price">{{ number_format($item->cost_price_2, 2, ',', ' ') }} €</span> 
-        <span class="rem">(-{{ number_format($item->remise_achat_2 ?? 0, 2) }}%)</span><br>
-    @endif
-
-    @if($item->codefournisseur_3)
-        <span class="sup">3</span>: {{ $item->supplier3->name  }}<br>
-        <span class="price">{{ number_format($item->cost_price_3, 2, ',', ' ') }} €</span> 
-        <span class="rem">(-{{ number_format($item->remise_achat_3 ?? 0, 2) }}%)</span>
-    @endif
-
-    @if(!$item->codefournisseur && !$item->codefournisseur_2 && !$item->codefournisseur_3)
-        <span class="text-muted">—</span>
-    @endif
-</td>
-
-@php
-    $marge = $item->sale_price - $item->cost_price;
-    $marge_pct = $item->cost_price > 0 ? ($marge / $item->cost_price) * 100 : 0;
-@endphp
-<td>
-    {{ number_format($item->sale_price, 2, ',', ' ') }} € HT <br>
-    <small class="{{ $marge >= 0 ? 'text-success' : 'text-danger' }}">
-        {{ $marge >= 0 ? '+' : '' }}{{ number_format($marge, 2, ',', ' ') }} €
-        ({{ number_format($marge_pct, 0, ',', ' ') }}%)
-    </small>
-</td>
-
-          
-
-<td>
-    <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#stockDetailsModal{{ $item->id }}" title="Voir les détails du stock">
-        {{ number_format($item->stock_quantity, 0, ',', ' ') }}
-    </button> <br><small class="text-muted" style="font-size: 9px;">📦 {{ $item->location ?? '—' }}</small>
-
-   
-    
-    <!-- Modal Stock Details -->
-<div class="modal fade" id="stockDetailsModal{{ $item->id }}" tabindex="-1" aria-labelledby="stockDetailsModalLabel{{ $item->id }}" aria-hidden="true">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      
-      <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title" id="stockDetailsModalLabel{{ $item->id }}">
-          Détail du stock – {{ $item->code }} : {{ $item->name }}
-        </h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
-      </div>
-
-      <div class="modal-body">
-        {{-- Stock par magasin --}}
-        <h6><i class="fas fa-warehouse me-1"></i> Quantité actuelle par magasin : 
-                        <button type="button" class="btn btn-info btn-sm ms-2" data-bs-toggle="modal" data-bs-target="#adjustStockModal{{ $item->id }}" title="Ajuster le stock">
-                <i class="fas fa-cubes"></i> Ajuster Stock
-                </button>
-              </h6>
-        <table class="table table-bordered table-sm">
-          <thead class="table-light">
+    @php $lockedCodes = \App\Models\Item::lockedCodes($items->pluck('code')->all()); @endphp
+    <div class="az-meta">
+        <span><b>{{ number_format($items->firstItem(), 0, ',', ' ') }}–{{ number_format($items->lastItem(), 0, ',', ' ') }}</b> sur <b>{{ number_format($items->total(), 0, ',', ' ') }}</b> article{{ $items->total() > 1 ? 's' : '' }}</span>
+        <span class="az-leg"><i class="az-dot on"></i> actif <i class="az-dot off"></i> bloqué <span class="az-pill ok">stock</span> <span class="az-pill low">sous le minimum</span> <span class="az-pill out">épuisé</span></span>
+    </div>
+    <div class="az-wrap">
+      <table class="az-tbl" id="itemsTable">
+        <thead>
             <tr>
-              <th>Magasin</th>
-              <th>Quantité</th>
-              <th>Dernière mise à jour</th>
+                <th class="c-art">Article</th>
+                <th class="c-fam">Marque &amp; famille</th>
+                <th class="c-rem">Remises vente</th>
+                <th class="c-ach">Achat</th>
+                <th class="c-ven">Vente &amp; marge</th>
+                <th class="c-stk">Stock</th>
+                <th class="c-act">Actions</th>
             </tr>
-          </thead>
-          <tbody>
-            @forelse ($item->stocks as $stock)
-              <tr>
-                <td>{{ $stock->store->name ?? '-' }}</td>
-                <td>{{ $stock->quantity }}</td>
-                <td>{{ $stock->updated_at->format('d/m/Y H:i') }}</td>
-              </tr>
-            @empty
-              <tr><td colspan="3" class="text-center text-muted">Aucun stock trouvé</td></tr>
-            @endforelse
-          </tbody>
-        </table>
-
-        {{-- Historique des mouvements --}}
-        
-        
-        <hr>
-<h6><i class="fas fa-exchange-alt me-1"></i> Mouvements de stock récents :</h6>
-@php
-    $tvaRate = is_numeric(optional($item->tvaGroup)->rate) ? (float) $item->tvaGroup->rate : 20.0;
-@endphp
-<table class="table table-bordered table-sm">
-  <thead class="table-light">
-    <tr>
-      <th>Type</th>
-      <th>QTE</th>
-      <th>Magasin</th>
-      <th>PU HT net<br><small class="fw-normal text-muted">après remise</small></th>
-      <th>PU TTC net<br><small class="fw-normal text-muted">après remise</small></th>
-      <th>Source</th>
-      <th>Référence</th>
-      <th>Note</th>
-    </tr>
-  </thead>
-  <tbody>
-    @forelse ($item->stockMovements()->with('store')->latest()->limit(20)->get() as $movement)
-      <tr>
-        <td>
-          <span class="badge bg-{{ $movement->quantity >= 0 ? 'success' : 'danger' }}">{{ ucfirst($movement->type) }}</span><br>
-          {{ $movement->created_at->format('d/m/Y H:i') }}
-        </td>
-        <td>{{ $movement->quantity }}</td>
-        <td>{{ $movement->store->name ?? '-' }}</td>
-        <td>{{ is_numeric($movement->cost_price) && $movement->cost_price > 0 ? number_format($movement->cost_price, 2, ',', ' ') . ' €' : '-' }}</td>
-        <td>
-          @if(is_numeric($movement->cost_price) && $movement->cost_price > 0)
-            <b>{{ number_format($movement->cost_price * (1 + $tvaRate / 100), 2, ',', ' ') }} €</b><br>
-            <small class="text-muted">TVA {{ $tvaRate + 0 }} %</small>
-          @else
-            -
-          @endif
-        </td>
-        <td>{{ $movement->supplier_name ?? '-' }}</td>
-        <td>{{ $movement->reference ?? '-' }}</td>
-        <td>{{ $movement->note ?? '-' }}</td>
-      </tr>
-    @empty
-      <tr><td colspan="8" class="text-center text-muted">Aucun mouvement trouvé</td></tr>
-    @endforelse
-  </tbody>
-</table>
-
-
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-      </div>
-
+        </thead>
+        <tbody>
+        @foreach ($items as $item)
+            @php
+                $qty = (float) $item->stock_quantity;
+                $smin = is_numeric($item->stock_min) ? (float) $item->stock_min : 0;
+                $stkCls = $qty <= 0 ? 'out' : (($smin > 0 && $qty < $smin) ? 'low' : 'ok');
+                $marge = $item->sale_price - $item->cost_price;
+                $margePct = $item->cost_price > 0 ? ($marge / $item->cost_price) * 100 : 0;
+                $dg = $item->discountGroup;
+                $rP = (float) ($dg->discount_rate ?? 0); $rJ = (float) ($dg->discount_rate_jobber ?? 0); $rPro = (float) ($dg->discount_rate_professionnel ?? 0);
+                $nm = trim((string) $item->name); if ($nm === '' || $nm === '.' || $nm === '-') $nm = '';
+                $fmtR = function ($v) { return rtrim(rtrim(number_format($v, 2, ',', ''), '0'), ','); };
+                $sups = [];
+                foreach ([[1, $item->codefournisseur, $item->supplier, $item->cost_price, $item->remise_achat], [2, $item->codefournisseur_2, $item->supplier2, $item->cost_price_2, $item->remise_achat_2], [3, $item->codefournisseur_3, $item->supplier3, $item->cost_price_3, $item->remise_achat_3]] as $sp) {
+                    if (!empty($sp[1])) $sups[] = ['n' => $sp[0], 'name' => optional($sp[2])->name ?: $sp[1], 'price' => $sp[3], 'rem' => $sp[4]];
+                }
+                $locked = isset($lockedCodes[$item->code]);
+            @endphp
+            <tr class="{{ $item->is_active ? '' : 'is-off' }}">
+                <td class="c-art">
+                    <div class="az-code"><i class="az-dot {{ $item->is_active ? 'on' : 'off' }}" title="{{ $item->is_active ? 'Vente autorisée' : 'Vente bloquée' }}"></i><b>{{ $item->code }}</b>
+                        @if(!$item->is_active)<span class="az-tag red">bloqué</span>@endif
+                        @if($item->prix_net)<span class="az-tag amber" title="Prix net : non modifié par les imports Excel / GOLDA">prix net</span>@endif
+                    </div>
+                    <div class="az-name {{ $nm === '' ? 'empty' : '' }}" title="{{ $nm }}">{{ $nm !== '' ? $nm : 'Sans désignation' }}</div>
+                    @if(!empty($item->ref_appel))<div class="az-appel" title="Référence d'appel">↪ {{ \Illuminate\Support\Str::limit($item->ref_appel, 40) }}</div>@endif
+                    <div class="az-tools"><button type="button" class="js-eqm" data-code="{{ $item->code }}" title="Équivalents de cet article">⇄</button><button type="button" class="dsm-b js-dsm" data-code="{{ $item->code }}" title="Remises par groupe client">%</button></div>
+                </td>
+                <td class="c-fam">
+                    @if($item->brand)<span class="az-brand">{{ $item->brand->name }}</span>@else<span class="az-none">—</span>@endif
+                    <div class="az-fam">{{ $item->category->name ?? '—' }}</div>
+                    @if($item->subcategory)<div class="az-sub">{{ $item->subcategory->code }} · {{ $item->subcategory->name }}</div>@endif
+                </td>
+                <td class="c-rem">
+                    <div class="az-grp">{{ $dg->name ?? 'Standard' }}</div>
+                    @if($rP > 0 || $rJ > 0 || $rPro > 0)
+                        <div class="az-rates"><span title="Particulier">Part. <b>{{ $fmtR($rP) }}%</b></span><span title="Jobbeur">Job. <b>{{ $fmtR($rJ) }}%</b></span><span title="Professionnel">Pro <b>{{ $fmtR($rPro) }}%</b></span></div>
+                    @else
+                        <div class="az-sub">Aucune remise</div>
+                    @endif
+                </td>
+                <td class="c-ach">
+                    @forelse($sups as $sp)
+                        <div class="az-sup"><i>{{ $sp['n'] }}</i><span class="nm" title="{{ $sp['name'] }}">{{ $sp['name'] }}</span><b>{{ number_format((float) $sp['price'], 2, ',', ' ') }} €</b>@if((float) $sp['rem'] > 0)<em>−{{ $fmtR((float) $sp['rem']) }}%</em>@endif</div>
+                    @empty
+                        <span class="az-none">—</span>
+                    @endforelse
+                </td>
+                <td class="c-ven">
+                    <div class="az-price">{{ number_format($item->sale_price, 2, ',', ' ') }} <small>€ HT</small></div>
+                    <span class="az-marge {{ $marge > 0 ? 'pos' : ($marge < 0 ? 'neg' : 'nul') }}" title="Marge sur le prix d'achat principal">{{ $marge > 0 ? '+' : '' }}{{ number_format($marge, 2, ',', ' ') }} € · {{ number_format($margePct, 0, ',', ' ') }}%</span>
+                </td>
+                <td class="c-stk">
+                    <button type="button" class="az-stk {{ $stkCls }}" data-az-stock="{{ $item->id }}" data-code="{{ $item->code }}" data-name="{{ $nm }}" data-bs-toggle="modal" data-bs-target="#azStockModal" title="Voir le détail du stock et les mouvements">{{ rtrim(rtrim(number_format($qty, 3, ',', ' '), '0'), ',') }}</button>
+                    <div class="az-loc" title="Emplacement"><i class="fas fa-map-marker-alt"></i> {{ $item->location ?: '—' }}</div>
+                </td>
+                <td class="c-act">
+                    <div class="az-acts">
+                        <button type="button" class="az-b prim" data-bs-toggle="modal" data-bs-target="#editItemModal{{ $item->id }}" title="Consulter / modifier la fiche"><i class="fas fa-pen"></i><span>Éditer</span></button>
+                        <button type="button" class="az-b" data-az-adj="{{ $item->id }}" data-code="{{ $item->code }}" data-name="{{ $nm }}" data-bs-toggle="modal" data-bs-target="#azAdjModal" title="Ajuster le stock" aria-label="Ajuster le stock"><i class="fas fa-cubes"></i></button>
+                        @if($locked)
+                            <span class="az-b lock" title="Suppression impossible : article avec stock, mouvements ou documents. Vous pouvez le bloquer (inactif) à la place." aria-label="Suppression impossible"><i class="fas fa-lock"></i></span>
+                        @else
+                            <button type="button" class="az-b del" data-az-del="{{ $item->id }}" data-code="{{ $item->code }}" data-name="{{ $nm }}" data-bs-toggle="modal" data-bs-target="#azDelModal" title="Supprimer l'article" aria-label="Supprimer"><i class="fas fa-trash-alt"></i></button>
+                        @endif
+                    </div>
+                </td>
+            </tr>
+        @endforeach
+        </tbody>
+      </table>
     </div>
-  </div>
-</div>
 
-
-
-
-
-
-</td>
-
-                        
-<td class="col-actions">
-  <div class="act-btns">
-    <!-- Consulter / Éditer -->
-    <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editItemModal{{ $item->id }}" title="Consulter / Éditer">
-        <i class="fas fa-edit"></i> Consulter / Éditer
-    </button>
-
-    <!-- Ajuster le stock -->
-    <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#adjustStockModal{{ $item->id }}" title="Ajuster le stock">
-        <i class="fas fa-cubes"></i> Ajuster le stock
-    </button>
-
-    <!-- Supprimer (bloqué si l'article a un historique) -->
-    @if(isset($lockedCodes[$item->code]))
-        <span title="Suppression impossible : article avec stock, mouvements ou documents. Vous pouvez le bloquer (inactif) à la place.">
-            <button type="button" class="btn btn-sm btn-secondary w-100" disabled style="pointer-events:none">
-                <i class="fas fa-lock"></i> Supprimer
-            </button>
-        </span>
-    @else
-        <form action="{{ route('items.destroy', $item->id) }}" method="POST" onsubmit="return confirm('Supprimer définitivement cet article ?')">
-            @csrf
-            @method('DELETE')
-            <button class="btn btn-sm btn-danger w-100" title="Supprimer"><i class="fas fa-trash-alt"></i> Supprimer</button>
-        </form>
-    @endif
-  </div>
-  {{-- Le modal adjustStockModal{{ $item->id }} existant se place ici, inchangé --}}
-
-  <!-- Modal Ajuster Stock -->
-<div class="modal fade" id="adjustStockModal{{ $item->id }}" tabindex="-1" aria-labelledby="adjustStockModalLabel{{ $item->id }}" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form action="{{ route('stock.update') }}" method="POST">
-                @csrf
-                <input type="hidden" name="item_id" value="{{ $item->id }}">
-                                <input type="hidden" name="reference" value="{{ $item->code }}">
-
-
-                <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title" id="adjustStockModalLabel{{ $item->id }}">
-                        Ajuster le stock : <strong>{{ $item->code }}</strong>
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
-                </div>
-
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="store_id" class="form-label">Magasin</label>
-                        <select name="store_id" class="form-select" required>
-                            <option value="">-- Choisir --</option>
-                            @foreach ($stores as $store)
-                                <option value="{{ $store->id }}">{{ $store->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                                        <div class="mb-3">
-                        <label for="movement_type" class="form-label">Type de mouvement</label>
-                        <select name="movement_type" class="form-select" required>
-                            <option value="ajustement">Ajustement</option>
-                            <option value="inventaire">Inventaire</option>
-                            <option value="transfert">Transfert</option>
-
-                        </select>
-                    </div>
-
-
-                    <div class="mb-3">
-                        <label for="quantity" class="form-label">Quantité</label>
-                        <input type="number" name="quantity" class="form-control" required placeholder="Ex: 100">
-                    </div>
-
-
-
-                    <div class="mb-3">
-                        <label for="reason" class="form-label">Motif (facultatif)</label>
-                        <textarea name="reason" class="form-control" rows="2" placeholder="Raison de l'ajustement..."></textarea>
-                    </div>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-info">Valider l’ajustement</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-
-</td>
-
-                    </tr>
-
-
-
-
-
-
-                 <!-- Modal Modifier Article -->
+    {{-- Fiches article (consulter / éditer) : hors du tableau pour un HTML valide --}}
+    @foreach ($items as $item)
+<!-- Modal Modifier Article -->
 <div class="modal fade af" id="editItemModal{{ $item->id }}" tabindex="-1" aria-labelledby="editItemModalLabel{{ $item->id }}" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered">
         <div class="modal-content">
@@ -1550,32 +1413,90 @@ function toggleBlockedLabel(itemid) {
 }
 </script>
 
+    @endforeach
 
-<!-- Style optionnel pour champs désactivés -->
-<style>
-    .form-control[disabled], .form-select[disabled], textarea[disabled] {
-        background-color: #e9ecef;
-        cursor: not-allowed;
-    }
-</style>
-
-
-
-
-
-
-
-
-
-
-
-
-                @endforeach
-            </tbody>
-        </table>
-
-
+    {{-- Fenêtres partagées : une seule de chaque pour toute la page (détail stock chargé à l'ouverture) --}}
+    <div class="modal fade az-m" id="azStockModal" tabindex="-1" aria-labelledby="azStockT" aria-hidden="true">
+      <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><div><h5 class="modal-title" id="azStockT">Détail du stock</h5><div class="az-msub" id="azStockS"></div></div>
+          <button type="button" class="btn btn-info btn-sm ms-auto me-2" id="azStockAdj" data-az-adj="" data-bs-toggle="modal" data-bs-target="#azAdjModal"><i class="fas fa-cubes"></i> Ajuster le stock</button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+        <div class="modal-body" id="azStockBody"></div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Fermer</button></div>
+      </div></div>
     </div>
+
+    <div class="modal fade az-m" id="azAdjModal" tabindex="-1" aria-labelledby="azAdjT" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form action="{{ route('stock.update') }}" method="POST" id="azAdjForm">
+          @csrf
+          <input type="hidden" name="item_id" id="azAdjId" value=""><input type="hidden" name="reference" id="azAdjRef" value="">
+          <div class="modal-header"><div><h5 class="modal-title" id="azAdjT">Ajuster le stock</h5><div class="az-msub" id="azAdjS"></div></div><button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+          <div class="modal-body">
+            <div class="mb-3"><label class="form-label fw-semibold">Magasin</label>
+              <select name="store_id" class="form-select" required><option value="">-- Choisir --</option>@foreach ($stores as $store)<option value="{{ $store->id }}">{{ $store->name }}</option>@endforeach</select></div>
+            <div class="row g-3 mb-3">
+              <div class="col-7"><label class="form-label fw-semibold">Type de mouvement</label>
+                <select name="movement_type" class="form-select" required><option value="ajustement">Ajustement</option><option value="inventaire">Inventaire</option><option value="transfert">Transfert</option></select></div>
+              <div class="col-5"><label class="form-label fw-semibold">Quantité</label><input type="number" name="quantity" class="form-control" required placeholder="Ex : 100"></div>
+            </div>
+            <div><label class="form-label fw-semibold">Motif <span class="text-muted fw-normal">(facultatif)</span></label><textarea name="reason" class="form-control" rows="2" placeholder="Raison de l'ajustement..."></textarea></div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-info text-white fw-semibold"><i class="fas fa-check me-1"></i> Valider l'ajustement</button></div>
+        </form>
+      </div></div>
+    </div>
+
+    <div class="modal fade az-m" id="azDelModal" tabindex="-1" aria-labelledby="azDelT" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-sm-plus"><div class="modal-content">
+        <form method="POST" action="" id="azDelForm" data-base="{{ url('/items') }}">
+          @csrf @method('DELETE')
+          <div class="modal-body text-center pt-4">
+            <div class="az-delic"><i class="fas fa-trash-alt"></i></div>
+            <h5 class="mt-3 mb-1" id="azDelT">Supprimer cet article ?</h5>
+            <div class="az-delwho" id="azDelWho"></div>
+            <p class="text-muted small mt-3 mb-0">La suppression est définitive. Si vous voulez seulement arrêter de le vendre, ouvrez la fiche et bloquez l'article.</p>
+          </div>
+          <div class="modal-footer justify-content-center border-0 pb-4"><button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-danger px-4 fw-semibold" id="azDelOk"><i class="fas fa-trash-alt me-1"></i> Supprimer définitivement</button></div>
+        </form>
+      </div></div>
+    </div>
+<script>
+(function () {
+  var URL_STOCK = {!! json_encode(route('articles.stock_modal', ['id' => 0], false)) !!};
+  function $(id) { return document.getElementById(id); }
+  var seq = 0;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+  document.addEventListener('click', function (e) {
+    var st = e.target.closest('[data-az-stock]');
+    if (st) {
+      var id = st.getAttribute('data-az-stock'), my = ++seq;
+      $('azStockT').textContent = 'Détail du stock · ' + st.getAttribute('data-code');
+      $('azStockS').textContent = st.getAttribute('data-name') || '';
+      var adj = $('azStockAdj'); adj.setAttribute('data-az-adj', id); adj.setAttribute('data-code', st.getAttribute('data-code')); adj.setAttribute('data-name', st.getAttribute('data-name') || '');
+      var body = $('azStockBody'); body.innerHTML = '<div class="az-load"><span class="spinner-border spinner-border-sm"></span> Chargement du stock…</div>';
+      fetch(URL_STOCK.replace(/\/0(?=\/|$)/, '/' + encodeURIComponent(id)), {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html'}})
+        .then(function (r) { if (r.status === 401 || r.status === 419) { location.reload(); throw new Error('session'); } if (!r.ok) throw new Error('http'); return r.text(); })
+        .then(function (h) { if (my === seq) body.innerHTML = h; })
+        .catch(function (x) { if (my === seq && x.message !== 'session') body.innerHTML = '<div class="az-load text-danger">Impossible de charger le stock. Fermez et réessayez.</div>'; });
+    }
+    var aj = e.target.closest('[data-az-adj]');
+    if (aj && aj.getAttribute('data-az-adj')) {
+      $('azAdjId').value = aj.getAttribute('data-az-adj'); $('azAdjRef').value = aj.getAttribute('data-code') || '';
+      $('azAdjS').textContent = (aj.getAttribute('data-code') || '') + (aj.getAttribute('data-name') ? ' · ' + aj.getAttribute('data-name') : '');
+      $('azAdjForm').reset();
+    }
+    var dl = e.target.closest('[data-az-del]');
+    if (dl) {
+      var f = $('azDelForm'); f.action = f.getAttribute('data-base') + '/' + encodeURIComponent(dl.getAttribute('data-az-del'));
+      $('azDelWho').innerHTML = esc(dl.getAttribute('data-code')) + (dl.getAttribute('data-name') ? '<small>' + esc(dl.getAttribute('data-name')) + '</small>' : '');
+      $('azDelOk').disabled = false;
+    }
+  });
+  var df = $('azDelForm'); if (df) df.addEventListener('submit', function () { $('azDelOk').disabled = true; });   // anti double clic
+  var af = $('azAdjForm'); if (af) af.addEventListener('submit', function () { var b = af.querySelector('[type=submit]'); setTimeout(function () { b.disabled = true; }, 0); });
+})();
+</script>
 @else
     <p class="text-center text-muted">Aucun article trouvé.</p>
 @endif
