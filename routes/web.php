@@ -203,7 +203,7 @@ Route::post('/delivery-note-lines/{id}/toggle-pointed', [DeliveryNotesController
 
 
 Route::get('/articles', [ItemController::class, 'index'])->name('articles.index');
-
+Route::get('/articles/{id}/stock-modal', [ItemController::class, 'stockModal'])->whereNumber('id')->name('articles.stock_modal');
 
 
 Route::post('/items', [ItemController::class, 'store'])->name('items.store');
