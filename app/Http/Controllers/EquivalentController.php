@@ -123,9 +123,17 @@ class EquivalentController extends Controller
                 $sheets = \Maatwebsite\Excel\Facades\Excel::toArray(new class implements \Maatwebsite\Excel\Concerns\ToArray { public function array(array $a) {} }, $f);
                 $rows = isset($sheets[0]) ? $sheets[0] : [];
             } else {
-                $h = fopen($f->getRealPath(), 'r'); $first = (string) fgets($h); rewind($h);
-                $d = substr_count($first, ';') >= substr_count($first, ',') ? ';' : ',';
-                while (($r = fgetcsv($h, 0, $d)) !== false) { if ($r === [null]) continue; $rows[] = array_map(function ($c) { return is_string($c) ? trim(preg_replace('/^\xEF\xBB\xBF/', '', $c)) : $c; }, $r); }
+                // Lecture tolérante : encodage Windows (ANSI) converti en UTF-8, séparateur détecté (; , ou tabulation)
+                $raw = (string) file_get_contents($f->getRealPath());
+                $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw);
+                if (!preg_match('//u', $raw)) { $raw = mb_convert_encoding($raw, 'UTF-8', 'Windows-1252'); }
+                $first = '';
+                foreach (preg_split('/\r\n|\r|\n/', $raw) as $l) { if (trim($l) !== '') { $first = $l; break; } }
+                $d = ';'; $best = substr_count($first, ';');
+                if (substr_count($first, "\t") > $best) { $d = "\t"; $best = substr_count($first, "\t"); }
+                if (substr_count($first, ',') > $best) { $d = ','; }
+                $h = fopen('php://temp', 'r+'); fwrite($h, $raw); rewind($h);
+                while (($r = fgetcsv($h, 0, $d)) !== false) { if ($r === [null]) continue; $rows[] = array_map(function ($c) { return is_string($c) ? trim($c) : $c; }, $r); }
                 fclose($h);
             }
         } catch (\Throwable $e) { return response()->json(['message' => 'Fichier illisible : ' . mb_substr($e->getMessage(), 0, 120)], 422); }
