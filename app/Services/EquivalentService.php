@@ -21,6 +21,61 @@ class EquivalentService
         return $code === '' ? null : DB::table('items')->where('code', $code)->first(['id', 'code', 'name']);
     }
 
+    /** Import : accepter aussi la référence d'appel (ou le code écrit autrement : « 130-519-102-000 »). */
+    private $lenient = false;
+    private $resolveCache = [];
+    private $viaRef = [];
+    private static $refCol = null;
+
+    private function hasRefCol()
+    {
+        if (self::$refCol === null) {
+            try { self::$refCol = \Illuminate\Support\Facades\Schema::hasColumn('items', 'ref_appel_norm'); } catch (\Throwable $e) { self::$refCol = false; }
+        }
+        return self::$refCol;
+    }
+
+    /**
+     * Retrouve un article à partir de ce qu'on lit dans le fichier : code exact, sinon code « normalisé »
+     * (sans espaces, tirets, points), sinon référence d'appel. Retour : ['item' => ligne|null, 'n' => nb d'articles trouvés, 'via' => code|ref].
+     * Si plusieurs articles partagent la même référence d'appel, on ne devine pas : n > 1 et item = null.
+     */
+    private function resolve($raw)
+    {
+        $raw = $this->code($raw);
+        if ($raw === '') return ['item' => null, 'n' => 0, 'via' => null];
+        if (isset($this->resolveCache[$raw])) return $this->resolveCache[$raw];
+        $cols = ['id', 'code', 'name'];
+        $out = ['item' => null, 'n' => 0, 'via' => null];
+        $exact = DB::table('items')->where('code', $raw)->first($cols);
+        if ($exact) {
+            $out = ['item' => $exact, 'n' => 1, 'via' => 'code'];
+        } else {
+            $norm = \App\Services\RefNormalizer::norm($raw);
+            if ($norm !== '') {
+                if (\App\Services\RefNormalizer::ready()) {
+                    $rows = DB::table('items')->where('code_norm', $norm)->limit(2)->get($cols);
+                    if (count($rows) === 1) $out = ['item' => $rows[0], 'n' => 1, 'via' => 'code'];
+                    elseif (count($rows) > 1) $out = ['item' => null, 'n' => count($rows), 'via' => 'code'];
+                }
+                if ($out['n'] === 0 && $this->hasRefCol()) {
+                    $rows = DB::table('items')->where('ref_appel_norm', $norm)->limit(6)->get($cols);
+                    if (count($rows) === 1) $out = ['item' => $rows[0], 'n' => 1, 'via' => 'ref'];
+                    elseif (count($rows) > 1) $out = ['item' => null, 'n' => count($rows), 'via' => 'ref'];
+                }
+            }
+        }
+        return $this->resolveCache[$raw] = $out;
+    }
+
+    private function lookup($raw, &$problem)
+    {
+        if (!$this->lenient) { $problem = null; return $this->find($raw); }
+        $r = $this->resolve($raw); $problem = $r['n'] > 1 ? $r['n'] : null;
+        if ($r['item'] && $r['via'] === 'ref') $this->viaRef[$this->code($raw)] = $r['item']->code;
+        return $r['item'];
+    }
+
     /** Codes directement reliés à $code. */
     public function neighbours($code)
     {
@@ -65,8 +120,10 @@ class EquivalentService
         $a = $this->code($a); $b = $this->code($b);
         if ($a === '' || $b === '') return ['status' => 'missing', 'added' => 0, 'code' => $a === '' ? $b : $a];
         if (strcasecmp($a, $b) === 0) return ['status' => 'same', 'added' => 0];
-        $ia = $this->find($a); if (!$ia) return ['status' => 'missing', 'added' => 0, 'code' => $a];
-        $ib = $this->find($b); if (!$ib) return ['status' => 'missing', 'added' => 0, 'code' => $b];
+        $pa = null; $pb = null;
+        $ia = $this->lookup($a, $pa); if (!$ia) return $pa ? ['status' => 'ambiguous', 'added' => 0, 'code' => $a, 'n' => $pa] : ['status' => 'missing', 'added' => 0, 'code' => $a];
+        $ib = $this->lookup($b, $pb); if (!$ib) return $pb ? ['status' => 'ambiguous', 'added' => 0, 'code' => $b, 'n' => $pb] : ['status' => 'missing', 'added' => 0, 'code' => $b];
+        if ($ia->code === $ib->code) return ['status' => 'same', 'added' => 0];
         $a = $ia->code; $b = $ib->code;
 
         $ga = $propagate ? $this->group($a) : [$a];
@@ -290,7 +347,8 @@ class EquivalentService
     /** Import tabulaire : lignes [code, équivalent(s), raison?]. */
     public function importRows(array $rows, $userId = null)
     {
-        $res = ['rows' => 0, 'added' => 0, 'exists' => 0, 'missing' => [], 'ignored' => 0];
+        $res = ['rows' => 0, 'added' => 0, 'exists' => 0, 'missing' => [], 'ambiguous' => [], 'ignored' => 0, 'same' => 0];
+        $this->lenient = true; $this->viaRef = []; $this->resolveCache = [];
         $n = 0;
         foreach ($rows as $i => $r) {
             if (++$n > 5000) break;
@@ -306,9 +364,16 @@ class EquivalentService
                 if ($x['status'] === 'added') $res['added'] += $x['added'];
                 elseif ($x['status'] === 'exists') $res['exists']++;
                 elseif ($x['status'] === 'missing') { if (count($res['missing']) < 60) $res['missing'][$x['code']] = true; }
+                elseif ($x['status'] === 'ambiguous') { if (count($res['ambiguous']) < 60) $res['ambiguous'][$x['code']] = $x['n']; }
+                elseif ($x['status'] === 'same') $res['same']++;
             }
         }
         $res['missing'] = array_keys($res['missing']);
+        $amb = [];
+        foreach ($res['ambiguous'] as $c => $k) { $amb[] = $c . ' (' . $k . ' articles)'; }
+        $res['ambiguous'] = $amb;
+        $res['via_ref'] = count($this->viaRef);
+        $this->lenient = false; $this->resolveCache = [];
         return $res;
     }
 }

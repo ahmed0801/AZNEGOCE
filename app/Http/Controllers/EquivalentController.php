@@ -142,7 +142,7 @@ class EquivalentController extends Controller
 
     public function template()
     {
-        $csv = "\xEF\xBB\xBF" . "code_article;code_equivalent;raison\r\nPLQ-TRW-001;PLQ-BOS-014;Même montage Clio 4\r\nPLQ-TRW-001;PLQ-FER-220;\r\nFLT-HUI-100;FLT-MAN-200,FLT-BOS-300;Plusieurs équivalents séparés par , ou ;\r\n";
+        $csv = "\xEF\xBB\xBF" . "code_article;code_equivalent;raison\r\nPSH130.519.102.000;SNAOP9008;Code article des deux côtés\r\n130.519.102.000;OP9008;Ou la référence d'appel des deux côtés\r\nPSH130.519.102.000;OP9008;Les deux peuvent être mélangés\r\nFLT-HUI-100;FLT-MAN-200,FLT-BOS-300;Plusieurs équivalents séparés par , ou ;\r\n";
         return response($csv, 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="modele_equivalents.csv"']);
     }
 }

@@ -124,7 +124,7 @@
   <section id="p-imp" class="hide">
     <div class="card">
       <h2>Importer des équivalences</h2>
-      <p class="hint">Fichier Excel ou CSV avec une ligne par article : <b>code article</b> | <b>code équivalent</b> (plusieurs codes possibles, séparés par « , » ou « ; ») | remarque (facultatif). <a href="{{ route('equivalents.template') }}">Télécharger le modèle</a></p>
+      <p class="hint">Fichier Excel ou CSV (séparateur « ; », « , » ou tabulation) avec une ligne par article : <b>code article</b> | <b>code équivalent</b> (plusieurs codes possibles, séparés par « , » ou « ; ») | remarque (facultatif). Dans chaque colonne, vous pouvez mettre le <b>code article</b> ou sa <b>référence d’appel</b>. <a href="{{ route('equivalents.template') }}">Télécharger le modèle</a></p>
       <input type="file" id="file" accept=".csv,.txt,.xlsx,.xls">
       <div style="margin-top:12px"><button class="btn" id="up" type="button" disabled>Importer</button></div>
       <div id="ir"></div>
@@ -231,7 +231,7 @@
     $('up').onclick = function () {
       var fd = new FormData(); fd.append('file', $('file').files[0]); $('up').disabled = true; $('ir').innerHTML = '<div class="msg in">Import en cours…</div>';
       api(U.imp, {method: 'POST', body: fd}).then(function (j) {
-        $('ir').innerHTML = '<div class="msg ok"><b>' + j.added + '</b> équivalence(s) créée(s) · ' + j.exists + ' déjà existante(s) · ' + (j.ignored || 0) + ' ligne(s) ignorée(s)</div>' + (j.missing && j.missing.length ? '<div class="msg er">Codes introuvables dans le catalogue (' + j.missing.length + ') : ' + j.missing.map(esc).join(', ') + '</div>' : '');
+        $('ir').innerHTML = '<div class="msg ok"><b>' + j.added + '</b> équivalence(s) créée(s) · ' + j.exists + ' déjà existante(s) · ' + (j.ignored || 0) + ' ligne(s) ignorée(s)' + (j.via_ref ? ' · ' + j.via_ref + ' article(s) retrouvé(s) par leur référence d’appel' : '') + '</div>' + (j.ambiguous && j.ambiguous.length ? '<div class="msg er">Référence présente sur plusieurs articles, non importée : utilisez le code article exact (' + j.ambiguous.length + ') : ' + j.ambiguous.map(esc).join(', ') + '</div>' : '') + (j.missing && j.missing.length ? '<div class="msg er">Codes introuvables dans le catalogue (' + j.missing.length + ') : ' + j.missing.map(esc).join(', ') + '</div>' : '');
         $('up').disabled = false;
       }).catch(function (e) { $('ir').innerHTML = '<div class="msg er">' + esc(e.message) + '</div>'; $('up').disabled = false; });
     };
