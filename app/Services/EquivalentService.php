@@ -349,18 +349,42 @@ class EquivalentService
     {
         $res = ['rows' => 0, 'added' => 0, 'exists' => 0, 'missing' => [], 'ambiguous' => [], 'ignored' => 0, 'same' => 0];
         $this->lenient = true; $this->viaRef = []; $this->resolveCache = [];
-        $n = 0;
-        foreach ($rows as $i => $r) {
+        $n = 0; $reasonCol = null; $first = true;
+        $cell = function ($v) { return trim(\App\Services\RefNormalizer::text($v)); };
+        foreach ($rows as $r) {
             if (++$n > 5000) break;
             $r = array_values((array) $r);
-            $a = isset($r[0]) ? trim((string) $r[0]) : '';
-            $bs = isset($r[1]) ? trim((string) $r[1]) : '';
-            if ($a === '' || $bs === '') { if ($a !== '' || $bs !== '') $res['ignored']++; continue; }
-            if ($i === 0 && preg_match('/^(code|article|r[ée]f|r[ée]f[ée]rence)/iu', $a)) continue;   // ligne d'en-tête
-            $reason = isset($r[2]) ? trim((string) $r[2]) : null;
-            foreach (preg_split('/[;,|\/]+/', $bs, -1, PREG_SPLIT_NO_EMPTY) as $b) {
+            $cells = array_map($cell, $r);
+            if (!array_filter($cells, function ($c) { return $c !== ''; })) continue;
+
+            // Ligne d'en-tête : repère la colonne « raison / remarque / note » ; toutes les autres colonnes sont des références.
+            if ($first) {
+                $first = false;
+                if (preg_match('/^(code|article|r[ée]f|r[ée]f[ée]rence)/iu', $cells[0])) {
+                    foreach ($cells as $k => $h) { if ($k > 1 && preg_match('/raison|remarque|note|commentaire|observation/iu', $h)) { $reasonCol = $k; break; } }
+                    continue;
+                }
+            }
+
+            // Sans en-tête : la 3e colonne est une remarque si elle contient un espace (un code n'en contient pas), les suivantes sont des références.
+            $reason = null; $refCells = [];
+            foreach ($cells as $k => $c) {
+                if ($c === '') continue;
+                if ($reasonCol !== null) { if ($k === $reasonCol) { $reason = $c; continue; } }
+                elseif ($k === 2 && preg_match('/\s/u', $c) && mb_strlen($c) > 12) { $reason = $c; continue; }
+                $refCells[] = $c;
+            }
+
+            // Toutes les cellules (et tous les codes d'une cellule séparés par , ; | /) sont des références : la 1re est liée à chacune des autres.
+            $codes = [];
+            foreach ($refCells as $c) {
+                foreach (preg_split('/[;,|\/]+/', $c, -1, PREG_SPLIT_NO_EMPTY) as $x) { $x = trim($x); if ($x !== '') $codes[] = $x; }
+            }
+            if (count($codes) < 2) { $res['ignored']++; continue; }
+            $a = array_shift($codes);
+            foreach ($codes as $b) {
                 $res['rows']++;
-                $x = $this->link($a, trim($b), $reason, 'equivalent', 'import', $userId);
+                $x = $this->link($a, $b, $reason, 'equivalent', 'import', $userId);
                 if ($x['status'] === 'added') $res['added'] += $x['added'];
                 elseif ($x['status'] === 'exists') $res['exists']++;
                 elseif ($x['status'] === 'missing') { if (count($res['missing']) < 60) $res['missing'][$x['code']] = true; }
