@@ -375,11 +375,8 @@ class EquivalentService
                 $refCells[] = $c;
             }
 
-            // Toutes les cellules (et tous les codes d'une cellule séparés par , ; | /) sont des références : la 1re est liée à chacune des autres.
-            $codes = [];
-            foreach ($refCells as $c) {
-                foreach (preg_split('/[;,|\/]+/', $c, -1, PREG_SPLIT_NO_EMPTY) as $x) { $x = trim($x); if ($x !== '') $codes[] = $x; }
-            }
+            // Une cellule = une référence (aucun découpage : un code peut contenir / , - .). La 1re est liée à chacune des autres.
+            $codes = $refCells;
             if (count($codes) < 2) { $res['ignored']++; continue; }
             $a = array_shift($codes);
             foreach ($codes as $b) {

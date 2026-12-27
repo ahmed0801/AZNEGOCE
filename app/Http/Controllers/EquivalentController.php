@@ -142,7 +142,7 @@ class EquivalentController extends Controller
 
     public function template()
     {
-        $csv = "\xEF\xBB\xBF" . "code_article;reference_2;reference_3;reference_4;raison\r\nPSH130.519.102.000;SNAOP9008;MAHOP9008;;Une référence par colonne : toutes sont équivalentes\r\n130.519.102.000;OP9008;;;Ou la référence d'appel\r\nPSH130.519.102.000;OP9008;;;Les deux écritures peuvent être mélangées\r\nFLT-HUI-100;FLT-MAN-200,FLT-BOS-300;;;On peut aussi séparer par , ou ; dans une même cellule\r\n";
+        $csv = "\xEF\xBB\xBF" . "code_article;reference_2;reference_3;reference_4;raison\r\nPSH130.519.102.000;SNAOP9008;MAHOP9008;;Une référence par colonne : toutes sont équivalentes\r\n130.519.102.000;OP9008;;;Ou la référence d'appel\r\nKL169/4D;LDK0009;;;Un code peut contenir / - . sans problème\r\n";
         return response($csv, 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="modele_equivalents.csv"']);
     }
 }

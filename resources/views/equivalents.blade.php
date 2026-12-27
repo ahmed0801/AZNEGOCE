@@ -124,7 +124,7 @@
   <section id="p-imp" class="hide">
     <div class="card">
       <h2>Importer des équivalences</h2>
-      <p class="hint">Fichier Excel ou CSV (séparateur « ; », « , » ou tabulation) avec une ligne par groupe : <b>article</b> | <b>équivalent 1</b> | <b>équivalent 2</b> | … (autant de colonnes que vous voulez, une référence par colonne, ou plusieurs séparées par « , » ou « ; »). Une colonne « raison » ou « remarque » (facultative) est reconnue par son titre. Dans chaque colonne, vous pouvez mettre le <b>code article</b> ou sa <b>référence d’appel</b>. <a href="{{ route('equivalents.template') }}">Télécharger le modèle</a></p>
+      <p class="hint">Fichier Excel ou CSV (séparateur « ; », « , » ou tabulation) avec une ligne par groupe : <b>article</b> | <b>équivalent 1</b> | <b>équivalent 2</b> | … (autant de colonnes que vous voulez, une seule référence par colonne ; les caractères / , - . font partie du code). Une colonne « raison » ou « remarque » (facultative) est reconnue par son titre. Dans chaque colonne, vous pouvez mettre le <b>code article</b> ou sa <b>référence d’appel</b>. <a href="{{ route('equivalents.template') }}">Télécharger le modèle</a></p>
       <input type="file" id="file" accept=".csv,.txt,.xlsx,.xls">
       <div style="margin-top:12px"><button class="btn" id="up" type="button" disabled>Importer</button></div>
       <div id="ir"></div>
