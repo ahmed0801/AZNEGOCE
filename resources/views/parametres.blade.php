@@ -1,1064 +1,174 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <title>AZ ERP</title>
-    <meta
-      content="width=device-width, initial-scale=1.0, shrink-to-fit=no"
-      name="viewport"
-    />
-    <link
-      rel="icon"
-      href="assets/img/kaiadmin/favicon.ico"
-      type="image/x-icon"
-    />
-        <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+@extends('layouts.erp')
+@section('title', 'Paramètres — AZ ERP')
 
-<!-- jQuery + Bootstrap JS (v4) -->
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- Fonts and icons -->
-    <script src="{{ asset('assets/js/plugin/webfont/webfont.min.js') }}"></script>
-    <script>
-      WebFont.load({
-        google: { families: ["Public Sans:300,400,500,600,700"] },
-        custom: {
-          families: [
-            "Font Awesome 5 Solid",
-            "Font Awesome 5 Regular",
-            "Font Awesome 5 Brands",
-            "simple-line-icons",
-          ],
-          urls: ["{{ asset('assets/css/fonts.min.css') }}"],
-        },
-        active: function () {
-          sessionStorage.fonts = true;
-        },
-      });
-    </script>
-
-    <!-- CSS Files -->
-    <link rel="stylesheet" href="{{ asset('assets/css/bootstrap.min.css') }}" />
-    <link rel="stylesheet" href="{{ asset('assets/css/plugins.min.css') }}" />
-    <link rel="stylesheet" href="{{ asset('assets/css/kaiadmin.min.css') }}" />
-
-
+@section('head')
 <style>
-        html {
-            scroll-behavior: smooth;
-        }
+#stx{--ink:#1E2D4A;--mut:#6B7A99;--line:#E3E9F3;--bg:#F3F6FB;--bl:#2563EB;color:var(--ink)}
+#stx *{box-sizing:border-box}
+#stx .st-hd{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 22px;background:linear-gradient(120deg,#16233E 0%,#1E3A6B 65%,#2563EB 140%);color:#fff;border-radius:14px 14px 0 0}
+#stx .st-hd h1{margin:0;font-size:1.2rem;font-weight:800;color:#fff}#stx .st-hd p{margin:2px 0 0;font-size:.8rem;opacity:.8;color:#fff}#stx .st-hd .sp{flex:1}
+#stx .st-q{position:relative;min-width:260px;flex:0 1 420px}
+#stx .st-q i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#8794AE;font-size:.88rem}
+#stx .st-q input{width:100%;padding:10px 40px 10px 36px;border:0;border-radius:11px;font-size:.9rem;background:#fff;color:var(--ink);height:auto}
+#stx .st-q input:focus{outline:0;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+#stx .st-q kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:#EEF2F9;border:1px solid #D5DDEB;border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:.72rem;color:#6B7A99;font-family:inherit}
+#stx .st-wrap{background:var(--bg);padding:16px 22px 24px;border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px}
+#stx .st-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+#stx .st-tab{border:1.5px solid var(--line);background:#fff;color:#4A5876;border-radius:999px;padding:7px 15px;font-size:.84rem;font-weight:700;cursor:pointer;display:inline-flex;gap:7px;align-items:center;line-height:1.2}
+#stx .st-tab:hover{border-color:#BFD3FF}
+#stx .st-tab.on{background:var(--bl);border-color:var(--bl);color:#fff}
+#stx .st-tab b{background:#EEF2F9;color:#4A5876;border-radius:999px;font-size:.7rem;padding:0 7px}
+#stx .st-tab.on b{background:rgba(255,255,255,.25);color:#fff}
+#stx .st-sec{margin-bottom:24px}
+#stx .st-sec h2{margin:0;font-size:1.02rem;font-weight:800;display:flex;align-items:center;gap:9px}
+#stx .st-sec h2 i{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:.9rem}
+#stx .st-sec>p{margin:3px 0 10px 39px;font-size:.8rem;color:var(--mut)}
+#stx .st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+#stx .st-t{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px;text-decoration:none;color:var(--ink);box-shadow:0 1px 3px rgba(22,35,62,.05);transition:border-color .15s,box-shadow .15s,transform .15s;min-width:0}
+#stx a.st-t:hover{border-color:#BFD3FF;box-shadow:0 6px 18px rgba(37,99,235,.12);transform:translateY(-1px);color:var(--ink)}
+#stx .st-ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.05rem;flex:0 0 42px}
+#stx .st-tx{min-width:0;flex:1}
+#stx .st-tx b{display:block;font-size:.92rem;line-height:1.2}
+#stx .st-tx span{display:block;font-size:.77rem;color:var(--mut);line-height:1.3;margin-top:2px}
+#stx .st-go{color:#B0BAD0;font-size:.8rem}
+#stx a.st-t:hover .st-go{color:#2563EB}
+#stx .st-ch{font-style:normal;display:inline-block;margin-top:5px;border-radius:999px;padding:1px 9px;font-size:.68rem;font-weight:700;background:#EEF2F9;color:#4A5876}
+#stx .st-ch.amber{background:#FDF0D2;color:#8A5A0B}
+#stx .st-t.lock{background:#F7F9FC;border-style:dashed;cursor:not-allowed}
+#stx .st-t.lock .st-ic{background:#E8ECF4!important;color:#9AA6BE!important}
+#stx .st-t.lock .st-tx b{color:#7B88A3}
+#stx .c-blue{background:#E4EDFF;color:#2563EB}#stx .c-green{background:#DDF5EA;color:#0E9F6E}#stx .c-purple{background:#ECE6FD;color:#7C5CE0}
+#stx .c-amber{background:#FDF0D2;color:#B7791F}#stx .c-red{background:#FDE6E6;color:#C53030}#stx .c-teal{background:#D9F3F6;color:#0E8A9C}#stx .c-gray{background:#E8ECF4;color:#5B6985}
+#stx .st-empty{display:none;text-align:center;padding:40px 12px;color:var(--mut);background:#fff;border:1px dashed var(--line);border-radius:14px}
+</style>
+@endsection
 
-        .search-box {
-            max-width: 100%;
-            height: 45px;
-            padding: 10px 15px;
-            border: 2px solid #007bff;
-            border-radius: 25px;
-            font-size: 16px;
-            transition: 0.3s ease-in-out;
-            box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.1);
-        }
+@section('content')
+@php
+    $me = Auth::user();
+    $enforce = (bool) config('permissions.enforce');
+    $isManager = $me->canManageUsers();
+    $isAdminish = in_array($me->role, ['admin', 'master'], true);
+    $nbUsers = $isManager ? \App\Models\User::count() : null;
+    $lockAdmin = 'Réservé aux administrateurs';
 
-        .search-box:focus {
-            border-color: #0056b3;
-            box-shadow: 0 0 8px rgba(0, 123, 255, 0.5);
-            outline: none;
-        }
-
-        .card-stats {
-            transition: transform 0.2s;
-        }
-
-        .card-stats:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-        }
-
-        .icon-big {
-            font-size: 2.5rem;
-            margin-bottom: 10px;
-        }
-
-        .section-header {
-            font-weight: bold;
-            font-size: 1.25rem;
-            margin-bottom: 10px;
-            padding-bottom: 5px;
-            position: relative;
-        }
-
-        .section-header::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 50px;
-            height: 3px;
-        }
-
-        .section-header.company::after {
-            background-color: #17a2b8;
-        }
-
-        .section-header.stock::after {
-            background-color: #28a745;
-        }
-
-        .section-header.accounting::after {
-            background-color: #ffc107;
-        }
-
-        .section-header.users::after {
-            background-color: #dc3545;
-        }
-
-        .section-description {
-            font-size: 0.85rem;
-            color: #6c757d;
-            margin-bottom: 15px;
-        }
-
-        .card-category {
-            font-size: 0.9rem;
-            font-weight: 500;
-        }
-
-        .search-help-links {
-            margin-top: 10px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .search-help-links a {
-            display: inline-block;
-            padding: 5px 12px;
-            font-size: 0.85rem;
-            color: #007bff;
-            background-color: #e9ecef;
-            border-radius: 15px;
-            text-decoration: none;
-            transition: background-color 0.2s;
-        }
-
-        .search-help-links a:hover {
-            background-color: #d0d7de;
-            color: #0056b3;
-        }
-    </style>
-
-
-
-
-
-  </head>
-  <body>
-    <div class="wrapper">
-       <!-- Sidebar -->
-<div class="sidebar" data-background-color="dark">
-    <div class="sidebar-logo">
-        <div class="logo-header" data-background-color="dark">
-            <a href="/" class="logo">
-                <img src="{{ asset('assets/img/logop.png') }}" alt="navbar brand" class="navbar-brand" height="70" />
-            </a>
-            <div class="nav-toggle">
-                <button class="btn btn-toggle toggle-sidebar"><i class="gg-menu-right"></i></button>
-                <button class="btn btn-toggle sidenav-toggler"><i class="gg-menu-left"></i></button>
-            </div>
-        </div>
+    // lock : texte si l'accès est refusé à cet utilisateur ; perm : autorisation nécessaire pour MODIFIER (lecture libre)
+    $sections = [
+        ['key' => 'company', 'title' => 'Société', 'icon' => 'fa-building', 'color' => 'blue', 'desc' => 'L\'identité de l\'entreprise et la numérotation des documents.', 'items' => [
+            ['Informations société', 'Nom, adresse, logo et coordonnées bancaires', 'fa-building', url('/company-information'), 'entreprise information logo adresse rib', null, 'edit_settings'],
+            ['Souches', 'Numérotation des devis, BL, factures…', 'fa-file-invoice', url('/souches'), 'souche facture document numerotation', null, 'edit_settings'],
+        ]],
+        ['key' => 'stock', 'title' => 'Stock & articles', 'icon' => 'fa-boxes', 'color' => 'green', 'desc' => 'Magasins, classement et import des articles.', 'items' => [
+            ['Magasins', 'Dépôts et points de stockage', 'fa-store', url('/magasins'), 'magasin depot entrepot', null, 'edit_settings'],
+            ['Familles d\'articles', 'Familles et sous-familles', 'fa-tags', url('/categories'), 'article categorie famille classification', null, 'edit_settings'],
+            ['Unités', 'Pièce, lot, litre…', 'fa-ruler', url('/units'), 'article unite mesure', null, 'edit_settings'],
+            ['Marques', 'Marques des articles et des véhicules', 'fa-industry', url('/brands'), 'marque vehicule', null, 'edit_settings'],
+            ['Import d\'articles (Excel)', 'Créer ou mettre à jour des articles en masse', 'fa-file-excel', url('/articles/import'), 'article import excel creation masse', null, 'edit_article'],
+            ['Intégration de stock', 'Charger un stock depuis un fichier', 'fa-boxes', url('/stock/integration'), 'stock integration charger fichier', $isAdminish ? null : $lockAdmin, 'adjust_stock'],
+        ]],
+        ['key' => 'purchases', 'title' => 'Achats', 'icon' => 'fa-shopping-cart', 'color' => 'purple', 'desc' => 'Fonctionnement des commandes, réceptions et retours d\'achat.', 'items' => [
+            ['Paramètres d\'achat', 'Règles des commandes, réceptions et retours', 'fa-shopping-cart', url('/purchase-settings'), 'achat commande reception retour fournisseur', null, 'edit_settings'],
+        ]],
+        ['key' => 'accounting', 'title' => 'Comptabilité & remises', 'icon' => 'fa-university', 'color' => 'amber', 'desc' => 'TVA, règlements, plan comptable et remises clients.', 'items' => [
+            ['TVA', 'Groupes et taux de TVA', 'fa-percent', url('/grouptvas'), 'tva taxe fiscal', null, 'edit_settings'],
+            ['Moyens de paiement', 'Espèces, chèque, virement…', 'fa-money-bill-wave', url('/paymentmodes'), 'paiement moyen transaction reglement', null, 'edit_settings'],
+            ['Conditions de paiement', 'Délais et échéances', 'fa-handshake', url('/paymentterms'), 'paiement condition delai echeance', null, 'edit_settings'],
+            ['Comptes généraux', 'Plan comptable et rapprochement', 'fa-university', url('/generalaccounts'), 'comptabilite finance banque plan comptable', null, 'edit_accounting_plan'],
+            ['Groupes de remise', 'Remises par groupe de clients', 'fa-tags', url('/groupremises'), 'remise groupe reduction', null, 'edit_discount_groups'],
+            ['Règles de remise', 'Taux par marque et par groupe, simulateur', 'fa-percentage', route('discount_rules.index'), 'remise regle taux simulateur marque', $isAdminish ? null : $lockAdmin, 'edit_discount_groups'],
+        ]],
+        ['key' => 'portal', 'title' => 'Portail & imports', 'icon' => 'fa-globe', 'color' => 'teal', 'desc' => 'Portail de vente en ligne et synchronisation du catalogue fournisseur.', 'items' => [
+            ['Portail B2B', 'Identité, commandes, impression, stock et prix', 'fa-globe', route('b2b.settings.edit'), 'portail b2b clients commande en ligne logo validation impression imprimante', $me->role === 'vendeur' ? 'Non disponible pour votre rôle' : null, null],
+            ['Import GOLDA', 'Tarifs et nomenclature du fournisseur', 'fa-cloud-download-alt', route('admin.golda.index'), 'golda import tarif nomenclature fournisseur', null, null],
+        ]],
+        ['key' => 'admin', 'title' => 'Administration', 'icon' => 'fa-user-shield', 'color' => 'red', 'desc' => 'Comptes, rôles et autorisations de chaque utilisateur.', 'items' => [
+            ['Utilisateurs & autorisations', $nbUsers !== null ? $nbUsers . ' compte' . ($nbUsers > 1 ? 's' : '') . ' · rôles et droits de chacun' : 'Rôles et droits de chacun', 'fa-users-cog', route('users.index'), 'utilisateur compte acces role permission autorisation droit', $isManager ? null : $lockAdmin, null],
+        ]],
+        ['key' => 'account', 'title' => 'Mon compte', 'icon' => 'fa-key', 'color' => 'gray', 'desc' => 'Vos informations de connexion.', 'items' => [
+            ['Mon mot de passe', 'Changer mon mot de passe', 'fa-key', url('/passwordform'), 'mot de passe compte securite connexion', null, null],
+        ]],
+    ];
+    $total = 0; foreach ($sections as $s) $total += count($s['items']);
+@endphp
+<div id="stx">
+    <div class="st-hd">
+        <div><h1><i class="fas fa-cog"></i> Paramètres</h1><p>Choisissez un thème ou tapez un mot. Les éléments grisés demandent un autre rôle.</p></div>
+        <div class="sp"></div>
+        <div class="st-q"><i class="fas fa-search"></i><input type="text" id="st-q" placeholder="Rechercher : TVA, magasin, utilisateurs, mot de passe…" autocomplete="off"><kbd>/</kbd></div>
     </div>
+    <div class="st-wrap">
+        <div class="st-tabs" id="st-tabs">
+            <button type="button" class="st-tab on" data-k="">Tout <b id="st-all">{{ $total }}</b></button>
+            @foreach($sections as $s)
+                <button type="button" class="st-tab" data-k="{{ $s['key'] }}"><i class="fas {{ $s['icon'] }}"></i> {{ $s['title'] }} <b>{{ count($s['items']) }}</b></button>
+            @endforeach
+        </div>
+        <div>
+            @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+            @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
 
-    <div class="sidebar-wrapper scrollbar scrollbar-inner">
-        <div class="sidebar-content">
-            <ul class="nav nav-secondary">
-
-                <!-- Dashboard -->
-                <li class="nav-item">
-                    <a href="/dashboard"><i class="fas fa-home"></i><p>Dashboard</p></a>
-                </li>
-
-                <!-- Ventes -->
-                <li class="nav-item">
-                    <a data-bs-toggle="collapse" href="#ventes" aria-expanded="false">
-                        <i class="fas fa-shopping-cart"></i><p>Ventes</p><span class="caret"></span>
-                    </a>
-                    <div class="collapse" id="ventes">
-                        <ul class="nav nav-collapse">
-                            <li><a href="/sales/delivery/create"><span class="sub-item">Nouvelle Commande</span></a></li>
-                            <li><a href="/devislist"><span class="sub-item">Devis</span></a></li>
-                            <li><a href="/sales"><span class="sub-item">Commandes Ventes</span></a></li>
-                            <li><a href="/delivery_notes/list"><span class="sub-item">Bons de Livraison</span></a></li>
-                            <li><a href="/delivery_notes/returns/list"><span class="sub-item">Retours Vente</span></a></li>
-                            <li><a href="/salesinvoices"><span class="sub-item">Factures</span></a></li>
-                            <li><a href="/salesnotes/list"><span class="sub-item">Avoirs</span></a></li>
-                            <li><a href="{{ route('sales.stats') }}"><span class="sub-item">Statistiques ventes</span></a></li>
-                        </ul>
+            @foreach($sections as $s)
+                <section class="st-sec" id="st-{{ $s['key'] }}" data-k="{{ $s['key'] }}">
+                    <h2><i class="fas {{ $s['icon'] }} c-{{ $s['color'] }}"></i> {{ $s['title'] }}</h2>
+                    <p>{{ $s['desc'] }}</p>
+                    <div class="st-grid">
+                        @foreach($s['items'] as $it)
+                            @php
+                                $locked = $it[5];
+                                $ro = !$locked && $enforce && !empty($it[6]) && !$me->hasPermission($it[6]);
+                            @endphp
+                            @if($locked)
+                                <div class="st-t lock" data-s="{{ mb_strtolower($it[0] . ' ' . $it[1] . ' ' . $it[4]) }}" title="{{ $locked }}">
+                                    <div class="st-ic c-{{ $s['color'] }}"><i class="fas {{ $it[2] }}"></i></div>
+                                    <div class="st-tx"><b>{{ $it[0] }}</b><span>{{ $it[1] }}</span><em class="st-ch"><i class="fas fa-lock"></i> {{ $locked }}</em></div>
+                                </div>
+                            @else
+                                <a class="st-t" href="{{ $it[3] }}" data-s="{{ mb_strtolower($it[0] . ' ' . $it[1] . ' ' . $it[4]) }}">
+                                    <div class="st-ic c-{{ $s['color'] }}"><i class="fas {{ $it[2] }}"></i></div>
+                                    <div class="st-tx"><b>{{ $it[0] }}</b><span>{{ $it[1] }}</span>@if($ro)<em class="st-ch amber"><i class="fas fa-eye"></i> Lecture seule</em>@endif</div>
+                                    <i class="fas fa-chevron-right st-go"></i>
+                                </a>
+                            @endif
+                        @endforeach
                     </div>
-                </li>
-
-                <!-- Achats -->
-                <li class="nav-item">
-                    <a data-bs-toggle="collapse" href="#achats" aria-expanded="false">
-                        <i class="fas fa-shopping-bag"></i><p>Achats</p><span class="caret"></span>
-                    </a>
-                    <div class="collapse" id="achats">
-                        <ul class="nav nav-collapse">
-                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item"></i> Nouveau document</span></a></li>
-<li><a href="{{ route('purchaseprojects.list') }}"><span class="sub-item">Projets d’Achat</span></a></li>
-<li><a href="{{ route('purchases.list') }}"><span class="sub-item">Commandes</span></a></li>
-<li><a href="{{ route('receptions.index') }}"><span class="sub-item">Réceptions</span></a></li>
-<li><a href="{{ route('invoices.list') }}"><span class="sub-item">Factures</span></a></li>
-<li><a href="{{ route('returns.list') }}"><span class="sub-item">Retours</span></a></li>
-<li><a href="{{ route('notes.list') }}"><span class="sub-item">Avoirs</span></a></li>
-                        </ul>
-                    </div>
-                </li>
-
-                <!-- Comptabilité -->
-                <li class="nav-item">
-                    <a data-bs-toggle="collapse" href="#compta" aria-expanded="false">
-                        <i class="fas fa-balance-scale"></i><p>Comptabilité</p><span class="caret"></span>
-                    </a>
-                    <div class="collapse" id="compta">
-                        <ul class="nav nav-collapse">
-                            <li><a href="{{ route('generalaccounts.index') }}"><span class="sub-item">Plan Comptable</span></a></li>
-                            <li><a href="{{ route('payments.index') }}"><span class="sub-item">Règlements</span></a></li>
-                        </ul>
-                    </div>
-                </li>
-
-                <!-- Stock -->
-                <li class="nav-item">
-                    <a data-bs-toggle="collapse" href="#stock" aria-expanded="false">
-                        <i class="fas fa-warehouse"></i><p>Stock</p><span class="caret"></span>
-                    </a>
-                    <div class="collapse" id="stock">
-                        <ul class="nav nav-collapse">
-                            <li><a href="/receptions"><span class="sub-item">Réceptions</span></a></li>
-                            <li><a href="/articles"><span class="sub-item">Articles</span></a></li>
-                            <li><a href="/planification-tournee"><span class="sub-item">Suivi Livraisons</span></a></li>
-                        </ul>
-                    </div>
-                </li>
-
-                <!-- Référentiel -->
-                <li class="nav-item">
-                    <a data-bs-toggle="collapse" href="#referentiel" aria-expanded="false">
-                        <i class="fas fa-users"></i><p>Référentiel</p><span class="caret"></span>
-                    </a>
-                    <div class="collapse" id="referentiel">
-                        <ul class="nav nav-collapse">
-                            <li><a href="/customers"><span class="sub-item">Clients</span></a></li>
-                            <li><a href="/suppliers"><span class="sub-item">Fournisseurs</span></a></li>
-                        </ul>
-                    </div>
-                </li>
-
-                @include('partials.portal_orders_menu')
-                
-                <!-- Paramètres -->
-                <li class="nav-item">
-                    <a data-bs-toggle="collapse" href="#parametres" aria-expanded="false">
-                        <i class="fas fa-cogs"></i><p>Paramètres</p><span class="caret"></span>
-                    </a>
-                    <div class="collapse" id="parametres">
-                        <ul class="nav nav-collapse">
-                            <li><a href="/setting"><span class="sub-item">Configuration</span></a></li>
-                            <li><a href="{{ route('admin.golda.index') }}"><span class="sub-item">Import GOLDA</span></a></li>
-                        </ul>
-                    </div>
-                </li>
-
-                <!-- Outils -->
-                <li class="nav-item">
-                    <a data-bs-toggle="collapse" href="#outils" aria-expanded="false">
-                        <i class="fab fa-skyatlas"></i><p>Outils</p><span class="caret"></span>
-                    </a>
-                    <div class="collapse" id="outils">
-                        <ul class="nav nav-collapse">
-                            <li><a href="/analytics"><span class="sub-item">Analytics</span></a></li>
-                            <li><a href="/tecdoc"><span class="sub-item">TecDoc</span></a></li>
-                            <li><a href="/voice"><span class="sub-item">NEGOBOT</span></a></li>
-                        </ul>
-                    </div>
-                </li>
-
-                <!-- Assistance -->
-<li class="nav-item">
-    <a href="/contact">
-        <i class="fas fa-headset"></i>
-        <p>Assistance</p>
-    </a>
-</li>
-
-
-                <!-- Déconnexion -->
-                <li class="nav-item">
-                    <a href="{{ route('logout.admin') }}" class="nav-link"
-                       onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
-                        <i class="fas fa-sign-out-alt"></i><p>Déconnexion</p>
-                    </a>
-                    <form id="logout-form" action="{{ route('logout.admin') }}" method="POST" style="display: none;">
-                        @csrf
-                    </form>
-                </li>
-
-            </ul>
+                </section>
+            @endforeach
+            <div class="st-empty" id="st-empty"><i class="fas fa-search" style="font-size:1.4rem"></i><div style="margin-top:8px;font-weight:700">Aucun réglage ne correspond</div><div style="font-size:.84rem">Essayez un autre mot, par exemple « tva » ou « magasin ».</div></div>
         </div>
     </div>
 </div>
-<!-- End Sidebar -->
-
-      <div class="main-panel">
-        <div class="main-header">
-          <div class="main-header-logo">
-            <!-- Logo Header -->
-            <div class="logo-header" data-background-color="dark">
-              <a href="index.html" class="logo">
-                <img
-                  src="{{ asset('assets/img/logop.png')}}"
-                  alt="navbar brand"
-                  class="navbar-brand"
-                  height="20"
-                />
-              </a>
-              <div class="nav-toggle">
-                <button class="btn btn-toggle toggle-sidebar">
-                  <i class="gg-menu-right"></i>
-                </button>
-                <button class="btn btn-toggle sidenav-toggler">
-                  <i class="gg-menu-left"></i>
-                </button>
-              </div>
-              <button class="topbar-toggler more">
-                <i class="gg-more-vertical-alt"></i>
-              </button>
-            </div>
-            <!-- End Logo Header -->
-          </div>
-          <!-- Navbar Header -->
-          <nav
-            class="navbar navbar-header navbar-header-transparent navbar-expand-lg border-bottom"
-          >
-            <div class="container-fluid">
-
-
-
-
-
-              <ul class="navbar-nav topbar-nav ms-md-auto align-items-center">
-
-
-
-                    <!-- test quick action  -->
-<li class="nav-item topbar-icon dropdown hidden-caret">
-                  <a
-                    class="nav-link"
-                    data-bs-toggle="dropdown"
-                    href="#"
-                    aria-expanded="false"
-                  >
-                    <i class="fas fa-layer-group"></i>
-                  </a>
-                  <div class="dropdown-menu quick-actions animated fadeIn">
-                    <div class="quick-actions-header">
-                      <span class="title mb-1">Actions Rapides</span>
-                      <!-- <span class="subtitle op-7">Liens Utiles</span> -->
-                    </div>
-                    <div class="quick-actions-scroll scrollbar-outer">
-                      <div class="quick-actions-items">
-                        <div class="row m-0">
-
-                                                  <a class="col-6 col-md-4 p-0" href="/articles">
-                            <div class="quick-actions-item">
-                              <div
-                                class="avatar-item bg-success rounded-circle"
-                              >
-                                <i class="fas fa-sitemap"></i>
-                              </div>
-                              <span class="text">Articles</span>
-                            </div>
-                          </a>
-
-                                                                            <a class="col-6 col-md-4 p-0" href="/customers">
-                            <div class="quick-actions-item">
-                              <div
-                                class="avatar-item bg-primary rounded-circle"
-                              >
-                                <i class="fas fa-users"></i>
-                              </div>
-                              <span class="text">Clients</span>
-                            </div>
-                          </a>
-
-
-                                                                                                      <a class="col-6 col-md-4 p-0" href="/suppliers">
-                            <div class="quick-actions-item">
-                              <div
-                                class="avatar-item bg-secondary rounded-circle"
-                              >
-                                <i class="fas fa-user-tag"></i>
-                              </div>
-                              <span class="text">Fournisseurs</span>
-                            </div>
-                          </a>
-
-
-
-                          <a class="col-6 col-md-4 p-0" href="/delivery_notes/list">
-                            <div class="quick-actions-item">
-                              <div class="avatar-item bg-danger rounded-circle">
-                                <i class="fa fa-cart-plus"></i>
-                              </div>
-                              <span class="text">Commandes Ventes</span>
-                            </div>
-                          </a>
-
-                          <a class="col-6 col-md-4 p-0" href="/salesinvoices">
-                            <div class="quick-actions-item">
-                              <div
-                                class="avatar-item bg-warning rounded-circle"
-                              >
-                                <i class="fas fa-file-invoice-dollar"></i>
-                              </div>
-                              <span class="text">Factures Ventes</span>
-                            </div>
-                          </a>
-
-                          <a class="col-6 col-md-4 p-0" href="/generalaccounts">
-                            <div class="quick-actions-item">
-                              <div class="avatar-item bg-info rounded-circle">
-                                <i class="fas fa-money-check-alt"></i>
-                              </div>
-                              <span class="text">Plan Comptable</span>
-                            </div>
-                          </a>
-
-                          <a class="col-6 col-md-4 p-0" href="/purchases/list">
-                            <div class="quick-actions-item">
-                              <div
-                                class="avatar-item bg-success rounded-circle"
-                              >
-                                <i class="fa fa-cart-plus"></i>
-                              </div>
-                              <span class="text">Commandes Achats</span>
-                            </div>
-                          </a>
-                          <a class="col-6 col-md-4 p-0" href="/invoices">
-                            <div class="quick-actions-item">
-                              <div
-                                class="avatar-item bg-primary rounded-circle"
-                              >
-                                <i class="fas fa-file-invoice-dollar"></i>
-                              </div>
-                              <span class="text">Factures Achats</span>
-                            </div>
-                          </a>
-
-                          <a class="col-6 col-md-4 p-0" href="/paymentlist">
-                            <div class="quick-actions-item">
-                              <div
-                                class="avatar-item bg-secondary rounded-circle"
-                              >
-                                <i class="fas fa-credit-card"></i>
-                              </div>
-                              <span class="text">Paiements</span>
-                            </div>
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </li>
-                        <!-- fin test quick action  -->
-                
-
- 
-
-
-
-
-
-              <!-- test panier -->
-      
-
-         
-                
-                
-                
-
-                <li class="nav-item topbar-user dropdown hidden-caret">
-                  <a
-                    class="dropdown-toggle profile-pic"
-                    data-bs-toggle="dropdown"
-                    href="#"
-                    aria-expanded="false"
-                  >
-                    <div class="avatar-sm">
-                      <img
-                        src="{{ asset('assets/img/avatar.png')}}"
-                        alt="..."
-                        class="avatar-img rounded-circle"
-                      />
-                    </div>
-                    <span class="profile-username">
-                      <!-- <span class="op-7">Hi,</span> -->
-                      <span class="fw-bold">{{ Auth::user()->name}}</span>
-                    </span>
-                  </a>
-                  <ul class="dropdown-menu dropdown-user animated fadeIn">
-                    <div class="dropdown-user-scroll scrollbar-outer">
-                      <li>
-                        <div class="user-box">
-                          <div class="avatar-lg">
-                            <img
-                              src="{{ asset('assets/img/avatar.png')}}"
-                              alt="image profile"
-                              class="avatar-img rounded"
-                            />
-                          </div>
-
-                          
-                          <div class="u-text">
-                            <p class="text-muted">{{ Auth::user()->name}}</p>
-
-                            <p class="text-muted">{{ Auth::user()->email}}</p>
-                            <a
-                              href="/setting"
-                              class="btn btn-xs btn-secondary btn-sm"
-                              >Paramétres</a>
-
-                          </div>
-                        </div>
-                      </li>
-                      <li>
-                        <div class="dropdown-divider"></div>
-                        <!-- <a class="dropdown-item" href="#">My Profile</a> -->
-                        <!-- <a class="dropdown-item" href="#">My Balance</a> -->
-                        <!-- <div class="dropdown-divider"></div> -->
-
-    <!-- Formulaire de déconnexion -->
-    <form action="{{ route('logout.admin') }}" method="POST" style="display: inline;">
-        @csrf
-        <button type="submit" class="dropdown-item">Déconnexion</button>
-    </form>
-                         
- </li>
-                    </div>
-                  </ul>
-                </li>
-              </ul>
-            </div>
-          </nav>
-          <!-- End Navbar -->
-        </div>
-
-
-        <div class="container">
-        <div class="page-inner mt-4">
-            @if(session('success'))
-                <div class="alert alert-success">
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if(session('error'))
-                <div class="alert alert-danger">
-                    {{ session('error') }}
-                </div>
-            @endif
-
-            <h3 class="fw-bold mb-4">Paramètres Généraux</h3>
-
-            <!-- Barre de recherche -->
-            <div class="mb-4">
-                <input type="text" id="settingsSearch" class="form-control search-box" placeholder="Rechercher un paramètre, une section ou un mot-clé...">
-                <div class="search-help-links">
-                    <a href="#section-company">Société</a>
-                    <a href="#section-stock">Stock</a>
-                    <a href="#section-purchases">Achats</a>
-                    <a href="#section-accounting">Comptabilité</a>
-                    <a href="#section-users">Utilisateurs</a>
-                    <a href="#section-b2b">Portail B2B</a>
-                </div>
-            </div>
-
-            <!-- Section Société -->
-            <!-- Section Société -->
-            <div class="settings-section" id="section-company" data-section="company">
-                <h4 class="section-header company">Société</h4>
-                <p class="section-description">Gérez les informations de l'entreprise et les paramètres associés.</p>
-                <div class="row">
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="entreprise information logo">
-                        <a href="/company-information" class="text-decoration-none">
-                            <div class="card card-stats card-info card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-info">
-                                        <i class="fas fa-building"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Informations Société</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="souche facture document">
-                        <a href="/souches" class="text-decoration-none">
-                            <div class="card card-stats card-info card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-info">
-                                        <i class="fas fa-file-invoice"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Paramètres Souches</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Section Stock -->
-            <div class="settings-section" id="section-stock" data-section="stock">
-                <h4 class="section-header stock">Stock</h4>
-                <p class="section-description">Configurez les paramètres liés à la gestion des stocks et des articles.</p>
-                <div class="row">
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="magasin dépôt entrepôt">
-                        <a href="/magasins" class="text-decoration-none">
-                            <div class="card card-stats card-success card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-success">
-                                        <i class="fas fa-store"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Paramètres Magasins</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="article catégorie classification">
-                        <a href="/categories" class="text-decoration-none">
-                            <div class="card card-stats card-success card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-success">
-                                        <i class="fas fa-tags"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Familles Articles</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-
-
-
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="article catégorie classification">
-                        <a href="/articles/import" class="text-decoration-none">
-                            <div class="card card-stats card-success card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-success">
-                                        <i class="fas fa-file-excel"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Importation Articles Depuis Excel</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-
-
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="article unité mesure">
-                        <a href="/units" class="text-decoration-none">
-                            <div class="card card-stats card-success card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-success">
-                                        <i class="fas fa-ruler"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Unités Articles</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="marque véhicule marquee">
-                        <a href="/brands" class="text-decoration-none">
-                            <div class="card card-stats card-success card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-success">
-                                        <i class="fas fa-industry"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Marques</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="stock inventaire gestion">
-                        <a href="#" class="text-decoration-none">
-                            <div class="card card-stats card-success card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-success">
-                                        <i class="fas fa-boxes"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Paramètres Stock</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-
-            <!-- Section Paramètres Achats -->
-            <div class="settings-section" id="section-purchases" data-section="purchases">
-                <h4 class="section-header purchases">Achats</h4>
-                <p class="section-description">Configurez les paramètres liés à la gestion des achats.</p>
-                <div class="row">
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="achat commande réception retour">
-                        <a href="/purchase-settings" class="text-decoration-none">
-                            <div class="card card-stats card-primary card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-primary">
-                                        <i class="fas fa-shopping-cart"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Paramètres Achats</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-
-            
-
-            <!-- Section Comptabilité -->
-            <div class="settings-section" id="section-accounting" data-section="accounting">
-                <h4 class="section-header accounting">Comptabilité</h4>
-                <p class="section-description">Gérez les paramètres financiers et comptables.</p>
-                <div class="row">
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="tva taxe fiscal">
-                        <a href="/grouptvas" class="text-decoration-none">
-                            <div class="card card-stats card-warning card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-warning">
-                                        <i class="fas fa-percent"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Tva</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="paiement moyen transaction">
-                        <a href="/paymentmodes" class="text-decoration-none">
-                            <div class="card card-stats card-warning card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-warning">
-                                        <i class="fas fa-money-bill-wave"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Moyens de Paiement</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="paiement condition délai">
-                        <a href="/paymentterms" class="text-decoration-none">
-                            <div class="card card-stats card-warning card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-warning">
-                                        <i class="fas fa-handshake"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Conditions de Paiement</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="comptabilité finance banque">
-                        <a href="/generalaccounts" class="text-decoration-none">
-                            <div class="card card-stats card-warning card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center warning">
-                                        <i class="fas fa-university"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Comptes Généraux</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-
-
-
-            <!-- Section Portail B2B -->
-            @if(Auth::user()->role != "vendeur")
-            <div class="settings-section" id="section-b2b" data-section="b2b">
-                <h4 class="section-header company">Portail B2B</h4>
-                <p class="section-description">Personnalisez le portail de vente en ligne de vos clients : identité, commandes, impression, stock et prix.</p>
-                <div class="row">
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="portail b2b clients commande en ligne logo société validation impression imprimante">
-                        <a href="{{ route('b2b.settings.edit') }}" class="text-decoration-none">
-                            <div class="card card-stats card-info card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-info">
-                                        <i class="fas fa-globe"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Paramètres Portail B2B</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-            </div>
-            @endif
-
-            <!-- Section Utilisateurs -->
-            <div class="settings-section" id="section-users" data-section="users">
-                <h4 class="section-header users">Utilisateurs</h4>
-                <p class="section-description">Gérez les utilisateurs et leurs remises.</p>
-                <div class="row">
-                                @if(Auth::user()->role != "vendeur")
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="utilisateur compte accès">
-                        <a href="/users" class="text-decoration-none">
-                            <div class="card card-stats card-danger card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-danger">
-                                        <i class="fas fa-users-cog"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Paramètres Utilisateurs</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-
-                                            @endif
-
-                    <div class="col-sm-6 col-md-4 mb-3 setting-card" data-keywords="remise groupe réduction">
-                        <a href="/groupremises" class="text-decoration-none">
-                            <div class="card card-stats card-danger card-round text-center">
-                                <div class="card-body">
-                                    <div class="icon-big text-center text-danger">
-                                        <i class="fas fa-tags"></i>
-                                    </div>
-                                    <div class="numbers mt-2">
-                                        <p class="card-category">Groupes Remises</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-            </div>
-                        
- </div>
-
-
-
-
-
-
-
-
-        <footer class="footer">
-          <div class="container-fluid d-flex justify-content-between">
-            <nav class="pull-left">
-              <!-- <ul class="nav">
-                <li class="nav-item">
-                  <a class="nav-link" href="http://www.themekita.com">
-                    ThemeKita
-                  </a>
-                </li>
-                <li class="nav-item">
-                  <a class="nav-link" href="#"> Help </a>
-                </li>
-                <li class="nav-item">
-                  <a class="nav-link" href="#"> Licenses </a>
-                </li>
-              </ul> -->
-            </nav>
-            <div class="copyright">
-            © AZ NEGOCE. All Rights Reserved.
-              <!-- <a href="http://www.themekita.com">By AZ NEGOCE</a> -->
-            </div>
-            <div>
-               by
-              <a target="_blank" href="https://themewagon.com/">AZ NEGOCE</a>.
-            </div>
-          </div>
-        </footer>
-      </div>
-
-      
-    </div>
-   <!-- Core JS Files -->
-<script src="{{ asset('assets/js/core/jquery-3.7.1.min.js') }}"></script>
-<script src="{{ asset('assets/js/core/popper.min.js') }}"></script>
-<script src="{{ asset('assets/js/core/bootstrap.min.js') }}"></script>
-
-<!-- jQuery Scrollbar -->
-<script src="{{ asset('assets/js/plugin/jquery-scrollbar/jquery.scrollbar.min.js') }}"></script>
-
-<!-- Chart JS -->
-<script src="{{ asset('assets/js/plugin/chart.js/chart.min.js') }}"></script>
-
-<!-- jQuery Sparkline -->
-<script src="{{ asset('assets/js/plugin/jquery.sparkline/jquery.sparkline.min.js') }}"></script>
-
-<!-- Chart Circle -->
-<script src="{{ asset('assets/js/plugin/chart-circle/circles.min.js') }}"></script>
-
-<!-- Datatables -->
-<script src="{{ asset('assets/js/plugin/datatables/datatables.min.js') }}"></script>
-
-<!-- Bootstrap Notify -->
-<script src="{{ asset('assets/js/plugin/bootstrap-notify/bootstrap-notify.min.js') }}"></script>
-
-<!-- jQuery Vector Maps -->
-<script src="{{ asset('assets/js/plugin/jsvectormap/jsvectormap.min.js') }}"></script>
-<script src="{{ asset('assets/js/plugin/jsvectormap/world.js') }}"></script>
-
-<!-- Sweet Alert -->
-<script src="{{ asset('assets/js/plugin/sweetalert/sweetalert.min.js') }}"></script>
-
-<!-- Kaiadmin JS -->
-<script src="{{ asset('assets/js/kaiadmin.min.js') }}"></script>
-
-  <!-- Select2 -->
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-
-    <!-- Script pour la recherche corrigée -->
-    <script>
-        // Fonction pour normaliser le texte
-        function normalizeText(text) {
-            if (!text) return '';
-            return text
-                .toLowerCase()
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
-                .replace(/\s+/g, ' ')
-                .trim();
-        }
-
-        // Initialisation au chargement
-        document.addEventListener('DOMContentLoaded', function() {
-            const cards = document.querySelectorAll('.setting-card');
-            const sections = document.querySelectorAll('.settings-section');
-            cards.forEach(card => {
-                card.style.display = '';
-                card.classList.remove('d-none'); // Enlever toute classe d-none potentielle
-            });
-            sections.forEach(section => {
-                section.style.display = '';
-                section.classList.remove('d-none');
-            });
-            console.log('Initialisation: Toutes les cartes et sections sont visibles');
-        });
-
-        // Fonction de recherche
-        document.getElementById('settingsSearch').addEventListener('keyup', function() {
-            const searchText = normalizeText(this.value);
-            const searchTerms = searchText.split(' ').filter(term => term.length > 0);
-            const cards = document.querySelectorAll('.setting-card');
-            const sections = document.querySelectorAll('.settings-section');
-
-            // Réinitialiser l'affichage
-            cards.forEach(card => {
-                card.style.display = '';
-                card.classList.remove('d-none');
-            });
-            sections.forEach(section => {
-                section.style.display = '';
-                section.classList.remove('d-none');
-            });
-            console.log('Recherche pour:', searchTerms);
-
-            // Si aucun terme, arrêter
-            if (searchTerms.length === 0) {
-                console.log('Recherche vide, tout afficher');
-                return;
-            }
-
-            // Filtrer les cartes
-            let hasMatches = false;
-            cards.forEach(card => {
-                const titleElement = card.querySelector('.card-category');
-                const title = normalizeText(titleElement ? titleElement.textContent : '');
-                const section = card.closest('.settings-section');
-                const sectionTitleElement = section.querySelector('.section-header');
-                const sectionDescriptionElement = section.querySelector('.section-description');
-                const sectionTitle = normalizeText(sectionTitleElement ? sectionTitleElement.textContent : '');
-                const sectionDescription = normalizeText(sectionDescriptionElement ? sectionDescriptionElement.textContent : '');
-                const keywords = normalizeText(card.dataset.keywords || '');
-
-                // Vérifier les correspondances
-                const matches = searchTerms.some(term => 
-                    title.includes(term) || 
-                    sectionTitle.includes(term) || 
-                    sectionDescription.includes(term) || 
-                    keywords.includes(term)
-                );
-
-                card.style.display = matches ? '' : 'none';
-                if (matches) hasMatches = true;
-
-                console.log(`Carte: ${title}, Mots-clés: ${keywords}, Section: ${sectionTitle}, Description: ${sectionDescription}, Correspondance: ${matches}`);
-            });
-
-            // Forcer la mise à jour du DOM et vérifier les sections
-            setTimeout(() => {
-                sections.forEach(section => {
-                    // Vérifier les cartes visibles en fonction du style effectif
-                    const visibleCards = Array.from(section.querySelectorAll('.setting-card')).filter(card => 
-                        card.style.display !== 'none' && !card.classList.contains('d-none')
-                    );
-                    section.style.display = visibleCards.length > 0 ? '' : 'none';
-                    console.log(`Section: ${normalizeText(section.querySelector('.section-header').textContent)}, Cartes visibles: ${visibleCards.length}`);
-                });
-
-                if (!hasMatches) {
-                    console.log('Aucune correspondance trouvée pour les termes saisis');
-                }
-            }, 0);
-        });
-    </script>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  </body>
-</html>
+@endsection
+
+@section('scripts')
+<script>
+(function () {
+  var q = document.getElementById('st-q'), cat = '';
+  function norm(t) { return (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function filter() {
+    var t = norm(q.value).trim(), any = false, total = 0;
+    [].forEach.call(document.querySelectorAll('.st-sec'), function (s) {
+      var inCat = !cat || s.getAttribute('data-k') === cat, n = 0;
+      [].forEach.call(s.querySelectorAll('.st-t'), function (c) {
+        var ok = inCat && (!t || norm(c.getAttribute('data-s')).indexOf(t) > -1); c.style.display = ok ? '' : 'none'; if (ok) n++;
+      });
+      s.style.display = n ? '' : 'none'; if (n) any = true; total += n;
+    });
+    document.getElementById('st-empty').style.display = any ? 'none' : 'block';
+  }
+  q.addEventListener('input', function () {
+    // en cherchant, on cherche partout
+    if (q.value && cat) { cat = ''; [].forEach.call(document.querySelectorAll('.st-tab'), function (x) { x.classList.toggle('on', !x.getAttribute('data-k')); }); }
+    filter();
+  });
+  document.getElementById('st-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('.st-tab'); if (!b) return;
+    [].forEach.call(this.children, function (x) { x.classList.remove('on'); }); b.classList.add('on');
+    cat = b.getAttribute('data-k') || ''; filter();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); q.focus(); }
+    if (e.key === 'Escape' && document.activeElement === q) { q.value = ''; filter(); q.blur(); }
+  });
+})();
+</script>
+@endsection

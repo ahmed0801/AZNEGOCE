@@ -805,6 +805,8 @@
             <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" href="{{ url('/categories') }}"><i class="fas fa-sitemap"></i> Familles &amp; sous-familles</a></li>
                 <li><a class="dropdown-item" href="{{ url('/brands') }}"><i class="fas fa-tags"></i> Marques</a></li>
+                <li><a class="dropdown-item" href="{{ url('/units') }}"><i class="fas fa-ruler"></i> Unités</a></li>
+                <li><a class="dropdown-item" href="{{ url('/grouptvas') }}"><i class="fas fa-percentage"></i> Groupes TVA</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="{{ url('/groupremises') }}"><i class="fas fa-percent"></i> Groupes remise (créer / modifier)</a></li>
                 <li><a class="dropdown-item" href="{{ url('/remises/regles') }}"><i class="fas fa-sliders-h"></i> Règles de remise (famille, marque…)</a></li>
