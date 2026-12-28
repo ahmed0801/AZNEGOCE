@@ -848,6 +848,12 @@ Route::post('/sales/delivery/store-and-invoice', [SalesController::class, 'store
     Route::get('/sales/items/search', [SalesController::class, 'searchItems'])->name('sales.items.search');
 
 
+    Route::get('/sales/items/quick-check',   [\App\Http\Controllers\SalesQuickItemController::class, 'check'])->middleware('throttle:120,1')->name('sales.items.quick_check');
+    Route::post('/sales/items/quick-store',  [\App\Http\Controllers\SalesQuickItemController::class, 'store'])->middleware('throttle:30,1')->name('sales.items.quick_store');
+    Route::post('/sales/items/quick-rename', [\App\Http\Controllers\SalesQuickItemController::class, 'rename'])->middleware('throttle:60,1')->name('sales.items.quick_rename');
+
+
+
 Route::get('/sales/stats', [\App\Http\Controllers\SalesStatsController::class, 'index'])->name('sales.stats');
 Route::get('/sales/stats/export', [\App\Http\Controllers\SalesStatsController::class, 'export'])->name('sales.stats.export');
 Route::get('/sales/stats/section/{section}', [\App\Http\Controllers\SalesStatsController::class, 'section'])->name('sales.stats.section');
@@ -1156,10 +1162,9 @@ Route::get('/invoices_old/{NumFacture}', [InvoiceController::class, 'show'])->na
 
 Route::post('/modify-password', [AuthController::class, 'modifyPassword'])->name('modify.password');
 
-    
 Route::get('/passwordform', function () {
-    return view('modifypassword'); 
-});
+    return view('modifypassword');
+})->name('password.form');
 
 
 

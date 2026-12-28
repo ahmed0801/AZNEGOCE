@@ -696,7 +696,7 @@ foreach ($request->lines as $index => $line) {
         $item = Item::where('code', $code)->first();
 
         if ($item) {
-            $item->update([
+            if ($this->diversMayOverwrite($item)) $item->update([
                 'name' => $line['item_name'],
                 'sale_price' => $line['unit_price_ht'],
                 'cost_price' => $line['unit_price_ht'],
@@ -897,7 +897,7 @@ if ($isNewItem) {
     $item = Item::where('code', $code)->first();
 
     if ($item) {
-        $item->update([
+        if ($this->diversMayOverwrite($item)) $item->update([
             'name' => $line['item_name'],
             'sale_price' => $line['unit_price_ht'],
             'cost_price' => $line['unit_price_ht'],
@@ -1181,7 +1181,7 @@ public function update(Request $request, $numdoc)
                     'is_active' => 1,
                     'store_id' => $order->store_id ?? 1,
                 ]);
-                if ($item->wasRecentlyCreated === false) {
+                if ($item->wasRecentlyCreated === false && $this->diversMayOverwrite($item)) {
                     $item->update([
                         'name' => $line['item_name'],
                         'sale_price' => $line['unit_price_ht'],
@@ -1727,6 +1727,15 @@ private function createInvoiceFromDeliveryNote(DeliveryNote $deliveryNote, Reque
      * Search items by brand, supplier, description, or reference.
      */
     // la fonction qui search les articles dans nouvelle commande
+    /**
+     * Une ligne « article divers » ne doit jamais écraser le nom ou les prix d'un vrai article du catalogue :
+     * seuls CONSIGNE et les articles déjà créés comme « Divers » sont réajustés par la ligne.
+     */
+    private function diversMayOverwrite($item)
+    {
+        return strtoupper(trim((string) $item->code)) === 'CONSIGNE' || (string) $item->location === 'Divers';
+    }
+
     public function searchItems(Request $request)
     {
         $query = Item::with(['brand', 'supplier', 'tvaGroup', 'stocks'])
@@ -2048,7 +2057,7 @@ public function exportSingle($id)
     $item = Item::where('code', $code)->first();
 
     if ($item) {
-        $item->update([
+        if ($this->diversMayOverwrite($item)) $item->update([
             'name' => $line['item_name'],
             'sale_price' => $line['unit_price_ht'],
             'cost_price' => $line['unit_price_ht'],
@@ -2216,7 +2225,7 @@ public function exportSingle($id)
     $item = Item::where('code', $code)->first();
 
     if ($item) {
-        $item->update([
+        if ($this->diversMayOverwrite($item)) $item->update([
             'name' => $line['item_name'],
             'sale_price' => $line['unit_price_ht'],
             'cost_price' => $line['unit_price_ht'],

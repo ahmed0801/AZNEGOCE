@@ -262,7 +262,7 @@
                     </a>
                     <div class="collapse" id="achats">
                         <ul class="nav nav-collapse">
-                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item"><i class="fas fa-plus-circle"></i> Nouveau document</span></a></li>
+                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item">Nouveau document</span></a></li>
                             <li><a href="{{ route('purchaseprojects.list') }}"><span class="sub-item">Projets d’Achat</span></a></li>
                             <li><a href="{{ route('purchases.list') }}"><span class="sub-item">Commandes</span></a></li>
                             <li><a href="{{ route('receptions.index') }}"><span class="sub-item">Réceptions</span></a></li>
@@ -636,7 +636,6 @@
     </div>
 </div>
 
-EXCEL
 <form method="GET" action="{{ route('invoices.list') }}" class="lh-filters">
 
     <div class="lh-field lh-wide">
@@ -700,170 +699,142 @@ EXCEL
 </div>
 
 
+
+@php
+    $qToday = now()->format('Y-m-d');
+    $qKeep  = request()->except(['page', 'date_from', 'date_to', 'status', 'paid']);
+    $qS = request('status'); $qP = request('paid'); $qDf = request('date_from'); $qDt = request('date_to');
+    $qAll = !$qS && ($qP === null || $qP === '') && !$qDf && !$qDt;
+    $qT = $qDf === $qToday && $qDt === $qToday && !$qS && ($qP === null || $qP === '');
+    $qNP = $qP === '0' && $qS === 'validée' && !$qDf && !$qDt;
+    $qPd = $qP === '1' && !$qS && !$qDf && !$qDt;
+    $qBr = $qS === 'brouillon' && ($qP === null || $qP === '') && !$qDf && !$qDt;
+@endphp
+<div class="azv-quick">
+    <a class="azv-q-a {{ $qAll ? 'on' : '' }}" href="{{ route('invoices.list', $qKeep) }}"><i class="fas fa-list"></i> Toutes</a>
+    <a class="azv-q-a {{ $qT ? 'on' : '' }}" href="{{ route('invoices.list', array_merge($qKeep, ['date_from' => $qToday, 'date_to' => $qToday])) }}"><i class="fas fa-sun"></i> Aujourd'hui</a>
+    <a class="azv-q-a {{ $qNP ? 'on' : '' }}" href="{{ route('invoices.list', array_merge($qKeep, ['status' => 'validée', 'paid' => '0'])) }}"><i class="fas fa-hourglass-half"></i> À payer</a>
+    <a class="azv-q-a {{ $qPd ? 'on' : '' }}" href="{{ route('invoices.list', array_merge($qKeep, ['paid' => '1'])) }}"><i class="fas fa-check-circle"></i> Payées</a>
+    <a class="azv-q-a {{ $qBr ? 'on' : '' }}" href="{{ route('invoices.list', array_merge($qKeep, ['status' => 'brouillon'])) }}"><i class="fas fa-pencil-ruler"></i> Brouillons</a>
+</div>
+@if($invoices->count() === 0)
+    <div class="azv-load" style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px"><i class="fas fa-search" style="font-size:1.6rem;margin-bottom:8px"></i><div><b>Aucune facture ne correspond.</b></div><div class="azv-muted">Modifiez les filtres ou cliquez sur « Réinitialiser ».</div></div>
+@endif
+
+@php
+    $payModes = \App\Models\PaymentMode::all();
+    $azToday = now()->startOfDay();
+@endphp
             @foreach ($invoices as $invoice)
-                <div class="card mb-4 shadow-sm border-0">
-                    <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                        <div>
-                            <h6 class="mb-0">
-                                <strong>Facture N° : {{ $invoice->numdoc }}</strong> –
+                @php
+                    $isBr  = $invoice->status === 'brouillon';
+                    $isCan = $invoice->status === 'annulée';
+                    $isVal = $invoice->status === 'validée';
+                    $isPaid = (bool) $invoice->paid;
+                    $remaining = $isVal && !$isPaid ? (float) $invoice->getRemainingBalanceAttribute() : 0;
+                    $due = $invoice->due_date ? \Carbon\Carbon::parse($invoice->due_date)->startOfDay() : null;
+                    $late = $isVal && !$isPaid && $due && $due->lt($azToday);
+                    $nbL = $invoice->lines->count();
+                    $accent = $isCan ? '#334155' : ($isBr ? '#94a3b8' : ($isPaid ? '#16a34a' : ($late ? '#dc2626' : '#f59e0b')));
+                    $typeLbl = ['direct' => 'Directe', 'groupée' => 'Groupée', 'libre' => 'Libre'][$invoice->type] ?? ucfirst((string) $invoice->type);
+                @endphp
+                <div class="card mb-3 azv-card" id="azv-card-{{ $invoice->id }}" style="border-left:4px solid {{ $accent }}">
+                    <div class="azv-head">
+                        <div class="azv-info">
+                            <div class="azv-line1">
+                                <span class="azv-num">{{ $invoice->numdoc }}</span>
+                                <span class="azv-cust">{{ $invoice->supplier->name ?? 'Fournisseur inconnu' }}</span>
+                                <span class="azv-date"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($invoice->invoice_date)->format('d/m/Y') }}@if($invoice->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $invoice->created_at->format('H:i') }}</span>@endif</span>
+                            </div>
+                            <div class="azv-chips">
+                                @if($isCan)<span class="azv-chip azv-dark"><i class="fas fa-ban"></i> Annulée</span>
+                                @elseif($isBr)<span class="azv-chip azv-gray"><i class="fas fa-pencil-ruler"></i> Brouillon</span>
+                                @elseif($isPaid)<span class="azv-chip azv-green"><i class="fas fa-check-circle"></i> Payée</span>
+                                @else<span class="azv-chip azv-red"><i class="fas fa-exclamation-circle"></i> Non payée · reste {{ number_format($remaining, 2, ',', ' ') }} €</span>@endif
+                                @if($late)<span class="azv-chip azv-late"><i class="fas fa-clock"></i> En retard de {{ $due->diffInDays($azToday) }} j</span>@endif
+                                @if($due && !$late && $isVal && !$isPaid)<span class="azv-chip azv-outline"><i class="far fa-calendar-check"></i> Échéance {{ $due->format('d/m/Y') }}</span>@endif
+                                <span class="azv-chip azv-outline"><i class="fas fa-layer-group"></i> {{ $typeLbl }}</span>
+                                @if($invoice->supplier_ref)<span class="azv-chip azv-outline" title="N° de la facture du fournisseur"><i class="fas fa-hashtag"></i> {{ $invoice->supplier_ref }}</span>@endif
+                                @if($invoice->supplier_invoice_file)<span class="azv-chip azv-outline" title="Facture du fournisseur jointe"><i class="fas fa-paperclip"></i> Pièce jointe</span>@endif
+                                <span class="azv-chip azv-outline"><i class="fas fa-list-ul"></i> {{ $nbL }} ligne{{ $nbL > 1 ? 's' : '' }}</span>
+                                @if($invoice->acheteur)<span class="azv-chip azv-outline" title="Facturée par"><i class="fas fa-user-tie"></i> {{ $invoice->acheteur }}</span>@endif
+                            </div>
+                        </div>
 
-                                {{ $invoice->supplier->name }}
-                                <span class="text-muted small">({{ $invoice->supplier->code ?? 'N/A' }})</span>
-                                <span class="text-muted small">- 📆 ({{ \Carbon\Carbon::parse($invoice->invoice_date)->format('d/m/Y') }})</span>
-                            </h6>
-                            @if($invoice->status === 'brouillon')
-                                <span class="badge bg-secondary">{{ ucfirst($invoice->status) }}</span>
-                            @elseif($invoice->status === 'annulée')
-                                <span class="badge bg-dark">Annulée</span>
-                            @else
-                                <span class="badge bg-success">{{ ucfirst($invoice->status) }}</span>
-                            @endif
-                            @if($invoice->supplier_ref)<span class="badge rounded-pill text-bg-light" title="N° de la facture du fournisseur">Réf. fournisseur : {{ $invoice->supplier_ref }}</span>@endif
-                            @if($invoice->due_date)<span class="badge rounded-pill text-bg-light"><i class="far fa-calendar-alt"></i> Échéance : {{ \Carbon\Carbon::parse($invoice->due_date)->format('d/m/Y') }}</span>@endif
-
-
-                                <span class="badge rounded-pill text-bg-secondary">Total TTC : {{ number_format($invoice->total_ttc, 2, ',', ' ') }} €</span>
-@if($invoice->status === 'validée')
-                                            @if($invoice->paid)
-                                                <span class="badge bg-success">Payé</span>
-                                            @else
-                                                <span class="badge bg-danger">Non payé ({{ number_format($invoice->getRemainingBalanceAttribute(), 2, ',', ' ') }} €)</span>
-                                            @endif
+                        <div class="azv-accent-wrap">
+                            <div class="azv-total"><small>Total TTC</small><b>{{ number_format($invoice->total_ttc, 2, ',', ' ') }} €</b></div>
+                            <div class="azv-actions">
+                                @if($isVal && !$isPaid)
+                                    <a class="azv-btn azv-cash" href="#" data-bs-toggle="modal" data-bs-target="#makePaymentModal{{ $invoice->id }}"><i class="fas fa-credit-card"></i> Régler</a>
+                                @elseif($isBr)
+                                    <a href="#" class="azv-btn azv-primary" data-azv-post="{{ route('invoices.validate', $invoice->id) }}" data-method="POST" data-title="Valider cette facture ?" data-who="{{ $invoice->numdoc }} · {{ $invoice->supplier->name ?? '' }}" data-text="Le solde du fournisseur sera augmenté de {{ number_format($invoice->total_ttc, 2, ',', ' ') }} €." data-btn="Valider" data-tone="green" data-icon="fa-check"><i class="fas fa-check"></i> Valider</a>
+                                @else
+                                    <a class="azv-btn azv-primary" href="{{ route('invoices.print_single', $invoice->id) }}" target="_blank" title="Imprimer la facture (PDF)"><i class="fas fa-print"></i> Imprimer</a>
+                                @endif
+                                <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $invoice->id }})"><i class="fas fa-list"></i> Détails</button>
+                                <div class="azv-dd">
+                                    <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                    <div class="azv-menu azv-menu-right">
+                                        <a href="{{ route('invoices.print_single', $invoice->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Facture PDF</a>
+                                        <a href="{{ route('invoices.export_single', $invoice->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                        @if($invoice->supplier_invoice_file)
+                                            <a href="{{ route('invoices.download_supplier_invoice', $invoice->id) }}" target="_blank"><i class="fas fa-eye"></i> Voir la facture fournisseur</a>
                                         @endif
-                                        <span class="text-muted small">&#8594; type: {{ ucfirst($invoice->type ?? 'N/A') }}</span>
-
-    @if($invoice->acheteur)
-            <span class="badge rounded-pill text-bg-light"><i class="fas fa-user-tie"></i> Facturée Par :  {{ $invoice->acheteur}}</span>
-
-    @endif
-
-
-                                    
                                     </div>
-                        <div class="btn-group">
-                            <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $invoice->id }})">
-                                ➕ Détails
-                            </button>
-                            <a href="{{ route('invoices.export_single', $invoice->id) }}" class="btn btn-xs btn-outline-success">
-                                EXCEL <i class="fas fa-file-excel"></i>
-                            </a>
-                            <a href="{{ route('invoices.print_single', $invoice->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                                PDF <i class="fas fa-print"></i>
-                            </a>
-                            <div class="btn-group">
-                                <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split"
-                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                                </button>
-                                <div class="dropdown-menu">
-
-                                @if($invoice->status === 'validée' && !$invoice->paid)
-                                                    <a class="dropdown-item" href="#" data-toggle="modal" data-target="#makePaymentModal{{ $invoice->id }}">
-                                                        <i class="fas fa-credit-card"></i> Faire un règlement
-                                                    </a>
-                                                    <form action="{{ route('purchaseinvoices.markAsPaid', $invoice->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Marquer cette facture comme payée ?')">
-                                                        @csrf
-                                                        @method('PUT')
-                                                        <button type="submit" class="dropdown-item">
-                                                            <i class="fas fa-check"></i> Marquer Payé
-                                                        </button>
-                                                    </form>
-                                                @endif
-
-
-                                    @if($invoice->status === 'brouillon')
-                                        <a class="dropdown-item" href="{{ route('invoices.edit', $invoice->id) }}">
-                                            <i class="fas fa-edit"></i> Modifier
-                                        </a>
-                                        <form action="{{ route('invoices.validate', $invoice->id) }}" method="POST" onsubmit="return confirm('Valider cette facture ? Le solde du fournisseur sera augmenté de {{ number_format($invoice->total_ttc, 2, ',', ' ') }} €.')">
-                                            @csrf
-                                            <button type="submit" class="dropdown-item"><i class="fas fa-check"></i> Valider la facture</button>
-                                        </form>
-                                    @endif
-                                    @if($invoice->status !== 'annulée')
-                                        <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#headerModal{{ $invoice->id }}">
-                                            <i class="fas fa-pen"></i> Modifier les mentions (réf., échéance, notes)
-                                        </a>
-                                        <a class="dropdown-item text-danger" href="#" data-bs-toggle="modal" data-bs-target="#cancelModal{{ $invoice->id }}">
-                                            <i class="fas fa-ban"></i> Annuler la facture
-                                        </a>
-                                    @endif
-                                    @if($invoice->type === 'direct' && $invoice->orders()->exists())
-                                        @foreach($invoice->orders as $order)
-                                            <a class="dropdown-item" href="{{ route('purchases.edit', $order->id) }}">
-                                                <i class="fas fa-eye"></i> Commande #{{ $order->numdoc }}
-                                            </a>
-                                        @endforeach
-                                    @endif
-
-
-                                    <!-- Supplier Invoice Actions -->
-                            @if($invoice->supplier_invoice_file)
-                                <a class="dropdown-item" href="{{ route('invoices.download_supplier_invoice', $invoice->id) }}" target="_blank">
-                                    <i class="fas fa-eye"></i> Voir Facture Fournisseur
-                                </a>
-                                <a class="dropdown-item text-danger" href="#" data-bs-toggle="modal" data-bs-target="#deleteSupplierInvoiceModal{{ $invoice->id }}">
-                                    <i class="fas fa-trash"></i> Supprimer Facture Fournisseur
-                                </a>
-                            @else
-                                <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#uploadSupplierInvoiceModal{{ $invoice->id }}">
-                                    <i class="fas fa-upload"></i> Joindre Facture Fournisseur
-                                </a>
-                            @endif
-
-
-                            
+                                </div>
+                                <div class="azv-dd">
+                                    <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                    <div class="azv-menu azv-menu-right">
+                                        @if($isBr)<a href="{{ route('invoices.edit', $invoice->id) }}"><i class="fas fa-edit"></i> Modifier</a>@endif
+                                        @if($isVal && !$isPaid)<a href="#" data-azv-post="{{ route('purchaseinvoices.markAsPaid', $invoice->id) }}" data-method="PUT" data-title="Marquer cette facture comme payée ?" data-who="{{ $invoice->numdoc }}" data-text="Aucun règlement n'est créé : la facture est seulement marquée « payée »." data-btn="Marquer payée" data-tone="green" data-icon="fa-check"><i class="fas fa-check"></i> Marquer payée</a>@endif
+                                        @if(!$isCan)<a href="#" data-bs-toggle="modal" data-bs-target="#headerModal{{ $invoice->id }}"><i class="fas fa-pen"></i> Modifier les mentions (réf., échéance, notes)</a>@endif
+                                        @if($invoice->supplier_invoice_file)
+                                            <a href="#" data-bs-toggle="modal" data-bs-target="#deleteSupplierInvoiceModal{{ $invoice->id }}"><i class="fas fa-trash"></i> Supprimer la facture fournisseur</a>
+                                        @else
+                                            <a href="#" data-bs-toggle="modal" data-bs-target="#uploadSupplierInvoiceModal{{ $invoice->id }}"><i class="fas fa-upload"></i> Joindre la facture fournisseur</a>
+                                        @endif
+                                        @if($invoice->type === 'direct' && $invoice->orders->count())
+                                            <div class="azv-sep"></div>
+                                            @foreach($invoice->orders as $order)
+                                                <a href="{{ route('purchases.list', ['q' => $order->numdoc]) }}"><i class="fas fa-eye"></i> Commande #{{ $order->numdoc }}</a>
+                                            @endforeach
+                                        @endif
+                                        @if(!$isCan)
+                                            <div class="azv-sep"></div>
+                                            <a href="#" class="azv-danger" data-bs-toggle="modal" data-bs-target="#cancelModal{{ $invoice->id }}"><i class="fas fa-ban"></i> Annuler la facture</a>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div id="lines-{{ $invoice->id }}" class="card-body d-none bg-light">
-                        <h6 class="fw-bold mb-3">🧾 Lignes de la facture</h6>
-                        <table class="table table-sm table-bordered align-middle">
-                            <thead class="table-light text-center">
-                                <tr>
-                                    <th>Réception</th>
-                                    <th>Code Article</th>
-                                    <th>Désignation</th>
-                                    <th>Qté</th>
-                                    <th>PU HT</th>
-                                    <th>Remise (%)</th>
-                                    <th>TVA (%)</th>
-                                    <th>Total Ligne</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($invoice->lines as $line)
-                                    <tr>
-                                        <td>@if($line->reception)<a href="{{ route('receptions.show', $line->reception->id) }}">{{ $line->reception->numdoc }}</a>@else - @endif</td>
-                                        <td>{{ $line->article_code ?? '-' }}</td>
-                                        <td>{{ $line->item->name ?? $line->description ?? '-' }}</td>
-                                        <td class="text-center">{{ $line->quantity }}</td>
-                                        <td class="text-end">{{ number_format($line->unit_price_ht, 2) }} €</td>
-                                        <td class="text-end">{{ $line->remise }}%</td>
-                                        <td class="text-end">{{ $line->tva }}%</td>
-                                        <td class="text-end">{{ number_format($line->total_ligne_ht, 2) }} €</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-
-                        <div class="text-end mt-3">
-                            <div class="p-3 bg-white border rounded d-inline-block">
-                                <strong>Total HT :</strong> {{ number_format($invoice->total_ht, 2) }} €<br>
-                                <strong>Total TTC :</strong> {{ number_format($invoice->total_ttc, 2) }} €
-                            </div>
+                    <div id="lines-{{ $invoice->id }}" class="azv-lines d-none">
+                        <h6>Lignes de la facture</h6>
+                        <div class="azv-tw">
+                            <table class="azv-t">
+                                <thead><tr><th>Article</th><th>Réception</th><th>Qté</th><th>PU HT</th><th>Remise</th><th>TVA</th><th>Total HT</th></tr></thead>
+                                <tbody>
+                                    @foreach ($invoice->lines as $line)
+                                        <tr>
+                                            <td class="azv-art"><b>{{ $line->article_code ?? '-' }}</b><small>{{ $line->item->name ?? $line->description ?? '-' }}</small></td>
+                                            <td>@if($line->reception)<a href="{{ route('receptions.show', $line->reception->id) }}">{{ $line->reception->numdoc }}</a>@else - @endif</td>
+                                            <td>{{ (float) $line->quantity }}</td>
+                                            <td class="azv-nowrap">{{ number_format($line->unit_price_ht, 2, ',', ' ') }} €</td>
+                                            <td>{{ (float) $line->remise }} %</td>
+                                            <td>{{ (float) $line->tva }} %</td>
+                                            <td class="azv-nowrap"><b>{{ number_format($line->total_ligne_ht, 2, ',', ' ') }} €</b></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="azv-tot">
+                            <span>Total HT : <b>{{ number_format($invoice->total_ht, 2, ',', ' ') }} €</b></span>
+                            <span class="azv-ttc">Total TTC : <b>{{ number_format($invoice->total_ttc, 2, ',', ' ') }} €</b></span>
                         </div>
                     </div>
                 </div>
-
-
-
-
-
-
-
 
                 @if($invoice->status !== 'annulée')
                 <div class="modal fade" id="headerModal{{ $invoice->id }}" tabindex="-1" aria-hidden="true">
@@ -904,7 +875,8 @@ EXCEL
                 </div>
                 @endif
 
-                <!-- Make Payment Modal -->
+                @if($invoice->status === 'validée' && !$invoice->paid)
+<!-- Make Payment Modal -->
                             <div class="modal fade" id="makePaymentModal{{ $invoice->id }}" tabindex="-1" aria-labelledby="makePaymentModalLabel{{ $invoice->id }}" aria-hidden="true">
                                 <div class="modal-dialog">
                                     <div class="modal-content">
@@ -936,7 +908,7 @@ EXCEL
                                                     <label for="payment_mode{{ $invoice->id }}" class="form-label">Mode de paiement</label>
                                                     <select class="form-control select2" id="payment_mode{{ $invoice->id }}" name="payment_mode" required>
                                                     <option value="">Sélectionner le mode de paiement</option>
-                                                        @foreach(\App\Models\PaymentMode::all() as $mode)
+                                                        @foreach($payModes as $mode)
                                                             <option value="{{ $mode->name }}">{{ $mode->name }}</option>
                                                         @endforeach
                                                     </select>
@@ -969,7 +941,9 @@ EXCEL
 
 
                 
+@endif
 <!-- facture fournisseur -->
+@if(!$invoice->supplier_invoice_file)
 <!-- Upload Supplier Invoice Modal -->
             <div class="modal fade" id="uploadSupplierInvoiceModal{{ $invoice->id }}" tabindex="-1" aria-labelledby="uploadSupplierInvoiceModalLabel{{ $invoice->id }}" aria-hidden="true">
                 <div class="modal-dialog">
@@ -995,7 +969,8 @@ EXCEL
                 </div>
             </div>
 
-            <!-- Delete Supplier Invoice Modal -->
+            @else
+<!-- Delete Supplier Invoice Modal -->
             <div class="modal fade" id="deleteSupplierInvoiceModal{{ $invoice->id }}" tabindex="-1" aria-labelledby="deleteSupplierInvoiceModalLabel{{ $invoice->id }}" aria-hidden="true">
                 <div class="modal-dialog">
                     <div class="modal-content">
@@ -1017,6 +992,7 @@ EXCEL
                     </div>
                 </div>
             </div>
+@endif
 <!-- fin facture fournisseur -->
 
 
@@ -1025,6 +1001,7 @@ EXCEL
 
 
 
+            
             @endforeach
         </div>
 
@@ -1082,6 +1059,8 @@ EXCEL
       
     </div>
    <!-- Core JS Files -->
+@include('partials.azv_ui')
+@include('partials.azv_purchase')
 <script src="{{ asset('assets/js/core/jquery-3.7.1.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/popper.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/bootstrap.min.js') }}"></script>
@@ -1121,6 +1100,7 @@ EXCEL
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 <script>
+    window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}};
     function toggleLines(id) {
         const section = document.getElementById('lines-' + id);
         section.classList.toggle('d-none');

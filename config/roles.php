@@ -24,7 +24,7 @@ return [
             // Stock : inventaires, recherche d'articles, mouvements
             'inventories.*', 'items.search', 'items.searchforstock', 'items.stock.details',
             'stock.update', 'stock.movement.store', 'articles.index', 'articles.update.barcode',
-            'logout', 'logout.admin',
+            'logout', 'logout.admin', 'password.form', 'modify.password',
         ],
         // Entrées de menu gardées (chemins exacts ; « /x/* » = tout ce qui commence par /x/). Le reste du menu latéral est masqué.
         'menu' => ['/preparateur', '/purchases/list', '/receptions', '/sales', '/delivery_notes/list', '/inventaires', '/articles'],

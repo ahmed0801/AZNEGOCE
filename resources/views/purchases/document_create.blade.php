@@ -471,7 +471,7 @@
                     </a>
                     <div class="collapse" id="achats">
                         <ul class="nav nav-collapse">
-                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item"><i class="fas fa-plus-circle"></i> Nouveau document</span></a></li>
+                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item">Nouveau document</span></a></li>
                             <li><a href="{{ route('purchaseprojects.list') }}"><span class="sub-item">Projets d’Achat</span></a></li>
                             <li><a href="{{ route('purchases.list') }}"><span class="sub-item">Commandes</span></a></li>
                             <li><a href="{{ route('receptions.index') }}"><span class="sub-item">Réceptions</span></a></li>

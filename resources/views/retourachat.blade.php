@@ -262,7 +262,7 @@
                     </a>
                     <div class="collapse" id="achats">
                         <ul class="nav nav-collapse">
-                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item"><i class="fas fa-plus-circle"></i> Nouveau document</span></a></li>
+                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item">Nouveau document</span></a></li>
                             <li><a href="{{ route('purchaseprojects.list') }}"><span class="sub-item">Projets d’Achat</span></a></li>
                             <li><a href="{{ route('purchases.list') }}"><span class="sub-item">Commandes</span></a></li>
                             <li><a href="{{ route('receptions.index') }}"><span class="sub-item">Réceptions</span></a></li>
@@ -686,56 +686,76 @@
     {{ $returns->appends(request()->query())->links() }}
 </div>
 
+
+@php
+    $qToday = now()->format('Y-m-d');
+    $qKeep  = request()->except(['page', 'date_from', 'date_to', 'type']);
+    $qTy = request('type'); $qDf = request('date_from'); $qDt = request('date_to');
+    $qAll = !$qTy && !$qDf && !$qDt;
+    $qT = $qDf === $qToday && $qDt === $qToday && !$qTy;
+@endphp
+<div class="azv-quick">
+    <a class="azv-q-a {{ $qAll ? 'on' : '' }}" href="{{ route('returns.list', $qKeep) }}"><i class="fas fa-list"></i> Tous</a>
+    <a class="azv-q-a {{ $qT ? 'on' : '' }}" href="{{ route('returns.list', array_merge($qKeep, ['date_from' => $qToday, 'date_to' => $qToday])) }}"><i class="fas fa-sun"></i> Aujourd'hui</a>
+    <a class="azv-q-a {{ $qTy === 'partiel' && !$qDf && !$qDt ? 'on' : '' }}" href="{{ route('returns.list', array_merge($qKeep, ['type' => 'partiel'])) }}"><i class="fas fa-adjust"></i> Partiels</a>
+    <a class="azv-q-a {{ $qTy === 'total' && !$qDf && !$qDt ? 'on' : '' }}" href="{{ route('returns.list', array_merge($qKeep, ['type' => 'total'])) }}"><i class="fas fa-undo"></i> Totaux</a>
+</div>
+@if($returns->count() === 0)
+    <div class="azv-load" style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px"><i class="fas fa-search" style="font-size:1.6rem;margin-bottom:8px"></i><div><b>Aucun retour ne correspond.</b></div><div class="azv-muted">Modifiez les filtres ou cliquez sur « Réinitialiser ».</div></div>
+@endif
+
+@php $fq = function ($v) { $v = (float) $v; return rtrim(rtrim(number_format($v, 2, ',', ' '), '0'), ','); }; @endphp
             @foreach ($returns as $return)
-                <div class="card mb-4 shadow-sm border-0">
-                    <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                        <div>
-                            <h6 class="mb-0">
-                                <strong>Retour N° : {{ $return->numdoc }}</strong> –
-                        @if($return->purchaseOrder)
-                            <a href="{{ route('purchases.list') }}?numdoc={{ $return->purchaseOrder->numdoc }}">{{ $return->purchaseOrder->numdoc }}</a> –
-                        @else
-                            Géneré a partir d'un Avoir –
-                        @endif                                
-Fournisseur : {{ $return->supplier ? $return->supplier->name : 'N/A' }}
-                                <span class="text-muted small">({{ \Carbon\Carbon::parse($return->return_date)->format('d/m/Y') }})</span>
-                            </h6>
-                            <span class="badge bg-primary">{{ ucfirst($return->type) }}</span>
-                            @if($return->status === 'annulée')<span class="badge bg-dark">Annulé</span>@endif
-                            <span class="badge rounded-pill text-bg-secondary">Total TTC : {{ number_format($return->total_ttc, 2, ',', ' ') }} €</span>
-
-                                                    <span class="text-muted small">
-                            @if($return->invoiced)
-                                 ☑ Facturé
-                            @endif
-                        </span>
-
-
+                @php
+                    $isCan = $return->status === 'annulée';
+                    $isInv = (bool) $return->invoiced;
+                    $isTot = $return->type === 'total';
+                    $nbL = $return->lines->count();
+                    $supName = $return->supplier ? $return->supplier->name : (($return->purchaseOrder && $return->purchaseOrder->supplier) ? $return->purchaseOrder->supplier->name : 'Fournisseur inconnu');
+                    $accent = $isCan ? '#334155' : ($isInv ? '#16a34a' : '#dc2626');
+                @endphp
+                <div class="card mb-3 azv-card" id="azv-card-{{ $return->id }}" style="border-left:4px solid {{ $accent }}">
+                    <div class="azv-head">
+                        <div class="azv-info">
+                            <div class="azv-line1">
+                                <span class="azv-num">{{ $return->numdoc }}</span>
+                                <span class="azv-cust">{{ $supName }}</span>
+                                <span class="azv-date"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($return->return_date)->format('d/m/Y') }}@if($return->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $return->created_at->format('H:i') }}</span>@endif</span>
+                            </div>
+                            <div class="azv-chips">
+                                @if($isCan)<span class="azv-chip azv-dark"><i class="fas fa-ban"></i> Annulé</span>@endif
+                                <span class="azv-chip {{ $isTot ? 'azv-red' : 'azv-amber' }}"><i class="fas fa-undo"></i> Retour {{ $isTot ? 'total' : 'partiel' }}</span>
+                                @if($isInv)<span class="azv-chip azv-green"><i class="fas fa-file-invoice-dollar"></i> Facturé</span>@elseif(!$isCan)<span class="azv-chip azv-outline"><i class="fas fa-hourglass-half"></i> Non facturé</span>@endif
+                                @if($return->purchaseOrder)
+                                    <a class="azv-chip azv-outline" href="{{ route('purchases.list', ['q' => $return->purchaseOrder->numdoc]) }}" title="Voir la commande" style="text-decoration:none"><i class="fas fa-shopping-bag"></i> {{ $return->purchaseOrder->numdoc }}</a>
+                                @else
+                                    <span class="azv-chip azv-outline"><i class="fas fa-file-invoice"></i> Généré depuis un avoir</span>
+                                @endif
+                                <span class="azv-chip azv-outline"><i class="fas fa-list-ul"></i> {{ $nbL }} ligne{{ $nbL > 1 ? 's' : '' }}</span>
+                            </div>
                         </div>
-                        <div class="btn-group">
-                            <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $return->id }})">
-                                ➕ Détails
-                            </button>
-                            <a href="{{ route('returns.export_single', $return->id) }}" class="btn btn-xs btn-outline-success">
-                                EXCEL <i class="fas fa-file-excel"></i>
-                            </a>
-                            <a href="{{ route('returns.print_single', $return->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                                PDF <i class="fas fa-print"></i>
-                            </a>
-                            <div class="btn-group">
-                                <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split"
-                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                                </button>
-                                <div class="dropdown-menu">
-                                    <a class="dropdown-item" href="{{ route('purchases.return.show', $return->id) }}">
-                                        <i class="fas fa-eye"></i> Voir détails
-                                    </a>
-                                    @if($return->status !== 'annulée' && !$return->invoiced)
-                                        <a class="dropdown-item text-danger" href="#" data-bs-toggle="modal" data-bs-target="#cancelReturn{{ $return->id }}">
-                                            <i class="fas fa-ban"></i> Annuler le retour
-                                        </a>
-                                    @endif
+
+                        <div class="azv-accent-wrap">
+                            <div class="azv-total"><small>Total TTC</small><b class="{{ $isCan ? '' : 'azv-red-t' }}">- {{ number_format(abs($return->total_ttc), 2, ',', ' ') }} €</b></div>
+                            <div class="azv-actions">
+                                <a class="azv-btn azv-primary" href="{{ route('returns.print_single', $return->id) }}" target="_blank" title="Imprimer le retour (PDF)"><i class="fas fa-print"></i> Imprimer</a>
+                                <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $return->id }})"><i class="fas fa-list"></i> Détails</button>
+                                <div class="azv-dd">
+                                    <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                    <div class="azv-menu azv-menu-right">
+                                        <a href="{{ route('returns.print_single', $return->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Retour PDF</a>
+                                        <a href="{{ route('returns.export_single', $return->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                    </div>
+                                </div>
+                                <div class="azv-dd">
+                                    <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                    <div class="azv-menu azv-menu-right">
+                                        <a href="{{ route('purchases.return.show', $return->id) }}"><i class="fas fa-eye"></i> Voir la fiche du retour</a>
+                                        @if(!$isCan && !$isInv)
+                                            <div class="azv-sep"></div>
+                                            <a href="#" class="azv-danger" data-bs-toggle="modal" data-bs-target="#cancelReturn{{ $return->id }}"><i class="fas fa-ban"></i> Annuler le retour</a>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -756,38 +776,28 @@ Fournisseur : {{ $return->supplier ? $return->supplier->name : 'N/A' }}
                         </div></div>
                     </div>
                     @endif
-                    <div id="lines-{{ $return->id }}" class="card-body d-none bg-light">
-                        <h6 class="fw-bold mb-3">🧾 Lignes du retour</h6>
-                        <table class="table table-sm table-bordered align-middle">
-                            <thead class="table-light text-center">
-                                <tr>
-                                    <th>Code Article</th>
-                                    <th>Désignation</th>
-                                    <th>Qté Retournée</th>
-                                    <th>PU HT</th>
-                                    <th>Remise (%)</th>
-                                    <th>Total Ligne</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($return->lines as $line)
-                                    <tr>
-                                        <td>{{ $line->article_code }}</td>
-                                        <td>{{ $line->item->name ?? '-' }}</td>
-                                        <td class="text-center">{{ $line->returned_quantity }}</td>
-                                        <td class="text-end">{{ number_format($line->unit_price_ht, 2) }} €</td>
-                                        <td class="text-end">{{ $line->remise }}%</td>
-                                        <td class="text-end">{{ number_format($line->total_ligne_ht, 2) }} €</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
 
-                        <div class="text-end mt-3">
-                            <div class="p-3 bg-white border rounded d-inline-block">
-                                <strong>Total HT :</strong> {{ number_format($return->total_ht, 2) }} €<br>
-                                <strong>Total TTC :</strong> {{ number_format($return->total_ttc, 2) }} €
-                            </div>
+                    <div id="lines-{{ $return->id }}" class="azv-lines d-none">
+                        <h6>Lignes du retour</h6>
+                        <div class="azv-tw">
+                            <table class="azv-t">
+                                <thead><tr><th>Article</th><th>Qté retournée</th><th>PU HT</th><th>Remise</th><th>Total HT</th></tr></thead>
+                                <tbody>
+                                    @foreach ($return->lines as $line)
+                                        <tr>
+                                            <td class="azv-art"><b>{{ $line->article_code }}</b><small>{{ $line->item->name ?? '-' }}</small></td>
+                                            <td>{{ $fq($line->returned_quantity) }}</td>
+                                            <td class="azv-nowrap">{{ number_format($line->unit_price_ht, 2, ',', ' ') }} €</td>
+                                            <td>{{ (float) $line->remise }} %</td>
+                                            <td class="azv-nowrap"><b>{{ number_format($line->total_ligne_ht, 2, ',', ' ') }} €</b></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="azv-tot">
+                            <span>Total HT : <b>{{ number_format($return->total_ht, 2, ',', ' ') }} €</b></span>
+                            <span class="azv-ttc">Total TTC : <b>{{ number_format($return->total_ttc, 2, ',', ' ') }} €</b></span>
                         </div>
                     </div>
                 </div>
@@ -842,6 +852,8 @@ Fournisseur : {{ $return->supplier ? $return->supplier->name : 'N/A' }}
       
     </div>
    <!-- Core JS Files -->
+@include('partials.azv_ui')
+@include('partials.azv_purchase')
 <script src="{{ asset('assets/js/core/jquery-3.7.1.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/popper.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/bootstrap.min.js') }}"></script>
@@ -881,6 +893,7 @@ Fournisseur : {{ $return->supplier ? $return->supplier->name : 'N/A' }}
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 <script>
+    window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}};
     function toggleLines(id) {
         const section = document.getElementById('lines-' + id);
         section.classList.toggle('d-none');

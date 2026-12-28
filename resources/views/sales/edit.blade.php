@@ -554,7 +554,7 @@
                                         <i class="fas fa-undo"></i>
                                     </button>
                                     <span class="lh-actions-right">
-                                        <button type="button" id="add_divers_item" class="btn btn-primary">
+                                        <button type="button" id="qi_open" class="btn btn-primary" title="Chercher d'abord : la création vérifie que la référence n'existe pas déjà">
                                             <i class="fas fa-plus"></i> Créer un article
                                         </button>
                                         <button type="button" id="add_divers_item_consigne" data-type="consigne" class="btn btn-dark">
@@ -811,6 +811,7 @@
     <script src="{{ asset('assets/js/kaiadmin.min.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('sales.partials.quick_item')
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
@@ -1079,8 +1080,9 @@ function renderResults() {
             '</div>'
         );
     });
-    if (!shown) { $r.append('<div class="sr-empty p-2 text-muted">Aucun article trouvé.</div>'); pendingEnter = false; return; }
+    if (!shown) { $r.append(window.QuickItem ? QuickItem.emptyHtml(!lastResults.length, $('#search_item').val()) : '<div class="sr-empty p-2 text-muted">Aucun article trouvé.</div>'); pendingEnter = false; return; }
     // le premier résultat est toujours présélectionné : ce qui est surligné est ce que « Entrée » ajoute
+    if (window.QuickItem) $r.append(QuickItem.footHtml($('#search_item').val()));
     activeIdx = 0; markActive($r.find('.sr-item'), true);
     if (pendingEnter) { pendingEnter = false; if (shown === 1) $r.find('.sr-item').first().trigger('click'); }
 }
@@ -1274,6 +1276,9 @@ $(document).on('click', '#search_results .sr-item', function () {
     var item = lastResults[parseInt($(this).attr('data-idx'), 10)];
     if (item) addItemLine(item);
 });
+
+// Article choisi ou tout juste créé depuis la fenêtre « Créer un article » (partial sales/partials/quick_item)
+$(document).on('quickitem:pick', function (e, item) { if (item) addItemLine(item); });
 
 // ═══ Compléter la réparation : suggestions « souvent vendu avec » ═══
 var compData = [], compDismissed = {}, compTimer = null, compXhr = null, compKey = '', compHidden = false;

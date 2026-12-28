@@ -262,7 +262,7 @@
                     </a>
                     <div class="collapse" id="achats">
                         <ul class="nav nav-collapse">
-                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item"><i class="fas fa-plus-circle"></i> Nouveau document</span></a></li>
+                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item">Nouveau document</span></a></li>
                             <li><a href="{{ route('purchaseprojects.list') }}"><span class="sub-item">Projets d’Achat</span></a></li>
                             <li><a href="{{ route('purchases.list') }}"><span class="sub-item">Commandes</span></a></li>
                             <li><a href="{{ route('receptions.index') }}"><span class="sub-item">Réceptions</span></a></li>
@@ -647,7 +647,6 @@
     </div>
 </div>
 
-EXCEL
 <form method="GET" action="{{ route('notes.list') }}" class="lh-filters">
 
     <div class="lh-field lh-wide">
@@ -696,84 +695,90 @@ EXCEL
 </div>
 
 
-                        @forelse ($notes as $note)
-                            <div class="card mb-4 shadow-sm border-0">
-                                <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                                    <div>
-                                        <h6 class="mb-0">
-                                            <strong>Avoir N° : {{ $note->numdoc }}</strong> –
-                                            {{ $note->supplier ? $note->supplier->name : 'Fournisseur inconnu' }}
-                                            <span class="text-muted small">({{ \Carbon\Carbon::parse($note->note_date)->format('d/m/Y') }})</span>
-                                        </h6>
-                                        @if($note->status === 'brouillon')
-                                            <span class="badge bg-secondary">{{ ucfirst($note->status) }}</span>
-                                        @elseif($note->status === 'annulée')
-                                            <span class="badge bg-dark">Annulé</span>
-                                        @else
-                                            <span class="badge bg-success">{{ ucfirst($note->status) }}</span>
-                                        @endif
-                                        <span class="badge rounded-pill text-bg-secondary">Total TTC : {{ number_format($note->total_ttc, 2, ',', ' ') }} €</span>
-                                        @if($note->return_goods)<span class="badge bg-light text-dark border" title="La validation a fait ressortir la marchandise du stock"><i class="fas fa-dolly"></i> Marchandise retournée</span>@endif
 
-                                        @if($note->status === 'validée')
-                                            @if($note->paid)
-                                                <span class="badge bg-success">Payé</span>
-                                            @else
-                                                <span class="badge bg-danger">Non payé ({{ number_format($note->getRemainingBalanceAttribute(), 2, ',', ' ') }} €)</span>
-                                            @endif
-                                        @endif
+@php
+    $qToday = now()->format('Y-m-d');
+    $qKeep  = request()->except(['page', 'date_from', 'date_to', 'status']);
+    $qS = request('status'); $qDf = request('date_from'); $qDt = request('date_to');
+    $qAll = !$qS && !$qDf && !$qDt;
+    $qT = $qDf === $qToday && $qDt === $qToday && !$qS;
+@endphp
+<div class="azv-quick">
+    <a class="azv-q-a {{ $qAll ? 'on' : '' }}" href="{{ route('notes.list', $qKeep) }}"><i class="fas fa-list"></i> Tous</a>
+    <a class="azv-q-a {{ $qT ? 'on' : '' }}" href="{{ route('notes.list', array_merge($qKeep, ['date_from' => $qToday, 'date_to' => $qToday])) }}"><i class="fas fa-sun"></i> Aujourd'hui</a>
+    <a class="azv-q-a {{ $qS === 'brouillon' && !$qDf && !$qDt ? 'on' : '' }}" href="{{ route('notes.list', array_merge($qKeep, ['status' => 'brouillon'])) }}"><i class="fas fa-pencil-ruler"></i> Brouillons</a>
+    <a class="azv-q-a {{ $qS === 'validée' && !$qDf && !$qDt ? 'on' : '' }}" href="{{ route('notes.list', array_merge($qKeep, ['status' => 'validée'])) }}"><i class="fas fa-check"></i> Validés</a>
+</div>
+@if($notes->count() === 0)
+    <div class="azv-load" style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px"><i class="fas fa-search" style="font-size:1.6rem;margin-bottom:8px"></i><div><b>Aucun avoir ne correspond.</b></div><div class="azv-muted">Modifiez les filtres ou cliquez sur « Réinitialiser ».</div></div>
+@endif
 
-
-                                        <span class="badge bg-info">{{ ucfirst(str_replace('_', ' ', $note->type)) }}</span>
+@php
+    $payModes = \App\Models\PaymentMode::all();
+    $fq = function ($v) { $v = (float) $v; return rtrim(rtrim(number_format($v, 2, ',', ' '), '0'), ','); };
+@endphp
+                        @foreach ($notes as $note)
+                            @php
+                                $isBr  = $note->status === 'brouillon';
+                                $isCan = $note->status === 'annulée';
+                                $isVal = $note->status === 'validée';
+                                $isPaid = (bool) $note->paid;
+                                $remaining = $isVal && !$isPaid ? abs((float) $note->getRemainingBalanceAttribute()) : 0;
+                                $nbL = $note->lines->count();
+                                $accent = $isCan ? '#334155' : ($isBr ? '#94a3b8' : ($isPaid ? '#16a34a' : '#f59e0b'));
+                                $srcReturns = $note->lines->pluck('purchaseReturn')->filter()->unique('id');
+                                $srcInvoices = $note->lines->pluck('purchaseInvoice')->filter()->unique('id');
+                                $typeLbl = ucfirst(str_replace('_', ' ', (string) $note->type));
+                            @endphp
+                            <div class="card mb-3 azv-card" id="azv-card-{{ $note->id }}" style="border-left:4px solid {{ $accent }}">
+                                <div class="azv-head">
+                                    <div class="azv-info">
+                                        <div class="azv-line1">
+                                            <span class="azv-num">{{ $note->numdoc }}</span>
+                                            <span class="azv-cust">{{ $note->supplier ? $note->supplier->name : 'Fournisseur inconnu' }}</span>
+                                            <span class="azv-date"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($note->note_date)->format('d/m/Y') }}@if($note->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $note->created_at->format('H:i') }}</span>@endif</span>
+                                        </div>
+                                        <div class="azv-chips">
+                                            @if($isCan)<span class="azv-chip azv-dark"><i class="fas fa-ban"></i> Annulé</span>
+                                            @elseif($isBr)<span class="azv-chip azv-gray"><i class="fas fa-pencil-ruler"></i> Brouillon</span>
+                                            @elseif($isPaid)<span class="azv-chip azv-green"><i class="fas fa-check-circle"></i> Réglé</span>
+                                            @else<span class="azv-chip azv-amber"><i class="fas fa-exclamation-circle"></i> Non réglé · reste {{ number_format($remaining, 2, ',', ' ') }} €</span>@endif
+                                            <span class="azv-chip azv-blue"><i class="fas fa-file-invoice"></i> {{ $typeLbl }}</span>
+                                            @if($note->return_goods)<span class="azv-chip azv-outline" title="La validation a fait ressortir la marchandise du stock"><i class="fas fa-dolly"></i> Marchandise retournée</span>@endif
+                                            @foreach($srcReturns as $srcReturn)<a class="azv-chip azv-outline" href="{{ route('purchases.return.show', $srcReturn->id) }}" style="text-decoration:none" title="Voir le retour"><i class="fas fa-undo"></i> {{ $srcReturn->numdoc }}</a>@endforeach
+                                            @foreach($srcInvoices as $srcInvoice)<a class="azv-chip azv-outline" href="{{ route('invoices.list', ['q' => $srcInvoice->numdoc]) }}" style="text-decoration:none" title="Voir la facture"><i class="fas fa-file-invoice-dollar"></i> {{ $srcInvoice->numdoc }}</a>@endforeach
+                                            <span class="azv-chip azv-outline"><i class="fas fa-list-ul"></i> {{ $nbL }} ligne{{ $nbL > 1 ? 's' : '' }}</span>
+                                        </div>
                                     </div>
-                                    <div class="btn-group">
-                                        <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $note->id }})">
-                                            ➕ Détails
-                                        </button>
-                                        <a href="{{ route('notes.exportSingle', $note->id) }}" class="btn btn-xs btn-outline-success">
-                                            EXCEL <i class="fas fa-file-excel"></i>
-                                        </a>
-                                        <a href="{{ route('notes.printSingle', $note->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                                            PDF <i class="fas fa-print"></i>
-                                        </a>
-                                        <div class="btn-group">
-                                            <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split"
-                                                data-toggle="dropdown" aria-expanded="false">
-                                                <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                                            </button>
-                                            <div class="dropdown-menu">
-                                                @if($note->status === 'brouillon')
-                                                    <a class="dropdown-item" href="{{ route('notes.edit', $note->id) }}">
-                                                        <i class="fas fa-edit"></i> Modifier
-                                                    </a>
-                                                    <form action="{{ route('notes.validate', $note->id) }}" method="POST" onsubmit="return confirm('Valider cet avoir ? Le solde du fournisseur diminuera de {{ number_format(abs($note->total_ttc), 2, ',', ' ') }} €.{{ $note->return_goods ? ' La marchandise sera ressortie du stock.' : '' }}')">
-                                                        @csrf
-                                                        <button type="submit" class="dropdown-item"><i class="fas fa-check"></i> Valider l'avoir</button>
-                                                    </form>
-                                                @endif
-                                                @if($note->status !== 'annulée')
-                                                    <a class="dropdown-item text-danger" href="#" data-bs-toggle="modal" data-bs-target="#cancelNote{{ $note->id }}">
-                                                        <i class="fas fa-ban"></i> Annuler l'avoir
-                                                    </a>
-                                                @endif
 
-                                                 @if($note->status === 'validée' && !$note->paid)
-                                                    <a class="dropdown-item" href="#" data-toggle="modal" data-target="#makePaymentModal{{ $note->id }}">
-                                                        <i class="fas fa-credit-card"></i> Faire un règlement
-                                                    </a>
-                                                @endif
-
-
-                                                @foreach($note->lines->pluck('purchaseReturn')->filter()->unique('id') as $srcReturn)
-                                                    <a class="dropdown-item" href="{{ route('purchases.return.show', $srcReturn->id) }}">
-                                                        <i class="fas fa-eye"></i> Retour #{{ $srcReturn->numdoc }}
-                                                    </a>
-                                                @endforeach
-                                                @foreach($note->lines->pluck('purchaseInvoice')->filter()->unique('id') as $srcInvoice)
-                                                    <a class="dropdown-item" href="{{ route('invoices.list', ['q' => $srcInvoice->numdoc]) }}">
-                                                        <i class="fas fa-eye"></i> Facture #{{ $srcInvoice->numdoc }}
-                                                    </a>
-                                                @endforeach
+                                    <div class="azv-accent-wrap">
+                                        <div class="azv-total"><small>Total TTC</small><b class="{{ $isCan ? '' : 'azv-red-t' }}">- {{ number_format(abs($note->total_ttc), 2, ',', ' ') }} €</b></div>
+                                        <div class="azv-actions">
+                                            @if($isBr)
+                                                <a href="#" class="azv-btn azv-primary" data-azv-post="{{ route('notes.validate', $note->id) }}" data-method="POST" data-title="Valider cet avoir ?" data-who="{{ $note->numdoc }} · {{ $note->supplier->name ?? '' }}" data-text="Le solde du fournisseur diminuera de {{ number_format(abs($note->total_ttc), 2, ',', ' ') }} €." data-btn="Valider" data-tone="green" data-icon="fa-check"><i class="fas fa-check"></i> Valider</a>
+                                            @elseif($isVal && !$isPaid)
+                                                <a class="azv-btn azv-cash" href="#" data-toggle="modal" data-target="#makePaymentModal{{ $note->id }}"><i class="fas fa-credit-card"></i> Régler</a>
+                                            @else
+                                                <a class="azv-btn azv-primary" href="{{ route('notes.printSingle', $note->id) }}" target="_blank" title="Imprimer l'avoir (PDF)"><i class="fas fa-print"></i> Imprimer</a>
+                                            @endif
+                                            <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $note->id }})"><i class="fas fa-list"></i> Détails</button>
+                                            <div class="azv-dd">
+                                                <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                                <div class="azv-menu azv-menu-right">
+                                                    <a href="{{ route('notes.printSingle', $note->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Avoir PDF</a>
+                                                    <a href="{{ route('notes.exportSingle', $note->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                                </div>
+                                            </div>
+                                            <div class="azv-dd">
+                                                <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                                <div class="azv-menu azv-menu-right">
+                                                    @if($isBr)<a href="{{ route('notes.edit', $note->id) }}"><i class="fas fa-edit"></i> Modifier</a>@endif
+                                                    @if(!$isBr)<a href="{{ route('notes.printSingle', $note->id) }}" target="_blank"><i class="fas fa-print"></i> Imprimer l'avoir</a>@endif
+                                                    @if(!$isCan)
+                                                        <div class="azv-sep"></div>
+                                                        <a href="#" class="azv-danger" data-bs-toggle="modal" data-bs-target="#cancelNote{{ $note->id }}"><i class="fas fa-ban"></i> Annuler l'avoir</a>
+                                                    @endif
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -799,44 +804,31 @@ EXCEL
                                 </div>
                                 @endif
 
-                                <div id="lines-{{ $note->id }}" class="card-body d-none bg-light">
-                                    <h6 class="fw-bold mb-3">🧾 Lignes de l’avoir</h6>
-                                    <table class="table table-sm table-bordered align-middle">
-                                        <thead class="table-light text-center">
-                                            <tr>
-                                                <th>Code Article</th>
-                                                <th>Désignation</th>
-                                                <th>Qté</th>
-                                                <th>PU HT</th>
-                                                <th>Remise (%)</th>
-                                                <th>TVA (%)</th>
-                                                <th>Total Ligne</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach ($note->lines as $line)
-                                                <tr>
-                                                    <td>{{ $line->article_code ?? '-' }}</td>
-                                                    <td>{{ $line->item ? $line->item->name : ($line->description ?? '-') }}</td>
-                                                    <td class="text-center">{{ $line->quantity }}</td>
-                                                    <td class="text-end">{{ number_format($line->unit_price_ht, 2) }} €</td>
-                                                    <td class="text-end">{{ $line->remise }}%</td>
-                                                    <td class="text-end">{{ $line->tva }}%</td>
-                                                    <td class="text-end">{{ number_format($line->total_ligne_ht, 2) }} €</td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
 
-                                    <div class="text-end mt-3">
-                                        <div class="p-3 bg-white border rounded d-inline-block">
-                                            <strong>Total HT :</strong> {{ number_format($note->total_ht, 2) }} €<br>
-                                            <strong>Total TTC :</strong> {{ number_format($note->total_ttc, 2) }} €
-                                        </div>
+                                <div id="lines-{{ $note->id }}" class="azv-lines d-none">
+                                    <h6>Lignes de l'avoir</h6>
+                                    <div class="azv-tw">
+                                        <table class="azv-t">
+                                            <thead><tr><th>Article</th><th>Qté</th><th>PU HT</th><th>Remise</th><th>TVA</th><th>Total HT</th></tr></thead>
+                                            <tbody>
+                                                @foreach ($note->lines as $line)
+                                                    <tr>
+                                                        <td class="azv-art"><b>{{ $line->article_code ?? '-' }}</b><small>{{ $line->item ? $line->item->name : ($line->description ?? '-') }}</small></td>
+                                                        <td>{{ $fq($line->quantity) }}</td>
+                                                        <td class="azv-nowrap">{{ number_format($line->unit_price_ht, 2, ',', ' ') }} €</td>
+                                                        <td>{{ (float) $line->remise }} %</td>
+                                                        <td>{{ (float) $line->tva }} %</td>
+                                                        <td class="azv-nowrap"><b>{{ number_format($line->total_ligne_ht, 2, ',', ' ') }} €</b></td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="azv-tot">
+                                        <span>Total HT : <b>{{ number_format($note->total_ht, 2, ',', ' ') }} €</b></span>
+                                        <span class="azv-ttc">Total TTC : <b>{{ number_format($note->total_ttc, 2, ',', ' ') }} €</b></span>
                                     </div>
                                 </div>
-
-
 
                                  <!-- Make Payment Modal -->
                                 @if($note->status === 'validée' && !$note->paid)
@@ -883,7 +875,7 @@ EXCEL
                                                             <label for="payment_mode{{ $note->id }}" class="form-label">Mode de paiement</label>
                                                             <select class="form-control select2" id="payment_mode{{ $note->id }}" name="payment_mode" required>
                                                             <option value="">Sélectionner le mode de paiement</option>
-                                                                @foreach(\App\Models\PaymentMode::all() as $mode)
+                                                                @foreach($payModes as $mode)
                                                                     <option value="{{ $mode->name }}" {{ old('payment_mode') == $mode->name ? 'selected' : '' }}>{{ $mode->name }}</option>
                                                                 @endforeach
                                                             </select>
@@ -912,15 +904,9 @@ EXCEL
 
 
 
-                            </div>
-                        @empty
-                            <div class="alert alert-info">
-                                Aucun avoir trouvé.
-                            </div>
 
-
-                            
-                        @endforelse
+                            </div>
+                        @endforeach
                     </div>
 
                     <div class="d-flex justify-content-center mt-3">
@@ -964,6 +950,8 @@ EXCEL
       
     </div>
    <!-- Core JS Files -->
+@include('partials.azv_ui')
+@include('partials.azv_purchase')
 <script src="{{ asset('assets/js/core/jquery-3.7.1.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/popper.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/bootstrap.min.js') }}"></script>
@@ -1077,6 +1065,7 @@ EXCEL
         });
     });
 
+    window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}};
     function toggleLines(id) {
         const section = document.getElementById('lines-' + id);
         section.classList.toggle('d-none');

@@ -137,12 +137,13 @@ class PurchaseProjectController extends Controller
             $query->where('order_date', '<=', $request->date_to);
         }
 
-        $projects = $query->get();
-        $suppliers = Supplier::all();
+        $suppliers = Supplier::orderBy('name')->get();
 
         if ($request->input('action') === 'export') {
-            return Excel::download(new \App\Exports\PurchaseProjectsExport($projects), 'purchase_projects.xlsx');
+            return Excel::download(new \App\Exports\PurchaseProjectsExport($query->get()), 'purchase_projects.xlsx');
         }
+
+        $projects = $query->paginate(50);
 
         return view('purchaseprojects.list', compact('projects', 'suppliers'));
     }

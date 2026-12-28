@@ -210,8 +210,9 @@ public function export(Request $request)
 
 
 
-        public function printSingle($id)
+        public function printSingle(Request $request, $id)
     {
+        $suivi = (bool) $request->query('suivi');
         $purchase = PurchaseOrder::with(['supplier', 'reception', 'lines.item', 'supplier.tvaGroup'])->findOrFail($id);
         $company = CompanyInformation::first() ?? new CompanyInformation([
             'name' => 'Test Company S.A.R.L',
@@ -230,8 +231,8 @@ public function export(Request $request)
         $generator->getBarcode($purchase->numdoc, $generator::TYPE_CODE_128)
     );
 
-        $pdf = Pdf::loadView('pdf.purchase', compact('purchase', 'company','barcode'));
-        return $pdf->stream("commande_{$purchase->numdoc}.pdf");
+        $pdf = Pdf::loadView('pdf.purchase', compact('purchase', 'company', 'barcode', 'suivi'));
+        return $pdf->stream(($suivi ? "suivi_reception_" : "commande_") . "{$purchase->numdoc}.pdf");
     }
     
 

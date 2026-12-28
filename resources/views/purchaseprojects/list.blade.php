@@ -262,7 +262,7 @@
                     </a>
                     <div class="collapse" id="achats">
                         <ul class="nav nav-collapse">
-                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item"><i class="fas fa-plus-circle"></i> Nouveau document</span></a></li>
+                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item">Nouveau document</span></a></li>
                             <li><a href="{{ route('purchaseprojects.list') }}"><span class="sub-item">Projets d’Achat</span></a></li>
                             <li><a href="{{ route('purchases.list') }}"><span class="sub-item">Commandes</span></a></li>
                             <li><a href="{{ route('receptions.index') }}"><span class="sub-item">Réceptions</span></a></li>
@@ -664,94 +664,104 @@
     <a href="{{ route('purchaseprojects.list') }}" class="btn btn-outline-secondary"><i class="fas fa-undo"></i> Réinitialiser</a>
 </form>
 
+
+@php
+    $qToday = now()->format('Y-m-d');
+    $qKeep  = request()->except(['page', 'date_from', 'date_to', 'status']);
+    $qS = request('status'); $qDf = request('date_from'); $qDt = request('date_to');
+    $qAll = !$qS && !$qDf && !$qDt;
+    $qT = $qDf === $qToday && $qDt === $qToday && !$qS;
+@endphp
+<div class="azv-quick">
+    <a class="azv-q-a {{ $qAll ? 'on' : '' }}" href="{{ route('purchaseprojects.list', $qKeep) }}"><i class="fas fa-list"></i> Tous</a>
+    <a class="azv-q-a {{ $qT ? 'on' : '' }}" href="{{ route('purchaseprojects.list', array_merge($qKeep, ['date_from' => $qToday, 'date_to' => $qToday])) }}"><i class="fas fa-sun"></i> Aujourd'hui</a>
+    <a class="azv-q-a {{ $qS === 'brouillon' && !$qDf && !$qDt ? 'on' : '' }}" href="{{ route('purchaseprojects.list', array_merge($qKeep, ['status' => 'brouillon'])) }}"><i class="fas fa-pencil-ruler"></i> Brouillons</a>
+    <a class="azv-q-a {{ $qS === 'validée' && !$qDf && !$qDt ? 'on' : '' }}" href="{{ route('purchaseprojects.list', array_merge($qKeep, ['status' => 'validée'])) }}"><i class="fas fa-check"></i> Validés</a>
+    <a class="azv-q-a {{ $qS === 'converted' && !$qDf && !$qDt ? 'on' : '' }}" href="{{ route('purchaseprojects.list', array_merge($qKeep, ['status' => 'converted'])) }}"><i class="fas fa-check-double"></i> Convertis</a>
+</div>
+@if($projects->count() === 0)
+    <div class="azv-load" style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px"><i class="fas fa-search" style="font-size:1.6rem;margin-bottom:8px"></i><div><b>Aucun projet ne correspond.</b></div><div class="azv-muted">Modifiez les filtres ou cliquez sur « Réinitialiser ».</div></div>
+@endif
+<div class="d-flex justify-content-center mt-3">{{ $projects->appends(request()->query())->links() }}</div>
+
+@php $fq = function ($v) { $v = (float) $v; return rtrim(rtrim(number_format($v, 2, ',', ' '), '0'), ','); }; @endphp
                 @foreach ($projects as $project)
-                    <div class="card mb-4 shadow-sm border-0">
-                        <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                            <div>
-                                <h6 class="mb-0">
-                                    <strong>Projet N° : {{ $project->numdoc }}</strong> –
-                                    {{ $project->supplier->name }}
-                                    <span class="text-muted small">({{ \Carbon\Carbon::parse($project->order_date)->format('d/m/Y') }})</span>
-                                </h6>
-                                @if($project->status === 'brouillon')
-                                    <span class="badge bg-secondary">{{ ucfirst($project->status) }}</span>
-                                @elseif($project->status === 'validée')
-                                    <span class="badge bg-success">{{ ucfirst($project->status) }}</span>
-                                @else
-                                    <span class="badge bg-info">{{ ucfirst($project->status) }}</span>
-                                @endif
+                    @php
+                        $conv = $project->status === 'converted';
+                        $isBr = $project->status === 'brouillon';
+                        $nbL  = $project->lines->count();
+                        $accent = $conv ? '#16a34a' : ($isBr ? '#94a3b8' : '#1572e8');
+                    @endphp
+                    <div class="card mb-3 azv-card" id="azv-card-{{ $project->id }}" style="border-left:4px solid {{ $accent }}">
+                        <div class="azv-head">
+                            <div class="azv-info">
+                                <div class="azv-line1">
+                                    <span class="azv-num">{{ $project->numdoc }}</span>
+                                    <span class="azv-cust">{{ $project->supplier->name ?? 'Fournisseur inconnu' }}</span>
+                                    <span class="azv-date"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($project->order_date)->format('d/m/Y') }}@if($project->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $project->created_at->format('H:i') }}</span>@endif</span>
+                                </div>
+                                <div class="azv-chips">
+                                    @if($conv)<span class="azv-chip azv-green"><i class="fas fa-check-double"></i> Converti en commande</span>
+                                    @elseif($isBr)<span class="azv-chip azv-gray"><i class="fas fa-pencil-ruler"></i> Brouillon</span>
+                                    @else<span class="azv-chip azv-blue"><i class="fas fa-check"></i> Validé</span>@endif
+                                    <span class="azv-chip azv-outline"><i class="fas fa-list-ul"></i> {{ $nbL }} ligne{{ $nbL > 1 ? 's' : '' }}</span>
+                                </div>
                             </div>
-                            <div class="btn-group">
-                                <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $project->id }})">
-                                    ➕ Détails
-                                </button>
-                                <a href="{{ route('purchaseprojects.export_single', $project->id) }}" class="btn btn-xs btn-outline-success">
-                                    EXCEL <i class="fas fa-file-excel"></i>
-                                </a>
-                                <div class="btn-group">
-                                    <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split"
-                                        data-bs-toggle="dropdown" aria-expanded="false">
-                                        <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                                    </button>
-                                    <div class="dropdown-menu">
-                                        @if($project->status !== 'converted')
-                                            <form action="{{ route('purchaseprojects.convert', $project->id) }}" method="POST" onsubmit="return confirm('Convertir ce projet en commande d\'achat ?')" class="d-inline">
-                                                @csrf
-                                                <button type="submit" class="dropdown-item">
-                                                    <i class="fas fa-arrow-right"></i> Convertir en commande
-                                                </button>
-                                            </form>
-                                        @else
-                                            <span class="dropdown-item disabled">
-                                                <i class="fas fa-arrow-right"></i> Déjà converti
-                                            </span>
-                                        @endif
-                                        @if($project->status !== 'converted')
-                                            <a class="dropdown-item" href="{{ route('purchaseprojects.edit', $project->id) }}">
-                                                <i class="fas fa-chart-line"></i> Modifier / Aide à la décision
-                                            </a>
-                                        @endif
+
+                            <div class="azv-accent-wrap">
+                                <div class="azv-total"><small>Total TTC</small><b>{{ number_format($project->total_ttc, 2, ',', ' ') }} €</b></div>
+                                <div class="azv-actions">
+                                    @if(!$conv)
+                                        <a href="#" class="azv-btn azv-primary" data-azv-post="{{ route('purchaseprojects.convert', $project->id) }}" data-method="POST" data-title="Convertir ce projet en commande d'achat ?" data-who="{{ $project->numdoc }} · {{ $project->supplier->name ?? '' }}" data-text="Une commande d'achat sera créée avec les lignes du projet. Le projet ne pourra plus être modifié." data-btn="Convertir" data-tone="blue" data-icon="fa-arrow-right"><i class="fas fa-arrow-right"></i> Convertir en commande</a>
+                                    @else
+                                        <a class="azv-btn azv-ghost" href="{{ route('purchases.list') }}"><i class="fas fa-shopping-bag"></i> Voir les commandes</a>
+                                    @endif
+                                    <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $project->id }})"><i class="fas fa-list"></i> Détails</button>
+                                    <div class="azv-dd">
+                                        <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                        <div class="azv-menu azv-menu-right">
+                                            <a href="{{ route('purchaseprojects.export_single', $project->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                        </div>
                                     </div>
+                                    @if(!$conv)
+                                        <div class="azv-dd">
+                                            <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                            <div class="azv-menu azv-menu-right">
+                                                <a href="{{ route('purchaseprojects.edit', $project->id) }}"><i class="fas fa-chart-line"></i> Modifier / Aide à la décision</a>
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         </div>
 
-                        <div id="lines-{{ $project->id }}" class="card-body d-none bg-light">
-                            <h6 class="fw-bold mb-3">🧾 Lignes du projet</h6>
-                            <table class="table table-sm table-bordered align-middle">
-                                <thead class="table-light text-center">
-                                    <tr>
-                                        <th>Code Article</th>
-                                        <th>Désignation</th>
-                                        <th>Qté</th>
-                                        <th>PU HT</th>
-                                        <th>Remise (%)</th>
-                                        <th>Total Ligne</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($project->lines as $line)
-                                        <tr>
-                                            <td>{{ $line->article_code }}</td>
-                                            <td>{{ $line->item->name ?? '-' }}</td>
-                                            <td class="text-center">{{ $line->ordered_quantity }}</td>
-                                            <td class="text-end">{{ number_format($line->unit_price_ht, 2) }} €</td>
-                                            <td class="text-end">{{ $line->remise }}%</td>
-                                            <td class="text-end">{{ number_format($line->total_ligne_ht, 2) }} €</td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-
-                            <div class="text-end mt-3">
-                                <div class="p-3 bg-white border rounded d-inline-block">
-                                    <strong>Total HT :</strong> {{ number_format($project->total_ht, 2) }} €<br>
-                                    <strong>Total TTC :</strong> {{ number_format($project->total_ttc, 2) }} €
-                                </div>
+                        <div id="lines-{{ $project->id }}" class="azv-lines d-none">
+                            <h6>Lignes du projet</h6>
+                            <div class="azv-tw">
+                                <table class="azv-t">
+                                    <thead><tr><th>Article</th><th>Qté</th><th>PU HT</th><th>Remise</th><th>Total HT</th></tr></thead>
+                                    <tbody>
+                                        @foreach ($project->lines as $line)
+                                            <tr>
+                                                <td class="azv-art"><b>{{ $line->article_code }}</b><small>{{ $line->item->name ?? '-' }}</small></td>
+                                                <td>{{ $fq($line->ordered_quantity) }}</td>
+                                                <td class="azv-nowrap">{{ number_format($line->unit_price_ht, 2, ',', ' ') }} €</td>
+                                                <td>{{ (float) $line->remise }} %</td>
+                                                <td class="azv-nowrap"><b>{{ number_format($line->total_ligne_ht, 2, ',', ' ') }} €</b></td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="azv-tot">
+                                <span>Total HT : <b>{{ number_format($project->total_ht, 2, ',', ' ') }} €</b></span>
+                                <span class="azv-ttc">Total TTC : <b>{{ number_format($project->total_ttc, 2, ',', ' ') }} €</b></span>
                             </div>
                         </div>
                     </div>
                 @endforeach
+
+<div class="d-flex justify-content-center mt-3">{{ $projects->appends(request()->query())->links() }}</div>
 
 
 
@@ -807,6 +817,8 @@
       
     </div>
    <!-- Core JS Files -->
+@include('partials.azv_ui')
+@include('partials.azv_purchase')
 <script src="{{ asset('assets/js/core/jquery-3.7.1.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/popper.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/bootstrap.min.js') }}"></script>
@@ -854,6 +866,7 @@
             $('.select2').select2({ width: '100%' });
         });
 
+        window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}};
         function toggleLines(id) {
             const section = document.getElementById('lines-' + id);
             section.classList.toggle('d-none');

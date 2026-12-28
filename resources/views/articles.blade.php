@@ -932,43 +932,43 @@
 
     <div class="af-adv {{ $advCount ? 'show' : '' }}" id="afAdv">
         <div class="af-row">
-            <label class="af-fl"><span class="af-fn">Groupe remise</span>
+            <div class="af-fl"><span class="af-fn">Groupe remise</span>
                 <select name="discount_group_id" class="form-select select2-filter">
                     <option value="">Tous</option>
                     @foreach($discountGroups as $group)
                         <option value="{{ $group->id }}" {{ (string) request('discount_group_id') === (string) $group->id ? 'selected' : '' }}>{{ $group->name }}</option>
                     @endforeach
                 </select>
-            </label>
-            <label class="af-fl" style="flex:0 1 120px;min-width:110px"><span class="af-fn">Prix net</span>
+            </div>
+            <div class="af-fl" style="flex:0 1 120px;min-width:110px"><span class="af-fn">Prix net</span>
                 <select name="prix_net" class="form-select select2-filter">
                     <option value="">Tous</option>
                     <option value="1" {{ request('prix_net') === '1' ? 'selected' : '' }}>Oui</option>
                     <option value="0" {{ request('prix_net') === '0' ? 'selected' : '' }}>Non</option>
                 </select>
-            </label>
-            <label class="af-fl" style="flex:0 1 130px;min-width:120px"><span class="af-fn">Statut</span>
+            </div>
+            <div class="af-fl" style="flex:0 1 130px;min-width:120px"><span class="af-fn">Statut</span>
                 <select name="is_active" class="form-select select2-filter">
                     <option value="">Tous</option>
                     <option value="1" {{ request('is_active') === '1' ? 'selected' : '' }}>Autorisé</option>
                     <option value="0" {{ request('is_active') === '0' ? 'selected' : '' }}>Bloqué</option>
                 </select>
-            </label>
-            <label class="af-fl" style="flex:0 1 150px;min-width:130px"><span class="af-fn">Stock</span>
+            </div>
+            <div class="af-fl" style="flex:0 1 150px;min-width:130px"><span class="af-fn">Stock</span>
                 <select name="stock" class="form-select select2-filter">
                     <option value="">Tous</option>
                     <option value="in" {{ request('stock') === 'in' ? 'selected' : '' }}>En stock</option>
                     <option value="out" {{ request('stock') === 'out' ? 'selected' : '' }}>Rupture</option>
                     <option value="low" {{ request('stock') === 'low' ? 'selected' : '' }}>Sous le minimum</option>
                 </select>
-            </label>
-            <label class="af-fl" style="flex:0 1 150px;min-width:130px" title="Basé sur les bons de livraison. Sans dates : jamais vendu. Avec dates : aucune vente sur la période."><span class="af-fn">Rotation</span>
+            </div>
+            <div class="af-fl" style="flex:0 1 150px;min-width:130px" title="Basé sur les bons de livraison. Sans dates : jamais vendu. Avec dates : aucune vente sur la période."><span class="af-fn">Rotation</span>
                 <select name="rotation" class="form-select select2-filter">
                     <option value="">Tous</option>
                     <option value="sold" {{ request('rotation') === 'sold' ? 'selected' : '' }}>Vendus</option>
                     <option value="never" {{ request('rotation') === 'never' ? 'selected' : '' }}>Non vendus</option>
                 </select>
-            </label>
+            </div>
             <div class="af-fl af-period"><span class="af-fn">Période de ventes <em style="text-transform:none;font-weight:500">(optionnel)</em></span>
                 <div class="af-pr">
                     <input type="date" name="date_from" class="form-control" value="{{ request('date_from') }}" title="Du">

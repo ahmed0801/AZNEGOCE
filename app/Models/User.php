@@ -52,9 +52,27 @@ class User extends Authenticatable
     return $this->belongsToMany(Permission::class);
 }
 
+/** Clés d'autorisation de l'utilisateur (chargées une seule fois par requête). */
+public function permissionKeys()
+{
+    if (!isset($this->permKeysCache)) {
+        $this->permKeysCache = $this->permissions()->pluck('key')->all();
+    }
+    return $this->permKeysCache;
+}
+
+/** Le rôle « master » a tous les droits ; les autres ont exactement les autorisations cochées sur /users. */
 public function hasPermission($key)
 {
-    return $this->permissions()->where('key', $key)->exists();
+    if ($this->role === 'master') return true;
+    return in_array($key, $this->permissionKeys(), true);
 }
-    
+
+public function isMaster() { return $this->role === 'master'; }
+
+/** Peut gérer les comptes (page /users). */
+public function canManageUsers() { return in_array($this->role, (array) config('permissions.manage_roles', ['admin', 'master']), true); }
+
+private $permKeysCache;
+
 }

@@ -262,7 +262,7 @@
                     </a>
                     <div class="collapse" id="achats">
                         <ul class="nav nav-collapse">
-                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item"><i class="fas fa-plus-circle"></i> Nouveau document</span></a></li>
+                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item">Nouveau document</span></a></li>
                             <li><a href="{{ route('purchaseprojects.list') }}"><span class="sub-item">Projets d’Achat</span></a></li>
                             <li><a href="{{ route('purchases.list') }}"><span class="sub-item">Commandes</span></a></li>
                             <li><a href="{{ route('receptions.index') }}"><span class="sub-item">Réceptions</span></a></li>
@@ -689,189 +689,198 @@
 
 
 
+
+@php
+    $qToday = now()->format('Y-m-d');
+    $qKeep  = request()->except(['page', 'date_from', 'date_to', 'status', 'reception_status']);
+    $qS = request('status'); $qR = request('reception_status'); $qDf = request('date_from'); $qDt = request('date_to');
+    $qAll = !$qS && !$qR && !$qDf && !$qDt;
+    $qT   = $qDf === $qToday && $qDt === $qToday && !$qS && !$qR;
+    $qDr  = $qS === 'brouillon' && !$qR && !$qDf && !$qDt;
+    $qRe  = $qS === 'validée' && $qR === 'a_recevoir' && !$qDf && !$qDt;
+    $qPa  = $qR === 'partielle' && !$qDf && !$qDt;
+    $qOk  = $qR === 'recue' && !$qDf && !$qDt;
+@endphp
+<div class="azv-quick">
+    <a class="azv-q-a {{ $qAll ? 'on' : '' }}" href="{{ route('purchases.list', $qKeep) }}"><i class="fas fa-list"></i> Toutes</a>
+    <a class="azv-q-a {{ $qT ? 'on' : '' }}" href="{{ route('purchases.list', array_merge($qKeep, ['date_from' => $qToday, 'date_to' => $qToday])) }}"><i class="fas fa-sun"></i> Aujourd'hui</a>
+    <a class="azv-q-a {{ $qRe ? 'on' : '' }}" href="{{ route('purchases.list', array_merge($qKeep, ['status' => 'validée', 'reception_status' => 'a_recevoir'])) }}"><i class="fas fa-hourglass-half"></i> À recevoir</a>
+    <a class="azv-q-a {{ $qPa ? 'on' : '' }}" href="{{ route('purchases.list', array_merge($qKeep, ['reception_status' => 'partielle'])) }}"><i class="fas fa-box"></i> Partielles</a>
+    <a class="azv-q-a {{ $qOk ? 'on' : '' }}" href="{{ route('purchases.list', array_merge($qKeep, ['reception_status' => 'recue'])) }}"><i class="fas fa-box-open"></i> Reçues</a>
+    <a class="azv-q-a {{ $qDr ? 'on' : '' }}" href="{{ route('purchases.list', array_merge($qKeep, ['status' => 'brouillon'])) }}"><i class="fas fa-pencil-ruler"></i> Brouillons</a>
+</div>
+@if($purchases->count() === 0)
+    <div class="azv-load" style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px"><i class="fas fa-search" style="font-size:1.6rem;margin-bottom:8px"></i><div><b>Aucune commande ne correspond.</b></div><div class="azv-muted">Modifiez les filtres ou cliquez sur « Réinitialiser ».</div></div>
+@endif
+
+@php
+    $azPar = \App\Models\ParametresAchat::first();
+    $purchases->getCollection()->load('returns');
+    $fq = function ($v) { $v = (float) $v; return rtrim(rtrim(number_format($v, 2, ',', ' '), '0'), ','); };
+@endphp
         @foreach ($purchases as $purchase)
-            <div class="card mb-4 shadow-sm border-0">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center border-start border-4 border-primary">
-                    <div>
-                        <h6 class="mb-0">
-                            <strong>Commande N° : {{ $purchase->numdoc }}</strong> –
-                            {{ $purchase->supplier->name }}
-                            <span class="text-muted small">({{ \Carbon\Carbon::parse($purchase->order_date)->format('d/m/Y') }})</span>
-                        </h6>
-                        @if($purchase->status === 'brouillon')
-                            <span class="badge bg-secondary">{{ ucfirst($purchase->status) }}</span>
-                        @else
-                            <span class="badge bg-success">{{ ucfirst($purchase->status) }}</span>
-                        @endif
-
-                                                                        @if($purchase->status_livraison === 'non_récuperée')
-                            <span class="badge bg-warning text-dark">{{ ucfirst($purchase->status_livraison) }}</span>
-                        @else
-                            <span class="badge bg-success">{{ ucfirst($purchase->status_livraison) }}</span>
-                        @endif
-
-
-                        @if($purchase->status === 'validée')
-                            @if($purchase->reception_status === 'recue')
-                                <span class="badge bg-success">Reçue</span>
-                            @elseif($purchase->reception_status === 'partielle')
-                                <span class="badge bg-warning text-dark">Partiellement reçue</span>
-                            @else
-                                <span class="badge bg-danger">À recevoir</span>
+            @php
+                $isBr  = $purchase->status === 'brouillon';
+                $isVal = $purchase->status === 'validée';
+                $rs    = $purchase->reception_status;
+                $ord = 0; $rec = 0; $surplus = false;
+                foreach ($purchase->lines as $zl) {
+                    $zo = (float) $zl->ordered_quantity; $zr = (float) $zl->received_quantity;
+                    $ord += $zo; $rec += min($zr, $zo);
+                    if ($zr > $zo + 0.00001) $surplus = true;
+                }
+                $rest = max(0, $ord - $rec);
+                $pct  = $ord > 0 ? (int) min(100, round($rec / $ord * 100)) : 0;
+                $nbRec = $purchase->receptions->filter(function ($r) { return $r->status !== 'annulée'; })->count();
+                $nbRet = $purchase->returns->count();
+                $nbL   = $purchase->lines->count();
+                $accent = $isBr ? '#94a3b8' : ($rs === 'recue' ? '#16a34a' : ($rs === 'partielle' ? '#f59e0b' : '#1572e8'));
+                $isLegacy = $isVal && !$purchase->invoiced && $rs === 'recue'
+                    && $purchase->receptions->count() > 0
+                    && $purchase->receptions->every(function ($r) { return strpos((string) $r->numdoc, 'REC-H') === 0 || $r->status === 'annulée'; })
+                    && $purchase->receptions->contains(function ($r) { return strpos((string) $r->numdoc, 'REC-H') === 0 && $r->status !== 'annulée'; });
+                $canRetour = $isVal && (!$azPar || !$azPar->reception_obligatoire_retour || in_array($rs, ['partielle', 'recue']));
+                $toPick = $purchase->status_livraison === 'non_récuperée';
+                $prim = $isBr ? 'validate' : (($isVal && $rs !== 'recue') ? 'receive' : (($isVal && !$purchase->invoiced) ? 'invoice' : 'print'));
+            @endphp
+            <div class="card mb-3 azv-card" id="azv-card-{{ $purchase->id }}" style="border-left:4px solid {{ $accent }}">
+                <div class="azv-head">
+                    <div class="azv-info">
+                        <div class="azv-line1">
+                            <span class="azv-num">{{ $purchase->numdoc }}</span>
+                            <span class="azv-cust">{{ $purchase->supplier->name ?? 'Fournisseur inconnu' }}</span>
+                            <span class="azv-date"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($purchase->order_date)->format('d/m/Y') }}@if($purchase->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $purchase->created_at->format('H:i') }}</span>@endif</span>
+                        </div>
+                        <div class="azv-chips">
+                            @if($isBr)<span class="azv-chip azv-gray"><i class="fas fa-pencil-ruler"></i> Brouillon</span>@else<span class="azv-chip azv-blue"><i class="fas fa-check"></i> Validée</span>@endif
+                            @if($isVal)
+                                @if($rs === 'recue')<span class="azv-chip azv-green"><i class="fas fa-box-open"></i> Reçue</span>
+                                @elseif($rs === 'partielle')<span class="azv-chip azv-amber"><i class="fas fa-box"></i> Partiellement reçue</span>
+                                @else<span class="azv-chip azv-red"><i class="fas fa-hourglass-half"></i> À recevoir</span>@endif
                             @endif
+                            @if($purchase->invoiced)<span class="azv-chip azv-green"><i class="fas fa-file-invoice-dollar"></i> Facturée</span>@elseif($isVal)<span class="azv-chip azv-outline"><i class="fas fa-file-invoice"></i> Non facturée</span>@endif
+                            @if($toPick && $isVal)<span class="azv-chip azv-amber" title="La marchandise n'a pas encore été récupérée chez le fournisseur"><i class="fas fa-truck"></i> À récupérer</span>@elseif($isVal)<span class="azv-chip azv-outline"><i class="fas fa-truck"></i> Récupérée</span>@endif
+                            @if($purchase->type)<span class="azv-chip azv-outline"><i class="fas fa-tag"></i> {{ $purchase->type }}</span>@endif
+                            <span class="azv-chip azv-outline"><i class="fas fa-list-ul"></i> {{ $nbL }} ligne{{ $nbL > 1 ? 's' : '' }}</span>
+                            @if($nbRec > 0)<a class="azv-chip azv-outline" href="{{ route('receptions.index', ['q' => $purchase->numdoc]) }}" title="Voir les réceptions de cette commande" style="text-decoration:none"><i class="fas fa-dolly"></i> {{ $nbRec }} réception{{ $nbRec > 1 ? 's' : '' }}</a>@endif
+                            @if($nbRet > 0)<span class="azv-chip azv-outline"><i class="fas fa-undo"></i> {{ $nbRet }} retour{{ $nbRet > 1 ? 's' : '' }}</span>@endif
+                            @if($purchase->acheteur)<span class="azv-chip azv-outline"><i class="fas fa-user-tie"></i> {{ $purchase->acheteur }}</span>@endif
+                        </div>
+                        @if($isVal && $ord > 0)
+                            <div class="azr">
+                                <div class="azr-bar" title="{{ $fq($rec) }} reçu sur {{ $fq($ord) }} commandé">
+                                    <div class="azr-track"><div class="azr-fill {{ $rest <= 0 ? 'full' : ($rec <= 0 ? 'zero' : '') }}" style="width:{{ $pct }}%"></div></div>
+                                    <span class="azr-pct">{{ $pct }} % reçu</span>
+                                </div>
+                                <div class="azr-stats">
+                                    <div class="azr-s"><small>Commandé</small><b>{{ $fq($ord) }}</b></div>
+                                    <div class="azr-s rec"><small>Reçu</small><b>{{ $fq($rec) }}</b></div>
+                                    <div class="azr-s rest {{ $rest <= 0 ? 'done' : '' }}"><small>À recevoir</small><b>{{ $rest <= 0 ? '✓' : $fq($rest) }}</b></div>
+                                </div>
+                                @if($rest <= 0)<span class="azr-done-msg"><i class="fas fa-check-circle"></i> Tout est reçu</span>@endif
+                                @if($surplus)<span class="azr-note" title="Au moins une ligne a reçu plus que la quantité commandée"><i class="fas fa-exclamation-triangle"></i> Surplus reçu sur certaines lignes</span>@endif
+                            </div>
                         @endif
-
-
-    @if($purchase->acheteur)
-            <span class="badge rounded-pill text-bg-light"><i class="fas fa-user-tie"></i> Acheteur :  {{ $purchase->acheteur}}</span>
-
-    @endif
-
-
-
-                        <span class="text-muted small">
-                            @if($purchase->returns()->exists())
-                                ↪︎ {{ count($purchase->returns) }} Retour(s) associé(s)
-                            @endif
-                            @if($purchase->invoiced)
-                                | ☑ Facturé
-                            @endif
-                        </span>
                     </div>
-                    <div class="btn-group">
-                        <button class="btn btn-sm btn-outline-primary" onclick="toggleLines({{ $purchase->id }})">
-                            ➕ Détails
-                        </button>
-                        <a href="{{ route('purchases.export_single', $purchase->id) }}" class="btn btn-xs btn-outline-success">
-                            EXCEL <i class="fas fa-file-excel"></i>
-                        </a>
-                        <a href="{{ route('purchases.print_single', $purchase->id) }}" class="btn btn-xs btn-outline-primary" title="Télécharger PDF" target="_blank">
-                            PDF <i class="fas fa-print"></i>
-                        </a>
-                        <div class="btn-group">
-                            <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle dropdown-toggle-split"
-                                data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                <span class="sr-only">Actions</span> <i class="fas fa-cog"></i>
-                            </button>
-                            <div class="dropdown-menu">
-                                @php
-                                    $isLegacy = $purchase->status === 'validée' && !$purchase->invoiced && $purchase->reception_status === 'recue'
-                                        && $purchase->receptions->count() > 0
-                                        && $purchase->receptions->every(function ($r) { return strpos((string) $r->numdoc, 'REC-H') === 0 || $r->status === 'annulée'; })
-                                        && $purchase->receptions->contains(function ($r) { return strpos((string) $r->numdoc, 'REC-H') === 0 && $r->status !== 'annulée'; });
-                                @endphp
-                                @if($purchase->status === 'validée' && $purchase->reception_status !== 'recue')
-                                    <a class="dropdown-item" href="{{ route('receptions.create', ['order_id' => $purchase->id]) }}">
-                                        <i class="fas fa-dolly"></i> Réceptionner
-                                    </a>
+
+                    <div class="azv-accent-wrap">
+                        <div class="azv-total"><small>Total TTC</small><b>{{ number_format($purchase->total_ttc, 2, ',', ' ') }} €</b></div>
+                        <div class="azv-actions">
+                            @if($prim === 'validate')
+                                <a href="#" class="azv-btn azv-primary" data-azv-post="{{ route('purchases.validate', $purchase->id) }}" data-method="PUT" data-title="Valider cette commande ?" data-who="{{ $purchase->numdoc }} · {{ $purchase->supplier->name ?? '' }}" data-text="La commande passera en « validée » et pourra être réceptionnée." data-btn="Valider" data-tone="green" data-icon="fa-check"><i class="fas fa-check"></i> Valider</a>
+                            @elseif($prim === 'receive')
+                                <a class="azv-btn azv-primary" href="{{ route('receptions.create', ['order_id' => $purchase->id]) }}"><i class="fas fa-dolly"></i> Réceptionner</a>
+                            @elseif($prim === 'invoice')
+                                @if($isLegacy)
+                                    <a href="#" class="azv-btn azv-cash" data-azv-post="{{ route('invoices.legacy_store') }}" data-method="POST" data-fields='{{ json_encode(['order_ids[]' => (string) $purchase->id]) }}' data-title="Facturer cette ancienne commande ?" data-who="{{ $purchase->numdoc }}" data-text="Le stock n'est pas modifié (il a été pris en compte à l'époque)." data-btn="Facturer" data-tone="green" data-icon="fa-file-invoice"><i class="fas fa-file-invoice-dollar"></i> Facturer</a>
+                                @else
+                                    <a class="azv-btn azv-cash" href="{{ route('invoices.create_direct', $purchase->id) }}"><i class="fas fa-file-invoice-dollar"></i> Facturer</a>
                                 @endif
-                                @if($purchase->status === 'validée' && $purchase->reception_status !== 'a_recevoir')
-                                    <a class="dropdown-item" href="{{ route('receptions.index', ['q' => $purchase->numdoc]) }}">
-                                        <i class="fas fa-box"></i> Voir les réceptions
-                                    </a>
-                                @endif
-                                @if($purchase->status === 'brouillon')
-                                    <form action="{{ route('purchases.validate', $purchase->id) }}" method="POST" onsubmit="return confirm('Valider cette commande ?')" class="d-inline">
-                                        @csrf
-                                        @method('PUT')
-                                        <button type="submit" class="dropdown-item">
-                                            <i class="fas fa-check"></i> Valider la commande
-                                        </button>
-                                    </form>
-                                @endif
-                                @if($purchase->reception_status === 'a_recevoir')
-                                    <a class="dropdown-item" href="{{ route('purchases.edit', $purchase->id) }}">
-                                        <i class="fas fa-edit"></i> Modifier
-                                    </a>
-                                @endif
-                                @if($purchase->status === 'validée' && !$purchase->invoiced)
-                                    @if($isLegacy)
-                                        <form action="{{ route('invoices.legacy_store') }}" method="POST" onsubmit="return confirm('Facturer cette ancienne commande ? Le stock n\'est pas modifié (il a été pris en compte à l\'époque).')">
-                                            @csrf
-                                            <input type="hidden" name="order_ids[]" value="{{ $purchase->id }}">
-                                            <button type="submit" class="dropdown-item"><i class="fas fa-file-invoice"></i> Facturer (ancienne commande)</button>
-                                        </form>
-                                    @else
-                                        <a class="dropdown-item" href="{{ route('invoices.create_direct', $purchase->id) }}">
-                                            <i class="fas fa-file-invoice"></i> Facturer
-                                        </a>
+                            @else
+                                <a class="azv-btn azv-primary" href="{{ route('purchases.print_single', $purchase->id) }}" target="_blank" title="Imprimer la commande (PDF)"><i class="fas fa-print"></i> Imprimer</a>
+                            @endif
+                            <button type="button" class="azv-btn azv-ghost" onclick="toggleLines({{ $purchase->id }})"><i class="fas fa-list"></i> Détails</button>
+                            <div class="azv-dd">
+                                <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
+                                <div class="azv-menu azv-menu-right">
+                                    <a href="{{ route('purchases.print_single', $purchase->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Commande PDF</a>
+                                    @if($isVal)<a href="{{ route('purchases.print_single', ['id' => $purchase->id, 'suivi' => 1]) }}" target="_blank"><i class="fas fa-tasks"></i> État de réception (PDF)</a>@endif
+                                    <a href="{{ route('purchases.export_single', $purchase->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+                                </div>
+                            </div>
+                            <div class="azv-dd">
+                                <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
+                                <div class="azv-menu azv-menu-right">
+                                    @if($prim !== 'print')<a href="{{ route('purchases.print_single', $purchase->id) }}" target="_blank"><i class="fas fa-print"></i> Imprimer la commande</a>@endif
+                                    @if($isVal && $rs !== 'recue' && $prim !== 'receive')<a href="{{ route('receptions.create', ['order_id' => $purchase->id]) }}"><i class="fas fa-dolly"></i> Réceptionner</a>@endif
+                                    @if($isVal && $rs !== 'a_recevoir')<a href="{{ route('receptions.index', ['q' => $purchase->numdoc]) }}"><i class="fas fa-box"></i> Voir les réceptions</a>@endif
+                                    @if($rs === 'a_recevoir')<a href="{{ route('purchases.edit', $purchase->id) }}"><i class="fas fa-edit"></i> Modifier</a>@endif
+                                    @if($isVal && !$purchase->invoiced && $prim !== 'invoice')
+                                        @if($isLegacy)
+                                            <a href="#" data-azv-post="{{ route('invoices.legacy_store') }}" data-method="POST" data-fields='{{ json_encode(['order_ids[]' => (string) $purchase->id]) }}' data-title="Facturer cette ancienne commande ?" data-who="{{ $purchase->numdoc }}" data-text="Le stock n'est pas modifié (il a été pris en compte à l'époque)." data-btn="Facturer" data-tone="green" data-icon="fa-file-invoice"><i class="fas fa-file-invoice"></i> Facturer (ancienne commande)</a>
+                                        @else
+                                            <a href="{{ route('invoices.create_direct', $purchase->id) }}"><i class="fas fa-file-invoice"></i> Facturer</a>
+                                        @endif
                                     @endif
-                                @endif
-                                @php
-                                    $parametres = \App\Models\ParametresAchat::first();
-                                @endphp
-                                @if($purchase->status === 'validée' && (!$parametres->reception_obligatoire_retour || in_array($purchase->reception_status, ['partielle', 'recue'])))
-                                    <a class="dropdown-item" href="{{ route('purchases.return.create', $purchase->id) }}">
-                                        <i class="fas fa-undo"></i> Créer un retour
-                                    </a>
-                                @endif
-
-                                
-                                            @if($purchase->status_livraison === 'non_récuperée')
-
-<a class="dropdown-item" href="#" data-toggle="modal" data-target="#commentModal" 
-                                                   onclick="setCommentForm('{{ route('purchases.withdrawal_notice', $purchase->id) }}', {{ $purchase->id }})">
-                                                    <i class="fas fa-truck"></i> Avis de retrait
-                                                </a>
-
-
-
-                                                                                            <form action="{{ route('purchase.ship', $purchase->id) }}" method="POST" onsubmit="return confirm('Valider cette récupération ?')" class="d-inline">
-                                                    @csrf
-                                                    @method('POST')
-                                                    <button type="submit" class="dropdown-item">
-                                                        <i class="fas fa-check"></i> Confirmer la Récupération
-                                                    </button>
-                                                </form>
-                                                @endif
-
-                                                
-
-
-                                @if($purchase->returns()->exists())
-                                    @foreach($purchase->returns as $return)
-                                        <a class="dropdown-item" href="{{ route('purchases.return.show', $return->id) }}">
-                                            <i class="fas fa-eye"></i> Retour #{{ $return->numdoc }} ({{ ucfirst($return->type) }})
-                                        </a>
-                                    @endforeach
-                                @endif
+                                    @if($canRetour)<a href="{{ route('purchases.return.create', $purchase->id) }}"><i class="fas fa-undo"></i> Créer un retour</a>@endif
+                                    @if($toPick)
+                                        <div class="azv-sep"></div>
+                                        <a href="#" data-toggle="modal" data-target="#commentModal" onclick="setCommentForm('{{ route('purchases.withdrawal_notice', $purchase->id) }}', {{ $purchase->id }})"><i class="fas fa-truck"></i> Avis de retrait</a>
+                                        <a href="#" data-azv-post="{{ route('purchase.ship', $purchase->id) }}" data-method="POST" data-title="Confirmer la récupération ?" data-who="{{ $purchase->numdoc }}" data-text="La marchandise sera marquée comme récupérée." data-btn="Confirmer" data-tone="green" data-icon="fa-truck"><i class="fas fa-check"></i> Confirmer la récupération</a>
+                                    @endif
+                                    @if($nbRet > 0)
+                                        <div class="azv-sep"></div>
+                                        @foreach($purchase->returns as $return)
+                                            <a href="{{ route('purchases.return.show', $return->id) }}"><i class="fas fa-eye"></i> Retour #{{ $return->numdoc }} ({{ ucfirst($return->type) }})</a>
+                                        @endforeach
+                                    @endif
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div id="lines-{{ $purchase->id }}" class="card-body d-none bg-light">
-                    <h6 class="fw-bold mb-3">🧾 Lignes de la commande</h6>
-                    <table class="table table-sm table-bordered align-middle">
-                        <thead class="table-light text-center">
-                            <tr>
-                                <th>Code Article</th>
-                                <th>Désignation</th>
-                                <th>Qté</th>
-                                <th>PU HT</th>
-                                <th>Remise (%)</th>
-                                <th>Total Ligne</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($purchase->lines as $line)
+                <div id="lines-{{ $purchase->id }}" class="azv-lines d-none">
+                    <h6>Lignes de la commande</h6>
+                    <div class="azv-tw">
+                        <table class="azv-t">
+                            <thead>
                                 <tr>
-                                    <td>{{ $line->article_code }}</td>
-                                    <td>{{ $line->item->name ?? '-' }}</td>
-                                    <td class="text-center">{{ $line->ordered_quantity }}</td>
-                                    <td class="text-end">{{ number_format($line->unit_price_ht, 2) }} €</td>
-                                    <td class="text-end">{{ $line->remise }}%</td>
-                                    <td class="text-end">{{ number_format($line->total_ligne_ht, 2) }} €</td>
+                                    <th>Article</th>
+                                    @if($isVal)<th>Commandé</th><th>Reçu</th><th>À recevoir</th><th>Avancement</th>@else<th>Qté</th>@endif
+                                    <th>PU HT</th>
+                                    <th>Remise</th>
+                                    <th>Total HT</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-
-                    <div class="text-end mt-3">
-                        <div class="p-3 bg-white border rounded d-inline-block">
-                            <strong>Total HT :</strong> {{ number_format($purchase->total_ht, 2) }} €<br>
-                            <strong>Total TTC :</strong> {{ number_format($purchase->total_ttc, 2) }} €
-                        </div>
+                            </thead>
+                            <tbody>
+                                @foreach ($purchase->lines as $line)
+                                    @php
+                                        $lo = (float) $line->ordered_quantity; $lr = (float) $line->received_quantity;
+                                        $lrest = max(0, $lo - $lr);
+                                        $lpct = $lo > 0 ? (int) min(100, round(min($lr, $lo) / $lo * 100)) : 0;
+                                    @endphp
+                                    <tr>
+                                        <td class="azv-art"><b>{{ $line->article_code }}</b><small>{{ $line->item->name ?? '-' }}</small></td>
+                                        @if($isVal)
+                                            <td>{{ $fq($lo) }}</td>
+                                            <td class="{{ $lr <= 0 ? 'azr-zero' : 'azr-rec-n' }}">{{ $fq($lr) }}@if($lr > $lo + 0.00001) <small title="Reçu en plus de la quantité commandée" style="color:#b45309">(+{{ $fq($lr - $lo) }})</small>@endif</td>
+                                            <td class="azr-rest-n {{ $lrest <= 0 ? 'done' : '' }}">{{ $lrest <= 0 ? '✓' : $fq($lrest) }}</td>
+                                            <td><span class="azr-mini {{ $lrest <= 0 ? 'full' : ($lr <= 0 ? 'zero' : '') }}"><i style="width:{{ $lpct }}%"></i></span></td>
+                                        @else
+                                            <td>{{ $fq($lo) }}</td>
+                                        @endif
+                                        <td class="azv-nowrap">{{ number_format($line->unit_price_ht, 2, ',', ' ') }} €</td>
+                                        <td>{{ (float) $line->remise }} %</td>
+                                        <td class="azv-nowrap"><b>{{ number_format($line->total_ligne_ht, 2, ',', ' ') }} €</b></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="azv-tot">
+                        <span>Total HT : <b>{{ number_format($purchase->total_ht, 2, ',', ' ') }} €</b></span>
+                        <span class="azv-ttc">Total TTC : <b>{{ number_format($purchase->total_ttc, 2, ',', ' ') }} €</b></span>
                     </div>
                 </div>
             </div>
@@ -952,6 +961,8 @@
       
     </div>
    <!-- Core JS Files -->
+@include('partials.azv_ui')
+@include('partials.azv_purchase')
 <script src="{{ asset('assets/js/core/jquery-3.7.1.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/popper.min.js') }}"></script>
 <script src="{{ asset('assets/js/core/bootstrap.min.js') }}"></script>
@@ -996,6 +1007,7 @@
             $('.select2').select2({ width: '100%' });
         });
 
+    window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}};
     function toggleLines(id) {
         const section = document.getElementById('lines-' + id);
         section.classList.toggle('d-none');

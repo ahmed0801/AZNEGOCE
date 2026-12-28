@@ -293,6 +293,7 @@
                     <div class="collapse" id="parametres">
                         <ul class="nav nav-collapse">
                             <li><a href="/setting"><span class="sub-item">Configuration</span></a></li>
+                            @if(Auth::user()->canManageUsers())<li><a href="{{ route('users.index') }}"><span class="sub-item">Utilisateurs &amp; autorisations</span></a></li>@endif
                             <li><a href="{{ route('admin.golda.index') }}"><span class="sub-item">Import GOLDA</span></a></li>
                         </ul>
                     </div>
@@ -562,6 +563,7 @@
                       </li>
                       <li>
                         <div class="dropdown-divider"></div>
+                        <a class="dropdown-item" href="{{ url('/passwordform') }}"><i class="fas fa-key"></i> Mon mot de passe</a>
                         <!-- <a class="dropdown-item" href="#">My Profile</a> -->
                         <!-- <a class="dropdown-item" href="#">My Balance</a> -->
                         <!-- <div class="dropdown-divider"></div> -->

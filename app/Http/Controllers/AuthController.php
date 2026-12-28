@@ -178,90 +178,189 @@ public function adminDashboard(Request $request)
 
 
 
-   public function store(Request $request)
+    // ─────────────────────────────  Gestion des utilisateurs (/users)  ─────────────────────────────
+
+    /** Rôles qu'un utilisateur connecté a le droit d'attribuer : seul « master » peut créer / promouvoir un master. */
+    private function assignableRoles()
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:6',
-            'codevendeur' => 'nullable|string|max:255',
-            'role' => 'required|string|in:admin,vendeur,master,livreur,comptable,preparateur',
-            'permissions' => 'nullable|array'
-        ]);
+        $all = array_keys(config('permissions.roles'));
+        return Auth::user() && Auth::user()->role === 'master' ? $all : array_values(array_diff($all, ['master']));
+    }
+
+    /** Nombre de comptes qui peuvent encore gérer les utilisateurs (garde-fou « dernier administrateur »). */
+    private function otherManagers(User $except)
+    {
+        return User::whereIn('role', (array) config('permissions.manage_roles', ['admin', 'master']))->where('id', '!=', $except->id)->count();
+    }
+
+    private function userRules(Request $request, User $user = null)
+    {
+        $id = $user ? $user->id : 'NULL';
+        return [
+            'name'        => 'required|string|max:255|unique:users,name,' . $id,
+            'email'       => 'required|string|email|max:255|unique:users,email,' . $id,
+            'password'    => ($user ? 'nullable' : 'required') . '|string|min:6|max:100',
+            'role'        => 'required|string|in:' . implode(',', $this->assignableRoles()),
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'integer|exists:permissions,id',
+        ];
+    }
+
+    private function userMessages()
+    {
+        return [
+            'name.required' => 'Le nom est obligatoire.', 'name.unique' => 'Ce nom est déjà utilisé (il sert aussi d\'identifiant de connexion).',
+            'email.required' => 'L\'email est obligatoire.', 'email.email' => 'Cet email n\'est pas valide.', 'email.unique' => 'Cet email est déjà utilisé.',
+            'password.required' => 'Le mot de passe est obligatoire pour un nouvel utilisateur.', 'password.min' => 'Le mot de passe doit faire au moins 6 caractères.',
+            'role.required' => 'Choisissez un rôle.', 'role.in' => 'Ce rôle n\'est pas autorisé pour votre compte.',
+            'permissions.*.exists' => 'Une autorisation n\'existe pas.',
+        ];
+    }
+
+    /** Retour vers la liste avec les erreurs ET la fenêtre rouverte au bon endroit (création ou édition). */
+    private function backWithModal(Request $request, $validator)
+    {
+        return redirect()->route('users.index')->withErrors($validator)->withInput($request->except('password'))
+            ->with('open_modal', $request->input('user_id') ? 'edit' : 'create');
+    }
+
+    public function store(Request $request)
+    {
+        $v = \Illuminate\Support\Facades\Validator::make($request->all(), $this->userRules($request), $this->userMessages());
+        if ($v->fails()) return $this->backWithModal($request, $v);
 
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
-            'codevendeur' => $request->codevendeur,
             'role' => $request->role,
-                'allow_multi_session' => $request->has('allow_multi_session'),
-
+            'allow_multi_session' => $request->has('allow_multi_session'),
         ]);
 
-        $user->permissions()->sync($request->permissions ?? []);
+        $user->permissions()->sync($request->role === 'master' ? [] : ($request->permissions ?? []));
 
-        return redirect()->back()->with('success', 'Utilisateur créé avec succès.');
+        return redirect()->route('users.index')->with('success', 'Utilisateur « ' . $user->name . ' » créé.');
     }
-   
-    
 
+    public function update(Request $request, User $user)
+    {
+        $me = Auth::user();
+        // un admin ne touche pas aux comptes master
+        if ($user->role === 'master' && $me->role !== 'master') {
+            return redirect()->route('users.index')->with('error', 'Seul un master peut modifier un compte master.');
+        }
 
+        $rules = $this->userRules($request, $user);
+        // on ne peut pas changer son propre rôle (évite de se retirer l'accès) ; le champ est alors ignoré
+        $ownAccount = $me->id === $user->id;
+        if ($ownAccount) $rules['role'] = 'nullable|string';
+        $v = \Illuminate\Support\Facades\Validator::make($request->all(), $rules, $this->userMessages());
+        if ($v->fails()) return $this->backWithModal($request, $v);
 
-public function update(Request $request, User $user)
-{
-    $data = $request->validate([
-        'name' => 'required',
-        'email' => 'required|email|unique:users,email,' . $user->id,
-        'password' => 'nullable',
-        'role' => 'nullable|string',
-        'permissions' => 'array'
-    ]);
+        $role = $ownAccount ? $user->role : $request->role;
+        // garde-fou : on ne retire pas le rôle du dernier compte qui peut gérer les utilisateurs
+        if (!$ownAccount && !in_array($role, (array) config('permissions.manage_roles'), true)
+            && in_array($user->role, (array) config('permissions.manage_roles'), true) && $this->otherManagers($user) === 0) {
+            return redirect()->route('users.index')->with('error', 'Impossible : ce serait le dernier compte capable de gérer les utilisateurs.');
+        }
 
-    $user->update([
-        'name' => $data['name'],
-        'email' => $data['email'],
-        'role' => $data['role'],
-            'allow_multi_session' => $request->has('allow_multi_session'),
-
-    ]);
-
-    if ($data['password']) {
-        $user->password = bcrypt($data['password']);
+        $user->name = $request->name;
+        $user->email = $request->email;
+        $user->role = $role;
+        $user->allow_multi_session = $request->has('allow_multi_session');
+        if ($request->filled('password')) $user->password = Hash::make($request->password);
         $user->save();
+
+        // chacun (admin compris) peut modifier ses propres autorisations ; seul le rôle est figé sur son propre compte
+        $user->permissions()->sync($role === 'master' ? [] : ($request->permissions ?? []));
+
+        return redirect()->route('users.index')->with('success', 'Utilisateur « ' . $user->name . ' » mis à jour.');
     }
 
-    $user->permissions()->sync($data['permissions'] ?? []);
-
-    return redirect()->back()->with('success', 'Utilisateur mis à jour avec succès');
-}
-
-
-
-
- public function index()
+    public function index()
     {
-        // Récupérer tous les utilisateurs avec leurs permissions
+        \App\Services\Permissions::sync();
+
         $users = User::with('permissions')->orderBy('name')->get();
+        $all = Permission::orderBy('label')->get()->keyBy('key');
 
-        // Récupérer la liste complète des permissions pour le formulaire
-        $permissions = Permission::orderBy('label')->get();
+        // groupes d'autorisations du catalogue, avec l'id en base ; ce qui n'est pas au catalogue va dans « Autres »
+        $groups = []; $seen = [];
+        foreach (config('permissions.groups') as $g) {
+            $items = [];
+            foreach ($g['perms'] as $p) {
+                if (!isset($all[$p['key']])) continue;
+                $items[] = $p + ['id' => $all[$p['key']]->id];
+                $seen[$p['key']] = true;
+            }
+            if ($items) $groups[] = ['key' => $g['key'], 'title' => $g['title'], 'icon' => $g['icon'], 'perms' => $items];
+        }
+        $others = [];
+        foreach ($all as $key => $perm) if (!isset($seen[$key])) $others[] = ['key' => $key, 'label' => $perm->label, 'hint' => '', 'id' => $perm->id];
+        if ($others) $groups[] = ['key' => 'autres', 'title' => 'Autres', 'icon' => 'fa-key', 'perms' => $others];
 
-        return view('userlist', compact('users', 'permissions'));
+        // profils par rôle, en id d'autorisation
+        $presets = [];
+        foreach (array_keys(config('permissions.roles')) as $role) {
+            $presets[$role] = array_values(array_filter(array_map(function ($k) use ($all) { return isset($all[$k]) ? $all[$k]->id : null; }, \App\Services\Permissions::presetKeys($role))));
+        }
+
+        $total = $all->count();
+        $payload = $users->map(function ($u) {
+            return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role' => $u->role, 'codevendeur' => $u->codevendeur,
+                    'multi' => (bool) $u->allow_multi_session, 'perms' => $u->permissions->pluck('id')->values()->all()];
+        })->values();
+
+        return view('userlist', [
+            'users' => $users, 'groups' => $groups, 'presets' => $presets, 'totalPerms' => $total,
+            'roles' => config('permissions.roles'), 'assignable' => $this->assignableRoles(),
+            'enforce' => (bool) config('permissions.enforce'), 'payload' => $payload, 'meId' => Auth::id(), 'meRole' => Auth::user()->role,
+        ]);
     }
 
-
-
-
-        public function destroy(User $user)
+    public function destroy(User $user)
     {
+        $me = Auth::user();
+        if ($user->id === $me->id) return redirect()->route('users.index')->with('error', 'Vous ne pouvez pas supprimer votre propre compte.');
+        if ($user->role === 'master' && $me->role !== 'master') return redirect()->route('users.index')->with('error', 'Seul un master peut supprimer un compte master.');
+        if (in_array($user->role, (array) config('permissions.manage_roles'), true) && $this->otherManagers($user) === 0) {
+            return redirect()->route('users.index')->with('error', 'Impossible : ce serait le dernier compte capable de gérer les utilisateurs.');
+        }
+        $name = $user->name;
         $user->delete();
 
-        return redirect()->back()->with('success', 'Utilisateur supprimé avec succès.');
+        return redirect()->route('users.index')->with('success', 'Utilisateur « ' . $name . ' » supprimé.');
     }
 
-    
+    /** Changement de mot de passe par l'utilisateur connecté (tous les rôles) : page /passwordform. */
+    public function modifyPassword(Request $request)
+    {
+        $user = Auth::user();
+        if (!$user) return redirect()->route('login');
 
+        $v = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'old_password' => 'required|string',
+            'new_password' => 'required|string|min:8|max:100|confirmed',
+        ], [
+            'old_password.required' => 'Saisissez votre mot de passe actuel.',
+            'new_password.required' => 'Saisissez le nouveau mot de passe.',
+            'new_password.min' => 'Le nouveau mot de passe doit faire au moins 8 caractères.',
+            'new_password.confirmed' => 'La confirmation ne correspond pas au nouveau mot de passe.',
+        ]);
+        if ($v->fails()) return redirect('/passwordform')->withErrors($v);
+
+        if (!Hash::check($request->old_password, $user->password)) {
+            return redirect('/passwordform')->withErrors(['old_password' => 'Le mot de passe actuel est incorrect.']);
+        }
+        if (Hash::check($request->new_password, $user->password)) {
+            return redirect('/passwordform')->withErrors(['new_password' => 'Le nouveau mot de passe doit être différent de l\'ancien.']);
+        }
+
+        $user->password = Hash::make($request->new_password);
+        $user->save();
+
+        return redirect('/passwordform')->with('success', 'Votre mot de passe a été modifié.');
+    }
 
 
     public function csrfRefresh()
