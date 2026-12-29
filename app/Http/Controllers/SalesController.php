@@ -21,6 +21,7 @@ use App\Models\PaymentMode;
 use App\Models\PaymentTerm;
 use App\Models\Souche;
 use App\Models\Stock;
+use App\Models\Store;
 use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\TvaGroup;
@@ -1457,10 +1458,18 @@ private function createInvoiceFromDeliveryNote(DeliveryNote $deliveryNote, Reque
         $order = SalesOrder::with(['customer.tvaGroup', 'customer.paymentTerm', 'lines.item', 'deliveryNotes.lines', 'vehicle'])->findOrFail($id);
         $customer = $order->customer;
         $sum = $svc->summary($order);
-        $storeId = $order->store_id ?: 1;
 
+        // Stock de chaque article dans CHAQUE magasin (les ajustements de stock s'enregistrent dans le magasin choisi,
+        // qui n'est pas forcément celui enregistré sur la commande) + magasin de sortie proposé.
         $itemIds = $order->lines->map(function ($l) { return optional($l->item)->id; })->filter()->unique()->values()->all();
-        $stocks = $itemIds ? DB::table('stocks')->where('store_id', $storeId)->whereIn('item_id', $itemIds)->pluck('quantity', 'item_id')->all() : [];
+        $needByItem = [];
+        foreach ($order->lines as $l) {
+            $rem = $sum['lines'][$l->id]['remaining'];
+            if ($l->item && $rem > 0) $needByItem[$l->item->id] = (isset($needByItem[$l->item->id]) ? $needByItem[$l->item->id] : 0) + $rem;
+        }
+        $stockMap = $this->stockByStore($itemIds);
+        $storeId = $this->pickExitStore($order, $needByItem, $stockMap);
+        $storesList = Store::orderBy('id')->get(['id', 'name'])->map(function ($st) { return ['id' => $st->id, 'name' => $st->name]; })->all();
 
         $tva = (float) ($order->tva_rate !== null ? $order->tva_rate : optional(optional($customer)->tvaGroup)->rate);
         $lines = [];
@@ -1474,7 +1483,8 @@ private function createInvoiceFromDeliveryNote(DeliveryNote $deliveryNote, Reque
                 'id' => $l->id, 'code' => $l->article_code, 'name' => $item ? $item->name : '',
                 'ordered' => $s['ordered'], 'shipped' => $s['shipped'], 'remaining' => $s['remaining'],
                 'unit_ht' => round((float) $l->unit_price_ht, 4), 'remise' => $remise, 'net_ht' => round($net, 4),
-                'stock' => ($item && isset($stocks[$item->id])) ? (float) $stocks[$item->id] : ($item ? 0.0 : null),
+                'stock' => $item ? (float) (isset($stockMap[$item->id][$storeId]) ? $stockMap[$item->id][$storeId] : 0) : null,
+                'stocks' => $item ? (object) array_map('floatval', isset($stockMap[$item->id]) ? $stockMap[$item->id] : []) : (object) [],
                 'loss' => ($cost > 0 && $net > 0 && $net < $cost),
             ];
         }
@@ -1487,6 +1497,8 @@ private function createInvoiceFromDeliveryNote(DeliveryNote $deliveryNote, Reque
 
         return response()->json([
             'ok' => true,
+            'store_id' => $storeId,
+            'stores' => $storesList,
             'order' => [
                 'id' => $order->id, 'numdoc' => $order->numdoc, 'status' => $order->status,
                 'date' => $order->order_date ? Carbon::parse($order->order_date)->format('d/m/Y') : null,
@@ -1514,6 +1526,40 @@ private function createInvoiceFromDeliveryNote(DeliveryNote $deliveryNote, Reque
      * Verrouillage : on recalcule le reste à expédier sous verrou de la commande → impossible d'expédier deux fois la
      * même quantité (double clic, deux onglets), mais une commande déjà partiellement livrée reste expédiable.
      */
+    /** [item_id => [store_id => quantité]] */
+    private function stockByStore(array $itemIds)
+    {
+        $map = [];
+        if (!$itemIds) return $map;
+        foreach (DB::table('stocks')->whereIn('item_id', $itemIds)->get(['item_id', 'store_id', 'quantity']) as $r) {
+            $map[$r->item_id][$r->store_id] = (float) $r->quantity;
+        }
+        return $map;
+    }
+
+    /**
+     * Magasin de sortie : celui de la commande s'il couvre le mieux les quantités à expédier, sinon le magasin
+     * qui en couvre le plus (à égalité, celui de la commande, puis le plus petit numéro).
+     */
+    private function pickExitStore(SalesOrder $order, array $needByItem, array $stockMap)
+    {
+        $orderStore = $order->store_id ?: 1;
+        $ids = Store::orderBy('id')->pluck('id')->all();
+        if (!$needByItem || count($ids) < 2) return $orderStore;
+        $best = $orderStore; $bestScore = -1; $bestQty = -1;
+        $candidates = array_values(array_unique(array_merge([$orderStore], $ids)));
+        foreach ($candidates as $sid) {
+            $score = 0; $qty = 0;
+            foreach ($needByItem as $itemId => $need) {
+                $have = isset($stockMap[$itemId][$sid]) ? $stockMap[$itemId][$sid] : 0;
+                if ($have >= $need - 0.0005) $score++;
+                $qty += max(0, min($have, $need));
+            }
+            if ($score > $bestScore || ($score === $bestScore && $qty > $bestQty + 0.0005)) { $best = $sid; $bestScore = $score; $bestQty = $qty; }
+        }
+        return $best;
+    }
+
     private function shipOrder($id, $mode, array $qtyByLine, Request $request)
     {
         $svc = app(SalesOrderShipment::class);
@@ -1549,7 +1595,20 @@ private function createInvoiceFromDeliveryNote(DeliveryNote $deliveryNote, Reque
             if (!$souche) throw new \DomainException('Souche « bon de livraison » manquante (Paramètres > Souches).');
             $numdocBl = ($souche->prefix ?? '') . ($souche->suffix ?? '') . str_pad($souche->last_number + 1, $souche->number_length, '0', STR_PAD_LEFT);
             $tvaRate = (float) ($order->tva_rate !== null ? $order->tva_rate : optional($customer->tvaGroup)->rate);
-            $storeId = $order->store_id ?: 1;
+            // magasin de sortie : celui choisi dans la fenêtre, sinon celui qui a le stock (voir pickExitStore)
+            $storeId = (int) $request->input('store_id');
+            if ($storeId && !Store::whereKey($storeId)->exists()) throw new \DomainException('Magasin de sortie introuvable.');
+            if (!$storeId) {
+                $needByItem = [];
+                foreach ($order->lines as $l) {
+                    if (!isset($toShip[$l->id])) continue;
+                    $it = Item::where('code', $l->article_code)->first();
+                    if ($it) $needByItem[$it->id] = (isset($needByItem[$it->id]) ? $needByItem[$it->id] : 0) + $toShip[$l->id];
+                }
+                $storeId = $this->pickExitStore($order, $needByItem, $this->stockByStore(array_keys($needByItem)));
+            }
+            // première expédition : la commande reprend le magasin de sortie (les retours remettront le stock au bon endroit)
+            if ($storeId != ($order->store_id ?: 1) && $order->deliveryNotes->isEmpty()) $order->update(['store_id' => $storeId]);
 
             $bl = DeliveryNote::create([
                 'sales_order_id' => $order->id, 'numclient' => $order->numclient ?: $customer->code, 'vehicle_id' => $order->vehicle_id,
@@ -1610,6 +1669,7 @@ private function createInvoiceFromDeliveryNote(DeliveryNote $deliveryNote, Reque
             'qty' => 'nullable|array',
             'qty.*' => 'nullable|numeric|min:0',
             'invoice_date' => 'nullable|date',
+            'store_id' => 'nullable|integer|exists:stores,id',
         ]);
         try {
             $r = $this->shipOrder($id, $data['mode'], isset($data['qty']) ? $data['qty'] : [], $request);

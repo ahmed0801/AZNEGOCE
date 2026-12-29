@@ -190,6 +190,9 @@
     .azv-inv{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;background:#f3fbf6;border:1px solid #c9ecd5;border-radius:12px;padding:12px 14px;margin-bottom:14px}
     @media(max-width:760px){.azv-inv{grid-template-columns:1fr 1fr}}
     .azv-inv label{display:block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#166534;margin-bottom:3px}
+    .azv-store{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;font-size:.84rem;color:#334155}
+    .azv-store label{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#475569;margin:0}
+    .azv-store select{border:1px solid #cbd5e1;border-radius:8px;padding:5px 10px;background:#fff;font-size:.85rem;min-width:220px}
     .azv-inv div b{color:#0f172a}.azv-inv input[type=date]{border:1px solid #bfe3cc;border-radius:8px;padding:4px 8px;background:#fff;font-size:.85rem}
     .azv-tot{display:flex;justify-content:flex-end;gap:22px;flex-wrap:wrap;color:#475569;font-size:.88rem}.azv-tot b{color:#0f172a}.azv-tot .azv-ttc{font-size:1.05rem}
     .azv-spin{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:azvSpin .7s linear infinite}
@@ -1505,7 +1508,7 @@ function loadTourneeStatutsCMD(orderId) {
 
     function renderValidate(m, d, id) {
         var cust = d.customer || {name: '', code: '', solde: 0, plafond: 0, blocked: false, particulier: false, term_days: null};
-        var st = {mode: 'bl', qty: {}, date: d.today, busy: false};
+        var st = {mode: 'bl', qty: {}, date: d.today, busy: false, store: d.store_id};
         var saved = null; try { saved = localStorage.getItem('azv_mode'); } catch (e) {}
         st.mode = cust.particulier ? 'bl_invoice' : (saved === 'bl_invoice' ? 'bl_invoice' : 'bl');
         d.lines.forEach(function (l) { st.qty[l.id] = l.remaining; });
@@ -1524,6 +1527,14 @@ function loadTourneeStatutsCMD(orderId) {
                 '<td class="azv-lt">' + (done ? '—' : '') + '</td></tr>';
         }).join('');
 
+        // magasin de sortie (affiché seulement s'il y a plusieurs magasins)
+        var storeHtml = '';
+        if (d.stores && d.stores.length > 1) {
+            storeHtml = '<div class="azv-store"><label for="azv-store">Magasin de sortie</label><select id="azv-store">' +
+                d.stores.map(function (s) { return '<option value="' + s.id + '"' + (String(s.id) === String(st.store) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') +
+                '</select><small style="color:#64748b">Le stock affiché est celui de ce magasin.</small></div>';
+        }
+
         m.el.innerHTML =
             '<div class="azv-mh"><div class="azv-mic azv-mic-blue"><i class="fas fa-truck"></i></div>' +
             '<div><div class="azv-mt">' + esc(title) + ' ' + esc(d.order.numdoc) + '</div>' +
@@ -1537,6 +1548,7 @@ function loadTourneeStatutsCMD(orderId) {
                 '<div class="azv-kpi"><small>Reste à expédier</small><b>' + qty(d.remaining) + '</b></div>' +
                 (bls ? '<div class="azv-kpi"><small>BL existants</small><b style="font-size:.88rem">' + bls + '</b></div>' : '') +
               '</div>' +
+              storeHtml +
               '<div id="azv-alerts"></div>' +
               '<div class="azv-tw"><table class="azv-t"><thead><tr><th>Article</th><th>Commandé</th><th>Expédié</th><th>Reste</th><th>À expédier</th><th>Stock (après)</th><th>Total HT</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
               '<div style="margin:-6px 0 14px"><button type="button" class="azv-link" id="azv-all">Tout le reste</button> &nbsp;·&nbsp; <button type="button" class="azv-link" id="azv-none">Aucune quantité</button></div>' +
@@ -1555,6 +1567,11 @@ function loadTourneeStatutsCMD(orderId) {
             '<div class="azv-mf"><div class="azv-sum" id="azv-sum"></div><button class="azv-btn azv-ghost" data-azv-close>Annuler</button><button class="azv-btn azv-primary" id="azv-go"></button></div>';
 
         var box = m.el;
+        function stockOf(l) {
+            if (l.stock === null) return null;
+            var v = l.stocks ? l.stocks[st.store] : undefined;
+            return v === undefined ? 0 : v;
+        }
         function lineById(lid) { for (var i = 0; i < d.lines.length; i++) if (String(d.lines[i].id) === String(lid)) return d.lines[i]; return null; }
         function calc() {
             var ht = 0, pcs = 0, any = false;
@@ -1576,8 +1593,8 @@ function loadTourneeStatutsCMD(orderId) {
                 var q = st.qty[l.id] || 0;
                 var sc = $('.azv-stock', tr);
                 if (l.stock !== null) {
-                    var after = l.stock - q;
-                    sc.innerHTML = qty(l.stock) + ' → <span class="' + (after < 0 ? 'azv-neg' : 'azv-pos') + '">' + qty(after) + '</span>';
+                    var after = stockOf(l) - q;
+                    sc.innerHTML = qty(stockOf(l)) + ' → <span class="' + (after < 0 ? 'azv-neg' : 'azv-pos') + '">' + qty(after) + '</span>';
                 }
                 $('.azv-lt', tr).textContent = money(q * l.net_ht) + ' €';
             });
@@ -1585,10 +1602,10 @@ function loadTourneeStatutsCMD(orderId) {
             var h = '';
             if (cust.blocked) h += alertHtml('err', 'fa-ban', 'Client bloqué.', 'Ce client est marqué « bloqué » : vérifiez avant d’expédier.');
             if (cust.particulier) h += alertHtml('info', 'fa-info-circle', '', 'Client particulier : la vente se fait en facture directe, un BL seul n’est pas possible.');
-            var sp = d.lines.filter(function (l) { return l.remaining > 0 && (st.qty[l.id] || 0) > 0 && l.stock !== null && l.stock < st.qty[l.id]; });
+            var sp = d.lines.filter(function (l) { return l.remaining > 0 && (st.qty[l.id] || 0) > 0 && l.stock !== null && stockOf(l) < st.qty[l.id]; });
             if (sp.length) {
                 h += alertHtml('warn', 'fa-exclamation-triangle', 'Stock insuffisant sur ' + sp.length + ' ligne(s).',
-                    sp.slice(0, 4).map(function (l) { return esc(l.code) + ' (demandé ' + qty(st.qty[l.id]) + ', disponible ' + qty(l.stock) + ')'; }).join(' · ') + (sp.length > 4 ? ' …' : '') + '<br>Vous pouvez continuer : le stock deviendra négatif.');
+                    sp.slice(0, 4).map(function (l) { return esc(l.code) + ' (demandé ' + qty(st.qty[l.id]) + ', disponible ' + qty(stockOf(l)) + ')'; }).join(' · ') + (sp.length > 4 ? ' …' : '') + '<br>Vous pouvez continuer : le stock deviendra négatif.');
             }
             var loss = d.lines.filter(function (l) { return l.loss && l.remaining > 0 && (st.qty[l.id] || 0) > 0; });
             if (loss.length) h += alertHtml('warn', 'fa-chart-line', loss.length + ' ligne(s) vendue(s) à perte.', 'Le prix net est inférieur au coût d’achat (' + loss.slice(0, 4).map(function (l) { return esc(l.code); }).join(', ') + (loss.length > 4 ? ' …' : '') + ').');
@@ -1639,6 +1656,8 @@ function loadTourneeStatutsCMD(orderId) {
             refresh();
         }
         $('#azv-all', box).addEventListener('click', function () { setAll(true); });
+        var storeSel = $('#azv-store', box);
+        if (storeSel) storeSel.addEventListener('change', function () { st.store = storeSel.value; refresh(); });
         $('#azv-none', box).addEventListener('click', function () { setAll(false); });
         box.addEventListener('change', function (e) {
             if (e.target.name === 'azv-mode') { st.mode = e.target.value; refresh(); }
@@ -1653,7 +1672,7 @@ function loadTourneeStatutsCMD(orderId) {
             $('#azv-err', box).innerHTML = '';
             var q = {}; d.lines.forEach(function (l) { if (l.remaining > 0) q[l.id] = st.qty[l.id] || 0; });
             try { localStorage.setItem('azv_mode', st.mode); } catch (e) {}
-            call('POST', url(C.generate, id), {mode: st.mode, qty: q, invoice_date: st.mode === 'bl_invoice' ? st.date : null}).then(function (j) {
+            call('POST', url(C.generate, id), {mode: st.mode, qty: q, invoice_date: st.mode === 'bl_invoice' ? st.date : null, store_id: st.store || null}).then(function (j) {
                 st.busy = false; m.busy = false;
                 if (j && j.ok) { success(m, j); return; }
                 $('#azv-err', box).innerHTML = alertHtml('err', 'fa-times-circle', 'Génération impossible.', esc((j && j.message) || 'Erreur inconnue.'));
