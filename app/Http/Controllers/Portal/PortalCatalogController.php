@@ -87,6 +87,7 @@ class PortalCatalogController extends Controller
                     ->whereIn('items.id', function ($s) use ($c) { $s->select('item_id')->from('portal_favorites')->where('customer_id', $c['customer']->id); })
                     ->orderBy('items.code')->limit(6)->get(),
                 $c['customer'], $c['cs']);
+            $data += ['reRows' => $this->reorderRows($svc, $c)];
             $data += ['dash' => (new \App\Services\PortalDashboardService())->build($c['customer'], $c['cs'])];
             $data += ['vehicles' => $this->vehicles($c['customer'])];
             $data += ['pager' => null, 'equiv' => [], 'facets' => ['brands' => [], 'categories' => [], 'subs' => []], 'approx' => false, 'favRows' => $favRows];
@@ -117,6 +118,35 @@ class PortalCatalogController extends Controller
             ])->header('X-Server-Ms', $this->ms());
         }
         return view('portal.catalog', $data);
+    }
+
+    /** Page « Familles et marques » : toutes les familles / sous-familles et les marques, avec leurs compteurs (cache). Chargée seulement à la demande. */
+    public function families(Request $request)
+    {
+        $c = $this->ctx($request);
+        $options = $this->service($c)->filterOptions();
+        return view('portal.families', ['s' => $c['s'], 'pUser' => $c['pUser'], 'customer' => $c['customer'], 'cs' => $c['cs'], 'options' => $options]);
+    }
+
+    /** « Commandez à nouveau » : les articles que CE client a le plus commandés sur le portail (hors favoris déjà affichés). Léger, jamais bloquant. */
+    private function reorderRows($svc, array $c)
+    {
+        try {
+            $cid = $c['customer']->id;
+            $favIds = DB::table('portal_favorites')->where('customer_id', $cid)->pluck('item_id')->all();
+            $q = DB::table('portal_order_lines as l')->join('portal_orders as o', 'o.id', '=', 'l.order_id')
+                ->where('o.customer_id', $cid)->whereNotIn('o.status', ['refused', 'cancelled'])
+                ->selectRaw('l.item_id, SUM(l.qty) AS q, MAX(o.id) AS last_id')->groupBy('l.item_id')
+                ->orderByDesc('q')->orderByDesc('last_id')->limit(14);
+            if ($favIds) $q->whereNotIn('l.item_id', $favIds);
+            $ids = $q->pluck('item_id')->all();
+            if (!$ids) return [];
+            $items = \App\Models\Item::query()->select('items.*', DB::raw(\App\Services\PortalCatalogService::stockSql() . ' AS stock_qty'))
+                ->where('items.is_active', 1)->with(['brand', 'category', 'unit', 'discountGroup'])->whereIn('items.id', $ids)->get();
+            $pos = array_flip($ids);
+            $items = $items->sortBy(function ($i) use ($pos) { return $pos[$i->id]; })->take(6)->values();
+            return $svc->rows($items, $c['customer'], $c['cs']);
+        } catch (\Throwable $e) { return []; }
     }
 
     /** Véhicules du client (les plus récents) + nombre de devis par véhicule, pour l'accueil. Jamais bloquant. */

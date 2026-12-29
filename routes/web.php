@@ -127,6 +127,8 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
             Route::post('/mot-de-passe', [PortalAuthController::class, 'updatePassword'])->name('portal.password.update');
 
             Route::get('/catalogue', [PortalCatalogController::class, 'index'])->name('portal.catalog');
+
+            Route::get('/catalogue/familles', [PortalCatalogController::class, 'families'])->name('portal.families');
             Route::get('/suggestions', [PortalCatalogController::class, 'suggest'])->middleware('throttle:120,1')->name('portal.suggest');
 
 

@@ -13,7 +13,7 @@
       <div class="hero-txt">
         <p class="hero-day">{{ $today }}</p>
         <h1>{{ $hour >= 18 || $hour < 5 ? 'Bonsoir' : 'Bonjour' }} {{ $first }}.</h1>
-        <p class="sub">{{ $customer->name ?? '' }}@if(!empty($options['total'])) — <b class="cu" data-to="{{ (int) $options['total'] }}">{{ number_format($options['total'], 0, ',', ' ') }}</b> références à votre disposition.@endif</p>
+        <p class="sub">{{ $customer->name ?? '' }}</p>
         <div class="hero-cta">
           <a class="cta-main" href="{{ route('portal.quote.new') }}"><svg class="ic"><use href="#i-paste"/></svg><span><b>Demander un devis</b></span></a>
           <a class="cta-sec" href="{{ route('portal.orders') }}"><svg class="ic sm"><use href="#i-list"/></svg>Suivre mes commandes</a>
@@ -165,22 +165,14 @@
       <div class="parts rv" style="--d:3">@foreach($favRows as $r)@include('portal._part')@endforeach</div>
     @endif
 
-    @if(!empty($options['categories']))
-      <div class="sect rv" style="--d:4">Familles <small>choisissez une famille pour affiner par sous-famille</small></div>
-      <div class="fams rv" style="--d:4">
-        @foreach($options['categories'] as $c)
-          <div class="fam">
-            <a href="#" class="fam-h js-cat" data-id="{{ $c['id'] }}"><span class="fam-n">{{ $c['name'] }}</span><span class="fam-c">{{ number_format($c['n'], 0, ',', ' ') }}</span><svg class="ic sm fam-a"><use href="#i-arrow"/></svg></a>
-            @if(!empty($c['subs']))<div class="fam-s">@foreach(array_slice($c['subs'], 0, 4) as $sb)<a href="#" class="js-sub" data-cat="{{ $c['id'] }}" data-id="{{ $sb['id'] }}">{{ $sb['name'] }}</a>@endforeach @if(count($c['subs']) > 4)<span class="fam-m">+{{ count($c['subs']) - 4 }}</span>@endif</div>@endif
-          </div>
-        @endforeach
-      </div>
+    @if(!empty($reRows) && count($reRows))
+      <div class="sect rv" style="--d:4">Commandez à nouveau <small>vos articles les plus commandés</small></div>
+      <div class="parts rv" style="--d:4">@foreach($reRows as $r)@include('portal._part')@endforeach</div>
     @endif
 
-    @if(!empty($options['brands']))
-      <div class="sect rv" style="--d:5">Marques</div>
-      <div class="brands rv" style="--d:5">@foreach(array_slice($options['brands'], 0, 40) as $b)<button type="button" class="chipb js-brand" data-id="{{ $b['id'] }}">{{ $b['name'] }}<small>{{ $b['n'] }}</small></button>@endforeach</div>
-    @endif
+    <div class="rv" style="--d:5;margin:22px 0 8px;text-align:center">
+      <a class="btn2 pri" href="{{ route('portal.families') }}">Parcourir les familles et les marques</a>
+    </div>
   </div>
 @else
   @if(!empty($approx) && $pager->total() > 0)<div class="note warn" style="margin-bottom:12px">Aucun résultat exact : voici les articles les plus proches de votre recherche.</div>@endif
