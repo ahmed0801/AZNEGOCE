@@ -322,6 +322,20 @@
         #search_results .sr-item:hover{background:#eef5ff}
         #search_results .sr-item.active{background:#cfe3ff;border-left-color:#0d6efd;outline:none}
         #search_results .sr-item.active::after{content:"\21B5  Entrée";position:absolute;right:.7rem;top:.5rem;font-size:.72rem;font-weight:700;color:#fff;background:#0d6efd;border-radius:6px;padding:2px 8px}
+        /* Résultats : même présentation que la recherche de la page vente (pastilles code / réf d'appel / marque) */
+        #search_results{max-height:380px}
+        #search_results .rc-chip{display:inline-flex;align-items:center;gap:.3rem;border-radius:999px;padding:.12rem .55rem;font-size:.78rem;line-height:1.4;vertical-align:middle;margin-right:.25rem}
+        #search_results .rc-code{background:#f1f5f9;border:1px solid #dbe3ee;color:#0f172a;font-weight:700;font-size:.85rem}
+        #search_results .rc-appel{background:#ffc107;color:#412f00;font-weight:600}
+        #search_results .rc-brand{background:#0d6efd;color:#fff;font-weight:600}
+        #search_results .rc-copy{border:1px solid #b6c2d3;background:#fff;color:#475569;border-radius:5px;padding:0 .3rem;font-size:.7rem;line-height:1.3;cursor:pointer}
+        #search_results .rc-copy:hover{background:#e2e8f0}
+        #search_results .rc-arrow{color:#64748b;margin:0 .15rem}
+        #search_results .rc-pv{font-weight:700;color:#0f5132}
+        #search_results .rc-stock{display:inline-flex;align-items:center;gap:.3rem;font-weight:600}
+        #search_results .rc-dot{width:.62rem;height:.62rem;border-radius:50%;display:inline-block}
+        #search_results .rc-sup{background:#6c757d;color:#fff;border-radius:5px;padding:.05rem .4rem;font-weight:600}
+        #search_results .rc-net{background:#198754;color:#fff;border-radius:5px;padding:.05rem .45rem;font-weight:700}
         #lines_table th:nth-child(6),#lines_table td:nth-child(6),#lines_table th:nth-child(7),#lines_table td:nth-child(7){width:92px!important;min-width:92px!important}
         #lines_table .unit_price_ht,#lines_table .unit_price_ttc{width:80px!important;min-width:80px!important;max-width:80px!important}
         #ins_strip{border:1px solid #cfe0ff;background:#f5f9ff;border-radius:10px;padding:.6rem .8rem;margin-bottom:.7rem}
@@ -471,7 +485,7 @@
                     </a>
                     <div class="collapse" id="achats">
                         <ul class="nav nav-collapse">
-                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item">Nouveau document</span></a></li>
+                            <li><a href="{{ route('purchase_docs.create') }}"><span class="sub-item"><i class="fas fa-plus-circle"></i> Nouveau document</span></a></li>
                             <li><a href="{{ route('purchaseprojects.list') }}"><span class="sub-item">Projets d’Achat</span></a></li>
                             <li><a href="{{ route('purchases.list') }}"><span class="sub-item">Commandes</span></a></li>
                             <li><a href="{{ route('receptions.index') }}"><span class="sub-item">Réceptions</span></a></li>
@@ -969,16 +983,33 @@
         if (!lastResults.length) { $r.append('<div class="sr-item sr-empty text-muted">Aucun article trouvé. Utilisez « Créer un article ».</div>'); return; }
         lastResults.forEach(function (it, i) {
             var net = it.cost_price * (1 - it.remise_achat / 100);
+            var stock = parseFloat(it.stock_quantity) || 0;
+            var stockHtml = stock > 0
+                ? '<span class="rc-stock"><span class="rc-dot" style="background:#16a34a"></span>' + esc(it.stock_quantity) + ' en stock</span>'
+                : '<span class="rc-stock" style="color:#b91c1c"><span class="rc-dot" style="background:#dc2626"></span>Rupture</span>';
             $r.append(
                 '<div class="sr-item" data-i="' + i + '">' +
-                  '<span class="sr-main"><b>' + esc(it.code) + '</b> <span class="sr-name">' + esc(it.name) + '</span>' + (it.brand ? ' <small class="text-muted">· ' + esc(it.brand) + '</small>' : '') + '</span>' +
-                  '<span class="sr-sub">Stock : <b>' + esc(it.stock_quantity) + '</b> · Achat : ' + fr(it.cost_price) + ' €' + (it.remise_achat > 0 ? ' −' + esc(it.remise_achat) + ' %' : '') +
-                  ' → <span class="sr-price">net ' + fr(net) + ' €</span>' +
+                  '<span class="sr-main"><span class="rc-chip rc-code"><b>' + esc(it.code) + '</b><button type="button" class="rc-copy" data-code="' + esc(it.code) + '" title="Copier la référence"><i class="fas fa-copy"></i></button></span>' +
+                  (it.ref_appel ? '<span class="rc-chip rc-appel" title="Référence d\'appel">&#8618; ' + esc(it.ref_appel) + '</span>' : '') +
+                  (it.brand ? '<span class="rc-chip rc-brand">' + esc(it.brand) + '</span>' : '') +
+                  '<span class="rc-arrow">&#8660;</span><span class="sr-name">' + esc(it.name) + '</span> : <span class="rc-pv">PV ' + fr(it.sale_price) + ' € HT</span></span>' +
+                  '<span class="sr-sub">' + stockHtml + ' &middot; Achat : ' + fr(it.cost_price) + ' €' + (it.remise_achat > 0 ? ' −' + esc(it.remise_achat) + ' %' : '') +
+                  ' &rarr; <span class="rc-net">net ' + fr(net) + ' €</span>' +
                   (it.own_supplier ? '' : ' <span class="badge-other">prix d\'un autre fournisseur</span>') +
-                  ' · PV ' + fr(it.sale_price) + ' € · TVA ' + esc(it.tva) + ' %</span>' +
+                  ' &middot; TVA ' + esc(it.tva) + ' %</span>' +
                 '</div>');
         });
+        // le premier résultat est présélectionné : ce qui est surligné est ce que « Entrée » ajoute
+        markActive($r.find('.sr-item').not('.sr-empty'), 0);
     }
+
+    $(document).on('click', '#search_results .rc-copy', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var c = String($(this).data('code')), $b = $(this);
+        var done = function () { $b.html('<i class="fas fa-check"></i>'); setTimeout(function () { $b.html('<i class="fas fa-copy"></i>'); }, 900); };
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(c).then(done, done); }
+        else { var t = document.createElement('textarea'); t.value = c; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (x) {} document.body.removeChild(t); done(); }
+    });
 
     function markActive($items, idx) {
         $items.removeClass('active');
@@ -1001,7 +1032,7 @@
         else if (e.key === 'Escape') { resetResults(); }
     });
     $(document).on('mousemove', '#search_results .sr-item', function () { if (!$(this).hasClass('sr-empty')) { markActive($('#search_results .sr-item').not('.sr-empty'), $('#search_results .sr-item').not('.sr-empty').index(this)); } });
-    $(document).on('click', '#search_results .sr-item', function () { if (!$(this).hasClass('sr-empty')) pickResult($(this).data('i')); });
+    $(document).on('click', '#search_results .sr-item', function (e) { if ($(e.target).closest('.rc-copy').length) return; if (!$(this).hasClass('sr-empty')) pickResult($(this).data('i')); });
     $(document).on('click', function (e) { if (!$(e.target).closest('#search_results, #search_item').length) resetResults(); });
 
     function pickResult(i) {

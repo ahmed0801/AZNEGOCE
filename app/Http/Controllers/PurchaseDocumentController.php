@@ -94,7 +94,10 @@ class PurchaseDocumentController extends Controller
     {
         $supplier = $request->filled('supplier_id') ? Supplier::with('tvaGroup')->find($request->input('supplier_id')) : null;
 
-        $q = Item::with(['brand', 'tvaGroup', 'stocks'])->where('is_active', 1);
+        // somme du stock calculée par MySQL (pas de chargement des lignes de stock), marque et TVA en 1 requête chacune
+        $q = Item::with(['brand', 'tvaGroup'])->withSum('stocks', 'quantity')->where('is_active', 1);
+        $term = '';
+        $normQ = '';
 
         if ($request->has('codes')) {
             $q->whereIn('code', array_slice((array) $request->input('codes'), 0, 300));
@@ -103,15 +106,36 @@ class PurchaseDocumentController extends Controller
             if (mb_strlen($term) < 2) {
                 return response()->json([]);
             }
+            // Même logique que la recherche des ventes : conditions INDEXÉES (début de mot, jamais « %terme% »),
+            // référence normalisée (« 111 02 » = « 111-02 ») et références d'appel.
             $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
-            $q->where(function ($w) use ($like, $term) {
-                $w->where('code', 'like', $like . '%')
-                  ->orWhere('name', 'like', '%' . $like . '%')
-                  ->orWhere('barcode', $term);
-            })->orderByRaw('CASE WHEN code LIKE ? THEN 0 ELSE 1 END', [$like . '%'])->orderBy('code');
+            $normQ = \App\Services\RefNormalizer::ready() ? \App\Services\RefNormalizer::norm($term) : '';
+            $short = mb_strlen($term) < 4;
+            $q->where(function ($w) use ($like, $term, $normQ, $short) {
+                $w->where('code', 'like', $like . '%')->orWhere('barcode', $term);
+                if (!$short) $w->orWhere('name', 'like', $like . '%');
+                if (mb_strlen($normQ) >= 2) $w->orWhere('code_norm', 'like', str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $normQ) . '%');
+                \App\Services\RefNormalizer::appel($w, 'ref_appel_norm', $normQ, !$short);   // 1 à 3 caractères : référence d'appel exacte seulement
+            })->orderBy('code');
         }
 
-        $items = $q->limit(40)->get()->map(function (Item $item) use ($supplier) {
+        $rows = $q->limit($term === '' ? 300 : 60)->get();
+        if ($term !== '') {
+            // pertinence : code exact > référence normalisée / d'appel exacte > début de code > le reste (ordre du code conservé)
+            $lt = mb_strtolower($term);
+            $rank = function (Item $i) use ($lt, $normQ) {
+                if (mb_strtolower((string) $i->code) === $lt) return 0;
+                if ($normQ !== '' && (strtoupper((string) $i->code_norm) === $normQ || ($i->ref_appel_norm !== null && strtoupper((string) $i->ref_appel_norm) === $normQ))) return 1;
+                if (strpos(mb_strtolower((string) $i->code), $lt) === 0) return 2;
+                return 3;
+            };
+            $keyed = [];
+            foreach ($rows as $n => $i) $keyed[] = [$rank($i), $n, $i];
+            usort($keyed, function ($a, $b) { return $a[0] === $b[0] ? $a[1] - $b[1] : $a[0] - $b[0]; });
+            $rows = array_map(function ($k) { return $k[2]; }, array_slice($keyed, 0, 40));
+        }
+
+        $items = collect($rows)->map(function (Item $item) use ($supplier) {
             return $this->mapItem($item, $supplier);
         })->values();
 
@@ -128,7 +152,8 @@ class PurchaseDocumentController extends Controller
             'name'           => $item->name,
             'brand'          => $item->brand->name ?? null,
             'location'       => $item->location,
-            'stock_quantity' => (float) $item->stocks->sum('quantity'),
+            'stock_quantity' => (float) ($item->stocks_sum_quantity ?? 0),
+            'ref_appel'      => \App\Services\RefNormalizer::hasAppelCol() ? $item->ref_appel : null,
             'cost_price'     => (float) $cost,
             'remise_achat'   => (float) $remise,
             'own_supplier'   => $mine,            // false => le prix vient d'un autre fournisseur
