@@ -101,7 +101,7 @@ return [
         'edit_article'   => ['items.update', 'articles.import', 'articles.import.preview'],
         'delete_article' => ['items.destroy'],
         // Tiers
-        'edit_client'     => ['customer.update', 'customer.vehicle.store'],
+        'edit_client'     => ['customer.update', 'customer.vehicle.store', 'customers.import', 'customers.import.preview'],
         'delete_client'   => ['customer.destroy', 'customer.vehicle.destroy'],
         'edit_supplier'   => ['supplier.update'],
         'delete_supplier' => ['supplier.destroy'],
