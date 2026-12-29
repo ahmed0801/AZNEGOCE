@@ -667,6 +667,11 @@
                                         <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
                                         <div class="azv-menu azv-menu-right">
                                             @if($isProg)<a href="{{ route('delivery_notes.edit', $deliveryNote->id) }}"><i class="fas fa-edit"></i> Modifier le BL</a>@endif
+
+                                            @if($isShip && !$isInv && !$nbRet && (auth()->user() && auth()->user()->hasPermission('correct_bl')))
+    <a href="#" onclick="return azBlCorrect({{ $deliveryNote->id }});"><i class="fas fa-pen"></i> Corriger quantités / prix</a>
+@endif
+
                                             @if(!$isCancel && $deliveryNote->status_livraison === 'non_livré')
                                                 <a href="#" data-azv-post="{{ route('delivery_notes.ship', $deliveryNote->id) }}" data-method="POST" data-icon="fa-check-double" data-tone="green" data-title="Confirmer la livraison ?" data-who="{{ $who }}" data-text="Le bon de livraison sera marqué « Livré »." data-btn="Confirmer la livraison"><i class="fas fa-check-double"></i> Confirmer la livraison</a>
                                             @endif
@@ -1804,5 +1809,7 @@ document.addEventListener('change', function(e) {
 
     <script>window.AZV_CFG = {csrf: {!! json_encode(csrf_token()) !!}};</script>
     @include('partials.azv_ui')
+
+    @include('partials.bl_correction')
 </body>
 </html>

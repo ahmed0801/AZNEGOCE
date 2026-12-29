@@ -651,6 +651,11 @@ Route::post('/delivery-notes/{id}/mark-uninvoiced', [SalesInvoicesController::cl
     ->name('delivery_notes.mark_uninvoiced');
 
 
+    Route::get('/delivery_notes/{id}/correction', [\App\Http\Controllers\DeliveryNoteCorrectionController::class, 'show'])->name('delivery_notes.correct.show');
+Route::post('/delivery_notes/{id}/correction', [\App\Http\Controllers\DeliveryNoteCorrectionController::class, 'save'])->name('delivery_notes.correct.save');
+
+
+
 // Payments reglement
 Route::get('/paymentlist', [PaymentController::class, 'index'])->name('payments.index');
 Route::get('/paymentlist/export/pdf', [PaymentController::class, 'exportPdf'])->name('payments.export_pdf');
@@ -714,7 +719,7 @@ Route::get('/customers/export', [CustomerController::class, 'export'])->name('cu
     Route::get('/customers/import/template', [\App\Http\Controllers\CustomerImportController::class, 'template'])->name('customers.import.template');
     Route::post('/customers/import/preview', [\App\Http\Controllers\CustomerImportController::class, 'preview'])->middleware('throttle:30,1')->name('customers.import.preview');
     Route::post('/customers/import',         [\App\Http\Controllers\CustomerImportController::class, 'import'])->middleware('throttle:10,1')->name('customers.import');
-    
+
 
 Route::get('/suppliers/export', [SupplierController::class, 'export'])->name('suppliers.export');
 
