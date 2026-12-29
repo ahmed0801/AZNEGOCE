@@ -724,7 +724,7 @@
   var CSRF = {!! json_encode(csrf_token()) !!}, $ = function (id) { return document.getElementById(id); }, rows = [], allBrands = [];
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
   function toast(msg, ok) { var t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99999;padding:10px 16px;border-radius:12px;color:#fff;font-weight:700;font-size:.88rem;box-shadow:0 8px 24px rgba(0,0,0,.25);background:' + (ok === false ? '#E5484D' : '#12A56B'); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2200); }
-  function call(url, opt) { opt = opt || {}; opt.credentials = 'same-origin'; opt.headers = Object.assign({'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, opt.headers || {}); return fetch(url, opt).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  function call(url, opt) { opt = opt || {}; opt.credentials = 'same-origin'; opt.headers = Object.assign({'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, opt.headers || {}); return fetch(url, opt).then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { var m = j && (j.message || (j.errors && j.errors[Object.keys(j.errors)[0]] && j.errors[Object.keys(j.errors)[0]][0])); throw new Error(m || ('HTTP ' + r.status)); }); return r.json(); }); }
   function post(url, body) { return call(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})}); }
   function ini(n) { return esc((n || '?').trim().charAt(0).toUpperCase()); }
   var openSp = {};
@@ -885,7 +885,7 @@
         if (mode === 'custom' && !(parseInt($tn.value, 10) > 0)) { toast('Indiquez le nombre d\'articles du top', false); return; }
         var ok = $('bscOk'); ok.disabled = true; ok.textContent = 'Enregistrement…';
         call(U.base + '/' + row.id + '/raccourcis' + (scId ? '/' + scId : ''), {method: 'POST', body: fd}).then(function () { close(); openSp[row.id] = true; toast('Raccourci enregistré'); return load(); })
-          .catch(function () { ok.disabled = false; ok.textContent = 'Enregistrer'; toast('Enregistrement impossible', false); });
+          .catch(function (err) { ok.disabled = false; ok.textContent = 'Enregistrer'; toast(err && err.message && err.message.indexOf('HTTP ') !== 0 ? err.message : 'Enregistrement impossible (erreur serveur : voir storage/logs/laravel.log)', false); });
       });
     }
   }

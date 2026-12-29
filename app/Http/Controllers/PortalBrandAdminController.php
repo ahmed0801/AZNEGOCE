@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\File;
 class PortalBrandAdminController extends Controller
 {
     const DIR = 'uploads/b2b/brands';
-    const IMG_DIR = 'uploads/b2b/shortcuts';
+    const IMG_DIR = 'uploads/b2b/brands';   // même dossier que les logos (déjà inscriptible) ; fichiers préfixés sc_
 
     public function index()
     {
@@ -168,11 +168,16 @@ class PortalBrandAdminController extends Controller
             $mode = in_array($mode, ['logo', 'image', 'none'], true) ? $mode : 'logo';
             $imgPath = $oldRow ? $oldRow->image_path : null;
             if ($request->hasFile('image')) {
-                $file = $request->file('image');
-                $dir = public_path(self::IMG_DIR);
-                if (!File::isDirectory($dir)) File::makeDirectory($dir, 0775, true);
-                $name = 'sc_' . (int) $feat->brand_id . '_' . time() . '_' . substr(md5(uniqid('', true)), 0, 6) . '.' . strtolower($file->getClientOriginalExtension());
-                $file->move($dir, $name);
+                try {
+                    $file = $request->file('image');
+                    $dir = public_path(self::IMG_DIR);
+                    if (!File::isDirectory($dir)) File::makeDirectory($dir, 0775, true);
+                    $name = 'sc_' . (int) $feat->brand_id . '_' . time() . '_' . substr(md5(uniqid('', true)), 0, 6) . '.' . strtolower($file->getClientOriginalExtension());
+                    $file->move($dir, $name);
+                } catch (\Throwable $e) {
+                    \Log::error('Raccourci : envoi image impossible : ' . $e->getMessage());
+                    return response()->json(['ok' => false, 'message' => "Image non enregistrée : le dossier public/" . self::IMG_DIR . " n'est pas inscriptible par le serveur web."], 422);
+                }
                 $this->dropImage($imgPath);
                 $imgPath = self::IMG_DIR . '/' . $name;
                 $mode = 'image';
@@ -182,13 +187,18 @@ class PortalBrandAdminController extends Controller
             if ($mode === 'image' && !$imgPath) $mode = 'logo';   // « image du raccourci » sans image : logo de la marque
             $data['image_path'] = $imgPath; $data['image_mode'] = $mode;
         }
-        if ($sid) {
-            $row = $oldRow;
-            abort_unless($row, 404);
-            DB::table('portal_brand_shortcuts')->where('id', $sid)->update($data);
-        } else {
-            $data += ['brand_id' => (int) $feat->brand_id, 'position' => (int) DB::table('portal_brand_shortcuts')->where('brand_id', $feat->brand_id)->max('position') + 1, 'created_at' => now()];
-            DB::table('portal_brand_shortcuts')->insert($data);
+        try {
+            if ($sid) {
+                $row = $oldRow;
+                abort_unless($row, 404);
+                DB::table('portal_brand_shortcuts')->where('id', $sid)->update($data);
+            } else {
+                $data += ['brand_id' => (int) $feat->brand_id, 'position' => (int) DB::table('portal_brand_shortcuts')->where('brand_id', $feat->brand_id)->max('position') + 1, 'created_at' => now()];
+                DB::table('portal_brand_shortcuts')->insert($data);
+            }
+        } catch (\Illuminate\Database\QueryException $e) {
+            \Log::error('Raccourci : enregistrement impossible : ' . $e->getMessage());
+            return response()->json(['ok' => false, 'message' => 'Enregistrement impossible : ' . mb_substr($e->getMessage(), 0, 220)], 422);
         }
         $this->forget();
         return response()->json(['ok' => true]);
@@ -228,7 +238,7 @@ class PortalBrandAdminController extends Controller
 
     private function dropImage($path)
     {
-        if ($path && strpos($path, self::IMG_DIR . '/') === 0 && File::exists(public_path($path))) @File::delete(public_path($path));
+        if ($path && strpos($path, self::IMG_DIR . '/sc_') === 0 && File::exists(public_path($path))) @File::delete(public_path($path));
     }
 
     private function dropLogo($path)
