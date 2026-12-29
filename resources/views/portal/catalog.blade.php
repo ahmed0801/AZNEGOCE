@@ -674,7 +674,7 @@
       e.preventDefault(); toggle(false);
       var qi = document.getElementById('q'); if (qi) qi.value = '';
       var g = function (k) { return sc.getAttribute('data-' + k) || ''; };
-      var p = {brand: [sc ? g('b') : t.getAttribute('data-brandgo')], q: '', category: [], sub: [], ref: '', refm: 'starts', desc: '', descm: 'contains', top: 0, stock: false, fav: false, all: false};
+      var p = {brand: sc ? (g('b').split(',').filter(function (x) { return /^[0-9]+$/.test(x); })) : [t.getAttribute('data-brandgo')], q: '', category: [], sub: [], ref: '', refm: 'starts', desc: '', descm: 'contains', top: 0, stock: false, fav: false, all: false};
       if (sc) {
         if (g('cat')) { p.category = [g('cat')]; if (g('sub')) p.sub = [g('sub')]; }
         p.ref = g('ref'); p.refm = g('refm') === 'contains' ? 'contains' : 'starts';

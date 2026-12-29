@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\File;
 class PortalBrandAdminController extends Controller
 {
     const DIR = 'uploads/b2b/brands';
+    const IMG_DIR = 'uploads/b2b/shortcuts';
 
     public function index()
     {
@@ -22,6 +23,7 @@ class PortalBrandAdminController extends Controller
         Cache::forget('portal_featured_brands_v1');
         Cache::forget('portal_featured_brands_v2');
         Cache::forget('portal_featured_brands_v3');
+        Cache::forget('portal_featured_brands_v4');
     }
 
     private function rows()
@@ -30,9 +32,14 @@ class PortalBrandAdminController extends Controller
         $cat = DB::table('item_categories')->pluck('name', 'id')->all();
         $sub = []; try { $sub = DB::table('item_subcategories')->pluck('name', 'id')->all(); } catch (\Throwable $e) { }
         $sc = [];
+        $bn = DB::table('brands')->pluck('name', 'id')->all();
+        $hasX = \Illuminate\Support\Facades\Schema::hasColumn('portal_brand_shortcuts', 'extra_brand_ids');
         foreach (DB::table('portal_brand_shortcuts')->orderBy('position')->orderBy('id')->get() as $r) {
+            $extra = $hasX ? $this->idList($r->extra_brand_ids) : [];
             $sc[$r->brand_id][] = [
                 'id' => (int) $r->id, 'title' => (string) $r->title, 'active' => (bool) $r->active,
+                'extra' => array_map(function ($i) use ($bn) { return ['id' => (int) $i, 'name' => $bn[$i] ?? ('#' . $i)]; }, $extra),
+                'image' => ($hasX && $r->image_path) ? asset($r->image_path) : null, 'image_mode' => $hasX && in_array($r->image_mode, ['image', 'none'], true) ? $r->image_mode : 'logo',
                 'category' => $r->category_id !== null ? (string) $r->category_id : '', 'category_name' => $r->category_id !== null ? ($cat[$r->category_id] ?? '') : '',
                 'sub' => $r->subcategory_id !== null ? (string) $r->subcategory_id : '', 'sub_name' => $r->subcategory_id !== null ? ($sub[$r->subcategory_id] ?? '') : '',
                 'ref' => (string) $r->ref_q, 'refm' => $r->ref_mode === 'contains' ? 'contains' : 'starts',
@@ -47,19 +54,30 @@ class PortalBrandAdminController extends Controller
         })->all();
     }
 
+    /** « 12, 45,x » -> ['12','45'] (identifiants numériques uniques). */
+    private function idList($v)
+    {
+        $o = [];
+        foreach (explode(',', (string) $v) as $x) { $x = trim($x); if ($x !== '' && ctype_digit($x) && !in_array($x, $o, true)) $o[] = $x; }
+        return $o;
+    }
+
     public function data()
     {
         $used = DB::table('portal_featured_brands')->pluck('brand_id')->all();
         $n = DB::table('items')->where('is_active', 1)->whereNotNull('brand_id')->selectRaw('brand_id, COUNT(*) as n')->groupBy('brand_id')->pluck('n', 'brand_id')->all();
         $avail = DB::table('brands')->orderBy('name')->get(['id', 'name'])->filter(function ($b) use ($used) { return !in_array($b->id, $used); })
             ->map(function ($b) use ($n) { return ['id' => (int) $b->id, 'name' => $b->name, 'items' => (int) ($n[$b->id] ?? 0)]; })->values()->all();
-        return response()->json(['rows' => $this->rows(), 'available' => $avail]);
+        $all = DB::table('brands')->orderBy('name')->get(['id', 'name'])->filter(function ($b) use ($n) { return !empty($n[$b->id]); })
+            ->map(function ($b) use ($n) { return ['id' => (int) $b->id, 'name' => $b->name, 'items' => (int) $n[$b->id]]; })->values()->all();
+        return response()->json(['rows' => $this->rows(), 'available' => $avail, 'all_brands' => $all]);
     }
 
     /** Familles / sous-familles des articles actifs de la marque (pour régler le raccourci). */
-    public function families($brandId)
+    public function families(Request $request, $brandId)
     {
-        return response()->json(['families' => (new \App\Services\PortalCatalogService())->brandFamilies((int) $brandId)]);
+        $ids = array_merge([(string) (int) $brandId], $this->idList($request->query('brands')));
+        return response()->json(['families' => (new \App\Services\PortalCatalogService())->brandFamiliesMulti(array_slice($ids, 0, 13))]);
     }
 
     public function add(Request $request)
@@ -121,6 +139,8 @@ class PortalBrandAdminController extends Controller
             'ref_q' => 'nullable|string|max:60', 'ref_mode' => 'nullable|in:starts,contains',
             'desc_q' => 'nullable|string|max:120', 'desc_mode' => 'nullable|in:starts,contains',
             'top_n' => 'nullable|integer|min:0|max:200', 'active' => 'nullable|boolean',
+            'extra_brands' => 'nullable|string|max:200', 'image_mode' => 'nullable|in:logo,image,none',
+            'image' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:1536',
         ]);
         $feat = DB::table('portal_featured_brands')->where('id', $id)->first();
         abort_unless($feat, 404);
@@ -136,8 +156,34 @@ class PortalBrandAdminController extends Controller
             'active' => $request->has('active') ? ($request->boolean('active') ? 1 : 0) : 1,
             'updated_at' => now(),
         ];
+        // plusieurs marques / image du raccourci (colonnes ajoutées par la migration 2026_12_30_140000 ; ignorées tant qu'elle n'est pas passée)
+        $hasX = \Illuminate\Support\Facades\Schema::hasColumn('portal_brand_shortcuts', 'extra_brand_ids');
+        $oldRow = null;
+        if ($sid) $oldRow = DB::table('portal_brand_shortcuts')->where('id', $sid)->where('brand_id', $feat->brand_id)->first();
+        if ($hasX) {
+            $extra = array_values(array_filter($this->idList($request->input('extra_brands')), function ($i) use ($feat) { return (int) $i !== (int) $feat->brand_id; }));
+            $extra = array_slice(DB::table('brands')->whereIn('id', $extra)->pluck('id')->map(function ($i) { return (string) $i; })->all(), 0, 12);
+            $data['extra_brand_ids'] = $extra ? implode(',', $extra) : null;
+            $mode = $request->input('image_mode', $oldRow ? ($oldRow->image_mode ?: 'logo') : 'logo');
+            $mode = in_array($mode, ['logo', 'image', 'none'], true) ? $mode : 'logo';
+            $imgPath = $oldRow ? $oldRow->image_path : null;
+            if ($request->hasFile('image')) {
+                $file = $request->file('image');
+                $dir = public_path(self::IMG_DIR);
+                if (!File::isDirectory($dir)) File::makeDirectory($dir, 0775, true);
+                $name = 'sc_' . (int) $feat->brand_id . '_' . time() . '_' . substr(md5(uniqid('', true)), 0, 6) . '.' . strtolower($file->getClientOriginalExtension());
+                $file->move($dir, $name);
+                $this->dropImage($imgPath);
+                $imgPath = self::IMG_DIR . '/' . $name;
+                $mode = 'image';
+            } elseif ($request->boolean('remove_image')) {
+                $this->dropImage($imgPath); $imgPath = null;
+            }
+            if ($mode === 'image' && !$imgPath) $mode = 'logo';   // « image du raccourci » sans image : logo de la marque
+            $data['image_path'] = $imgPath; $data['image_mode'] = $mode;
+        }
         if ($sid) {
-            $row = DB::table('portal_brand_shortcuts')->where('id', $sid)->where('brand_id', $feat->brand_id)->first();
+            $row = $oldRow;
             abort_unless($row, 404);
             DB::table('portal_brand_shortcuts')->where('id', $sid)->update($data);
         } else {
@@ -157,6 +203,8 @@ class PortalBrandAdminController extends Controller
 
     public function shortcutDestroy($sid)
     {
+        $old = DB::table('portal_brand_shortcuts')->where('id', $sid)->first();
+        if ($old && isset($old->image_path)) $this->dropImage($old->image_path);
         DB::table('portal_brand_shortcuts')->where('id', $sid)->delete();
         $this->forget();
         return response()->json(['ok' => true]);
@@ -173,9 +221,14 @@ class PortalBrandAdminController extends Controller
     public function destroy($id)
     {
         $row = DB::table('portal_featured_brands')->where('id', $id)->first();
-        if ($row) { $this->dropLogo($row->logo_path); DB::table('portal_brand_shortcuts')->where('brand_id', $row->brand_id)->delete(); DB::table('portal_featured_brands')->where('id', $id)->delete(); }
+        if ($row) { $this->dropLogo($row->logo_path); foreach (DB::table('portal_brand_shortcuts')->where('brand_id', $row->brand_id)->get() as $o) { if (isset($o->image_path)) $this->dropImage($o->image_path); } DB::table('portal_brand_shortcuts')->where('brand_id', $row->brand_id)->delete(); DB::table('portal_featured_brands')->where('id', $id)->delete(); }
         $this->forget();
         return response()->json(['ok' => true]);
+    }
+
+    private function dropImage($path)
+    {
+        if ($path && strpos($path, self::IMG_DIR . '/') === 0 && File::exists(public_path($path))) @File::delete(public_path($path));
     }
 
     private function dropLogo($path)

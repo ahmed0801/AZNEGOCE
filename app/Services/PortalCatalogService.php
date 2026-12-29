@@ -657,15 +657,17 @@ class PortalCatalogService
      */
     public function featuredBrands()
     {
-        return Cache::remember('portal_featured_brands_v3', 600, function () {
+        return Cache::remember('portal_featured_brands_v4', 600, function () {
             try {
-                if (!Schema::hasTable('portal_featured_brands')) return [];
+                if (!PortalSchema::hasTable('portal_featured_brands')) return [];
                 $n = [];
                 foreach ($this->filterOptions()['brands'] as $b) { $n[(string) $b['id']] = (int) $b['n']; }
+                $bname = DB::table('brands')->pluck('name', 'id')->all();
 
                 // raccourcis créés dans l'ERP (Marques vedettes) : filtres préréglés, le client n'a qu'à cliquer
                 $sc = [];
-                if (Schema::hasTable('portal_brand_shortcuts')) {
+                if (PortalSchema::hasTable('portal_brand_shortcuts')) {
+                    $hasX = PortalSchema::hasColumn('portal_brand_shortcuts', 'extra_brand_ids');
                     $cat = DB::table('item_categories')->pluck('name', 'id')->all();
                     $sub = []; try { $sub = DB::table('item_subcategories')->pluck('name', 'id')->all(); } catch (\Throwable $e) { }
                     foreach (DB::table('portal_brand_shortcuts')->where('active', 1)->orderBy('position')->orderBy('id')->get() as $r) {
@@ -675,8 +677,19 @@ class PortalCatalogService
                         if (trim((string) $r->ref_q) !== '') $lab[] = 'réf. ' . ($r->ref_mode === 'contains' ? '…' . $r->ref_q . '…' : $r->ref_q . '…');
                         if (trim((string) $r->desc_q) !== '') $lab[] = '« ' . $r->desc_q . ' »';
                         if ((int) $r->top_n > 0) $lab[] = 'Top ' . (int) $r->top_n;
+                        // marques du raccourci : la marque d'ancrage + les marques ajoutées
+                        $ids = [(string) $r->brand_id];
+                        if ($hasX && trim((string) ($r->extra_brand_ids ?? '')) !== '') {
+                            foreach (explode(',', (string) $r->extra_brand_ids) as $x) { $x = trim($x); if ($x !== '' && ctype_digit($x) && !in_array($x, $ids, true)) $ids[] = $x; }
+                        }
+                        $has = 0; foreach ($ids as $i) $has += (int) ($n[$i] ?? 0);
+                        if ($has <= 0) continue;                                          // aucune marque du raccourci n'a d'article actif
+                        $mode = ($hasX && in_array($r->image_mode ?? 'logo', ['image', 'none'], true)) ? $r->image_mode : 'logo';
+                        $img = ($mode === 'image' && !empty($r->image_path) && @is_file(public_path($r->image_path))) ? $r->image_path : null;
+                        if ($mode === 'image' && !$img) $mode = 'logo';                   // image absente : on retombe sur le logo
                         $sc[(string) $r->brand_id][] = [
                             'id' => (string) $r->id, 'title' => trim((string) $r->title), 'label' => implode(' · ', $lab),
+                            'brands' => implode(',', $ids), 'multi' => count($ids) > 1, 'img' => $img, 'imode' => $mode,
                             'cat' => $r->category_id !== null ? (string) $r->category_id : '', 'sub' => $r->subcategory_id !== null ? (string) $r->subcategory_id : '',
                             'ref' => (string) $r->ref_q, 'refm' => $r->ref_mode === 'contains' ? 'contains' : 'starts',
                             'desc' => (string) $r->desc_q, 'descm' => $r->desc_mode === 'starts' ? 'starts' : 'contains', 'top' => (int) $r->top_n,
@@ -688,14 +701,37 @@ class PortalCatalogService
                 $rows = DB::table('portal_featured_brands as f')->join('brands as b', 'b.id', '=', 'f.brand_id')->where('f.active', 1)
                     ->orderBy('f.position')->orderBy('b.name')->get(['b.id', 'b.name', 'f.logo_path']);
                 foreach ($rows as $r) {
-                    if (empty($n[(string) $r->id])) continue;
                     $list = [];
                     foreach (($sc[(string) $r->id] ?? []) as $x) { if ($x['title'] === '') $x['title'] = $r->name; $list[] = $x; }
-                    $out[] = ['id' => (string) $r->id, 'name' => $r->name, 'logo' => $r->logo_path, 'n' => $n[(string) $r->id], 'shortcuts' => $list];
+                    if (empty($n[(string) $r->id]) && !$list) continue;                  // marque sans article et sans raccourci utile
+                    $out[] = ['id' => (string) $r->id, 'name' => $r->name, 'logo' => $r->logo_path, 'n' => (int) ($n[(string) $r->id] ?? 0), 'shortcuts' => $list];
                 }
                 return $out;
             } catch (\Throwable $e) { return []; }
         });
+    }
+
+    /** Familles / sous-familles de PLUSIEURS marques réunies (réglage d'un raccourci multi-marques) : mêmes compteurs additionnés. */
+    public function brandFamiliesMulti(array $brandIds)
+    {
+        $brandIds = array_values(array_unique(array_filter(array_map('intval', $brandIds))));
+        if (count($brandIds) <= 1) return $this->brandFamilies($brandIds ? $brandIds[0] : 0);
+        $merged = [];
+        foreach ($brandIds as $bid) {
+            foreach ($this->brandFamilies($bid) as $c) {
+                if (!isset($merged[$c['id']])) $merged[$c['id']] = ['id' => $c['id'], 'name' => $c['name'], 'n' => 0, 'subs' => []];
+                $merged[$c['id']]['n'] += $c['n'];
+                foreach ($c['subs'] as $sb) {
+                    if (!isset($merged[$c['id']]['subs'][$sb['id']])) $merged[$c['id']]['subs'][$sb['id']] = ['id' => $sb['id'], 'name' => $sb['name'], 'n' => 0];
+                    $merged[$c['id']]['subs'][$sb['id']]['n'] += $sb['n'];
+                }
+            }
+        }
+        foreach ($merged as &$m) { $m['subs'] = array_values($m['subs']); usort($m['subs'], function ($a, $b) { return strcasecmp($a['name'], $b['name']); }); }
+        unset($m);
+        $out = array_values($merged);
+        usort($out, function ($a, $b) { return strcasecmp($a['name'], $b['name']); });
+        return $out;
     }
 
     /** Familles / sous-familles des articles actifs d'une marque, avec compteurs : [['id','name','n','subs'=>[['id','name','n']]]]. Cache 10 min. */

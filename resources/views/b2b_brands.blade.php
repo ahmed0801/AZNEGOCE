@@ -625,6 +625,18 @@
 .bsc-t button{border:1.5px solid #D6DEEC;background:#fff;border-radius:99px;padding:6px 14px;font-weight:700;font-size:.84rem;cursor:pointer;color:#1E2D4A}
 .bsc-t button.on{background:#2563EB;border-color:#2563EB;color:#fff}.bsc-t input{width:100px;border-radius:99px;text-align:center}
 .bsc-hint{font-size:.76rem;color:#6B7A99}
+.bsc-br{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bsc-bc{display:inline-flex;align-items:center;gap:6px;background:#EAF1FF;color:#1D4ED8;border-radius:99px;padding:4px 6px 4px 12px;font-weight:700;font-size:.8rem}
+.bsc-bc.main{background:#1E2D4A;color:#fff;padding-right:12px}
+.bsc-bc button{border:0;background:rgba(29,78,216,.15);color:#1D4ED8;width:18px;height:18px;border-radius:50%;line-height:16px;font-size:.9rem;cursor:pointer;padding:0}
+.bsc-im{display:flex;flex-direction:column;gap:8px}
+.bsc-imo{display:flex;gap:8px;flex-wrap:wrap}
+.bsc-imo label{display:flex;align-items:center;gap:6px;border:1.5px solid #D6DEEC;border-radius:12px;padding:6px 12px;font-weight:700;font-size:.82rem;color:#1E2D4A;cursor:pointer;margin:0}
+.bsc-imo input:checked+span{color:#1D4ED8}
+.bsc-imp{display:flex;align-items:center;gap:12px}
+.bsc-imp .pv{width:74px;height:56px;border:1px dashed #CBD5E6;border-radius:10px;display:grid;place-items:center;background:#F8FAFF;overflow:hidden}
+.bsc-imp .pv img{max-width:92%;max-height:92%;object-fit:contain}
+.bm-sl .th{width:34px;height:26px;border:1px solid #E1E9F7;border-radius:6px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:0 0 auto}.bm-sl .th img{max-width:90%;max-height:90%;object-fit:contain}
 .bsc-f2{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 20px 18px;border-top:1px solid #E6EBF3}
 @media(max-width:560px){.bsc-2,.bsc-m{grid-template-columns:1fr}}
 </style>
@@ -709,7 +721,7 @@
 <script>
 (function () {
   var U = { data: {!! json_encode(route('b2b.brands.data')) !!}, add: {!! json_encode(route('b2b.brands.add')) !!}, auto: {!! json_encode(route('b2b.brands.auto')) !!}, order: {!! json_encode(route('b2b.brands.order')) !!}, base: {!! json_encode(url('/b2b/marques')) !!} };
-  var CSRF = {!! json_encode(csrf_token()) !!}, $ = function (id) { return document.getElementById(id); }, rows = [];
+  var CSRF = {!! json_encode(csrf_token()) !!}, $ = function (id) { return document.getElementById(id); }, rows = [], allBrands = [];
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
   function toast(msg, ok) { var t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99999;padding:10px 16px;border-radius:12px;color:#fff;font-weight:700;font-size:.88rem;box-shadow:0 8px 24px rgba(0,0,0,.25);background:' + (ok === false ? '#E5484D' : '#12A56B'); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2200); }
   function call(url, opt) { opt = opt || {}; opt.credentials = 'same-origin'; opt.headers = Object.assign({'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, opt.headers || {}); return fetch(url, opt).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
@@ -718,6 +730,7 @@
   var openSp = {};
   function scText(x) {
     var a = [];
+    if (x.extra && x.extra.length) a.push('marques : ' + [x.brandName].concat(x.extra.map(function (e) { return e.name; })).join(' + '));
     if (x.sub_name) a.push((x.category_name ? x.category_name + ' › ' : '') + x.sub_name); else if (x.category_name) a.push(x.category_name);
     if (x.ref) a.push('réf. ' + (x.refm === 'contains' ? 'contient ' : 'commence par ') + x.ref);
     if (x.desc) a.push('désignation ' + (x.descm === 'starts' ? 'commence par ' : 'contient ') + x.desc);
@@ -726,7 +739,8 @@
   }
   function spPanel(r) {
     var l = r.shortcuts.map(function (x) {
-      return '<div class="bm-sl' + (x.active ? '' : ' off') + '"><div class="grow"><b>' + esc(x.title || r.name) + '</b><small>' + esc(scText(x)) + '</small></div>' +
+      x.brandName = r.name;
+      return '<div class="bm-sl' + (x.active ? '' : ' off') + '">' + (x.image_mode === 'image' && x.image ? '<span class="th"><img src="' + esc(x.image) + '" alt=""></span>' : '') + '<div class="grow"><b>' + esc(x.title || r.name) + '</b><small>' + esc(scText(x)) + '</small></div>' +
         '<div class="form-check form-switch m-0" title="Afficher dans le portail"><input class="form-check-input" type="checkbox" data-sact="' + x.id + '"' + (x.active ? ' checked' : '') + '></div>' +
         '<button class="btn btn-outline-secondary" type="button" data-sedit="' + r.id + ':' + x.id + '"><i class="fas fa-pen"></i></button>' +
         '<button class="btn btn-outline-danger" type="button" data-sdel="' + x.id + '"><i class="fas fa-trash"></i></button></div>';
@@ -745,16 +759,19 @@
         (r.logo ? '<button class="btn btn-outline-secondary" data-rl="' + r.id + '" type="button" title="Retirer le logo"><i class="fas fa-image"></i></button>' : '') +
         '<button class="btn btn-outline-danger" data-del="' + r.id + '" type="button" title="Retirer cette marque"><i class="fas fa-trash"></i></button></div>' + (openSp[r.id] ? spPanel(r) : '') + '</div>';
     }).join('') : '<div class="bm-empty">Aucune marque pour l\'instant. Ajoutez-en une, ou utilisez le bouton ci-dessous pour partir des marques les plus fournies.</div>';
-    var live = rows.filter(function (r) { return r.active && r.items > 0; });
+    var live = rows.filter(function (r) { return r.active && (r.items > 0 || r.shortcuts.some(function (x) { return x.active; })); });
     $('bmPv').innerHTML = live.length ? live.map(function (r) {
       var lg = r.logo ? '<img src="' + esc(r.logo) + '" alt="">' : '<i>' + ini(r.name) + '</i>', act = r.shortcuts.filter(function (x) { return x.active; });
       if (!act.length) return '<div class="bm-t">' + lg + '<b>' + esc(r.name) + '</b></div>';
-      return act.map(function (x) { return '<div class="bm-t">' + lg + '<b>' + esc(x.title || r.name) + '</b></div>'; }).join('');
+      return act.map(function (x) {
+        var t = x.image_mode === 'image' && x.image ? '<img src="' + esc(x.image) + '" alt="">' : (x.image_mode === 'none' ? '<i>' + ini(x.title || r.name) + '</i>' : lg);
+        return '<div class="bm-t">' + t + '<b>' + esc(x.title || r.name) + '</b></div>';
+      }).join('');
     }).join('') : '<div class="bm-empty" style="grid-column:1/-1">Rien à afficher.</div>';
   }
   function load() {
     return call(U.data).then(function (j) {
-      rows = j.rows;
+      rows = j.rows; allBrands = j.all_brands || [];
       $('bmSel').innerHTML = '<option value="">Choisir une marque à ajouter…</option>' + j.available.map(function (b) { return '<option value="' + b.id + '">' + esc(b.name) + ' (' + b.items + ')</option>'; }).join('');
       paint();
     }).catch(function () { $('bmList').innerHTML = '<div class="bm-empty" style="color:#B4232A">Chargement impossible. Rechargez la page.</div>'; });
@@ -793,7 +810,10 @@
     function onKey(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', onKey);
     ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); });
-    call(U.base + '/' + row.brand_id + '/familles').then(function (j) { draw(j.families || []); }).catch(function () { close(); toast('Familles indisponibles', false); });
+    var extra = (row.extra || []).map(function (e) { return {id: String(e.id), name: e.name}; });
+    var imgMode = row.image_mode || 'logo', imgFile = null, imgRemove = false, imgUrl = row.image || null;
+    function famUrl() { return U.base + '/' + row.brand_id + '/familles' + (extra.length ? '?brands=' + extra.map(function (e) { return e.id; }).join(',') : ''); }
+    call(famUrl()).then(function (j) { draw(j.families || []); }).catch(function () { close(); toast('Familles indisponibles', false); });
 
     function draw(fam) {
       function o(list, sel, all) { return '<option value="">' + esc(all) + '</option>' + list.map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(sel) ? ' selected' : '') + '>' + esc(x.name) + ' (' + x.n + ')</option>'; }).join(''); }
@@ -802,14 +822,50 @@
         '<form id="bscF" autocomplete="off"><div class="bsc-b">' +
         '<div class="bsc-f"><label for="bscTitle">Titre du raccourci</label><input type="text" id="bscTitle" class="form-control" maxlength="80" placeholder="' + esc(row.name) + '" value="' + esc(row.title) + '"><span class="bsc-hint">Laissez vide pour utiliser le nom de la marque.</span></div>' +
         '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="bscAct"' + (sc.active ? ' checked' : '') + '><label class="form-check-label" for="bscAct" style="font-weight:600">Afficher dans le portail</label></div>' +
+        '<div class="bsc-f"><span>Marques de ce raccourci</span><div class="bsc-br" id="bscBr"></div><span class="bsc-hint">Ajoutez d\'autres marques pour réunir leurs articles dans un seul bouton (ex. « Batteries » = Banner + Reborn).</span></div>' +
         '<div class="bsc-2"><div class="bsc-f"><label for="bscCat">Famille</label><select id="bscCat" class="form-select">' + o(fam, row.category, 'Toutes les familles') + '</select></div>' +
         '<div class="bsc-f"><label for="bscSub">Sous-famille</label><select id="bscSub" class="form-select"></select></div></div>' +
         '<div class="bsc-f"><label>Référence</label><div class="bsc-m"><select id="bscRm" class="form-select"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" id="bscR" class="form-control" maxlength="60" value="' + esc(row.ref) + '" placeholder="ex. 0986"></div></div>' +
         '<div class="bsc-f"><label>Désignation</label><div class="bsc-m"><select id="bscDm" class="form-select"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" id="bscD" class="form-control" maxlength="120" value="' + esc(row.desc) + '" placeholder="ex. plaquettes"></div></div>' +
         '<div class="bsc-f"><span>Top ventes de la marque (par défaut)</span><div class="bsc-t" id="bscT"><button type="button" data-t="0">Aucun</button><button type="button" data-t="10">Top 10</button><button type="button" data-t="20">Top 20</button><button type="button" data-t="custom">Personnalisé</button><input type="number" id="bscTn" class="form-control" min="1" max="200" placeholder="Nombre" value="' + (topMode === 'custom' ? row.top : '') + '"></div><span class="bsc-hint">Les articles les plus vendus de la sélection (quantités livrées, 12 derniers mois).</span></div>' +
+        '<div class="bsc-f bsc-im"><span>Image du bouton</span><div class="bsc-imo" id="bscImo"><label><input type="radio" name="bscIm" value="logo"><span>Logo de la marque</span></label><label><input type="radio" name="bscIm" value="image"><span>Image du raccourci</span></label><label><input type="radio" name="bscIm" value="none"><span>Aucune (initiale)</span></label></div>' +
+        '<div class="bsc-imp" id="bscImp"><div class="pv" id="bscPv"></div><div><input type="file" id="bscFile" accept="image/png,image/jpeg,image/webp"><div class="bsc-hint">PNG, JPG ou WebP, 1,5 Mo max. Fond transparent de préférence.</div></div></div></div>' +
         '</div><div class="bsc-f2"><button type="button" class="btn btn-outline-secondary" id="bscClear">Effacer les filtres</button><button type="button" class="btn btn-light" data-x>Annuler</button><button type="submit" class="btn btn-primary" id="bscOk">Enregistrer</button></div></form></div>';
       var $c = $('bscCat'), $s = $('bscSub'), $tn = $('bscTn'), mode = topMode;
       $('bscRm').value = row.refm; $('bscDm').value = row.descm;
+      function paintBr() {
+        var taken = {}; taken[String(row.brand_id)] = 1; extra.forEach(function (e) { taken[e.id] = 1; });
+        var opts = allBrands.filter(function (b) { return !taken[String(b.id)]; }).map(function (b) { return '<option value="' + b.id + '">' + esc(b.name) + ' (' + b.items + ')</option>'; }).join('');
+        $('bscBr').innerHTML = '<span class="bsc-bc main">' + esc(row.name) + '</span>' + extra.map(function (e) { return '<span class="bsc-bc">' + esc(e.name) + '<button type="button" data-rb="' + esc(e.id) + '" title="Retirer">&times;</button></span>'; }).join('') +
+          (extra.length < 12 ? '<select id="bscAddB" class="form-select form-select-sm" style="width:auto;min-width:180px"><option value="">+ Ajouter une marque…</option>' + opts + '</select>' : '');
+      }
+      function reloadFam() {
+        call(famUrl()).then(function (j) {
+          fam = j.families || [];
+          var keep = $c.value; $c.innerHTML = o(fam, keep, 'Toutes les familles');
+          if (keep && !fam.some(function (x) { return x.id === keep; })) $c.value = '';
+          subs($s.value);
+        }).catch(function () { toast('Familles indisponibles', false); });
+      }
+      function paintIm() {
+        [].forEach.call(document.querySelectorAll('input[name=bscIm]'), function (r) { r.checked = r.value === imgMode; });
+        $('bscImp').style.display = imgMode === 'image' ? '' : 'none';
+        var pv = $('bscPv'), src = imgFile ? URL.createObjectURL(imgFile) : (imgRemove ? null : imgUrl);
+        pv.innerHTML = src ? '<img src="' + esc(src) + '" alt="">' : '<span style="font-size:.62rem;color:#8A97B2;font-weight:700;text-align:center">Aucune<br>image</span>';
+      }
+      $('bscBr').addEventListener('click', function (e) { var b = e.target.closest('[data-rb]'); if (!b) return; extra = extra.filter(function (x) { return x.id !== b.getAttribute('data-rb'); }); paintBr(); reloadFam(); });
+      $('bscBr').addEventListener('change', function (e) {
+        if (e.target.id !== 'bscAddB' || !e.target.value) return;
+        var b = allBrands.filter(function (x) { return String(x.id) === e.target.value; })[0];
+        if (b) { extra.push({id: String(b.id), name: b.name}); paintBr(); reloadFam(); }
+      });
+      $('bscImo').addEventListener('change', function (e) { if (e.target.name === 'bscIm') { imgMode = e.target.value; paintIm(); } });
+      $('bscFile').addEventListener('change', function () {
+        var f = this.files[0]; if (!f) return;
+        if (f.size > 1.5 * 1024 * 1024) { toast('Image trop lourde (1,5 Mo max)', false); this.value = ''; return; }
+        imgFile = f; imgRemove = false; imgMode = 'image'; paintIm();
+      });
+      paintBr(); paintIm();
       function subs(sel) { var f = fam.filter(function (x) { return x.id === $c.value; })[0], l = f ? f.subs : []; $s.innerHTML = o(l, sel, l.length ? 'Toutes les sous-familles' : (f ? 'Aucune sous-famille' : 'Choisir une famille')); $s.disabled = !l.length; }
       function top(m) { mode = m; [].forEach.call($('bscT').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-t') === m); }); $tn.style.display = m === 'custom' ? '' : 'none'; }
       if ($c.value !== String(row.category)) $c.value = '';
@@ -824,6 +880,8 @@
         var fd = new FormData();
         fd.append('active', $('bscAct').checked ? 1 : 0); fd.append('title', $('bscTitle').value.trim()); fd.append('category_id', $c.value); fd.append('subcategory_id', $s.value);
         fd.append('ref_q', $('bscR').value.trim()); fd.append('ref_mode', $('bscRm').value); fd.append('desc_q', $('bscD').value.trim()); fd.append('desc_mode', $('bscDm').value); fd.append('top_n', n);
+        fd.append('extra_brands', extra.map(function (x) { return x.id; }).join(',')); fd.append('image_mode', imgMode);
+        if (imgFile) fd.append('image', imgFile); else if (imgRemove) fd.append('remove_image', 1);
         if (mode === 'custom' && !(parseInt($tn.value, 10) > 0)) { toast('Indiquez le nombre d\'articles du top', false); return; }
         var ok = $('bscOk'); ok.disabled = true; ok.textContent = 'Enregistrement…';
         call(U.base + '/' + row.id + '/raccourcis' + (scId ? '/' + scId : ''), {method: 'POST', body: fd}).then(function () { close(); openSp[row.id] = true; toast('Raccourci enregistré'); return load(); })
