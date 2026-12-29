@@ -57,6 +57,7 @@ use App\Http\Controllers\B2bPricingController;
 use App\Http\Controllers\DiscountRuleController;
 use App\Http\Controllers\EquivalentController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\MonthlyInvoicingController;
 use App\Http\Controllers\NegobotController;
 use App\Http\Controllers\Portal\PortalAuthController;
   use App\Http\Controllers\Portal\PortalCatalogController;
@@ -631,6 +632,11 @@ Route::post('/salesinvoices/store_free', [SalesInvoicesController::class, 'store
 Route::get('/salesinvoices/{id}/edit', [SalesInvoicesController::class, 'editInvoice'])->name('salesinvoices.edit');
 Route::put('/salesinvoices/{numdoc}', [SalesInvoicesController::class, 'updateInvoice'])->name('salesinvoices.update');
 Route::put('/salesinvoices/{id}/paid', [SalesInvoicesController::class, 'markAsPaid'])->name('salesinvoices.markAsPaid');
+
+Route::get('/salesinvoices/monthly', [MonthlyInvoicingController::class, 'index'])->name('salesinvoices.monthly');
+   Route::get('/salesinvoices/monthly/preview', [MonthlyInvoicingController::class, 'preview'])->name('salesinvoices.monthly.preview');
+   Route::post('/salesinvoices/monthly/generate', [MonthlyInvoicingController::class, 'generate'])->name('salesinvoices.store_monthly');
+
 Route::get('/salesinvoices/{id}/print', [SalesInvoicesController::class, 'printSingleInvoice'])->name('salesinvoices.print');
 Route::get('/salesinvoices/{id}/printduplicata', [SalesInvoicesController::class, 'printSingleInvoiceduplicata'])->name('salesinvoices.printduplicata');
 Route::get('/salesinvoices/{id}/printsansref', [SalesInvoicesController::class, 'printSingleInvoicesansref'])->name('salesinvoices.printsansref');

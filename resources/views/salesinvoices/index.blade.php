@@ -75,7 +75,12 @@
 .lh-filters .select2-container--default .select2-selection--single{height:38px!important;min-height:38px!important;border-radius:8px!important;display:flex;align-items:center;font-size:.88rem!important;padding:0 .4rem!important}
 .lh-filters .select2-container--default .select2-selection--single .select2-selection__rendered{line-height:36px!important}
 .lh-filters .select2-container--default .select2-selection--single .select2-selection__arrow{height:36px!important}
-    </style>
+        .azv-bl-many{cursor:pointer;font-weight:700;color:#1e40af;background:#eff6ff;border-color:#bfdbfe}
+    .azv-bl-many:hover{background:#dbeafe}
+    .azv-bl-car{font-size:.65rem;transition:transform .15s}.azv-bl-many.azv-open .azv-bl-car{transform:rotate(180deg)}
+    .azv-bl-pop{display:none;flex-basis:100%;flex-wrap:wrap;gap:6px;max-height:112px;overflow:auto;padding:8px 10px;margin-top:2px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px}
+    .azv-bl-pop .azv-bl{font-size:.72rem}
+</style>
 </head>
 <body>
     <div class="wrapper">
@@ -463,7 +468,12 @@
                                                 @elseif(!$isPaid && $due && $due->ne(\Carbon\Carbon::parse($invoice->invoice_date)))<span class="azv-chip azv-outline"><i class="far fa-calendar-times"></i> Échéance {{ $due->format('d/m/Y') }}</span>@endif
                                             @endif
                                             @foreach ($invoice->creditNotes as $credit)<a href="/salesnotes/list" class="azv-chip azv-red" style="text-decoration:none" title="Avoir lié"><i class="fas fa-undo"></i> Avoir {{ $credit->numdoc }}</a>@endforeach
-                                            @foreach($dnList as $dn)<span class="azv-bl"><i class="fas fa-truck-loading"></i> <a class="azv-bl-n" href="{{ route('delivery_notes.print_single', $dn->id) }}" target="_blank" title="Imprimer le BL">{{ $dn->numdoc }}</a></span>@endforeach
+                                            @if($dnList->count() > 3)
+                                                <button type="button" class="azv-bl azv-bl-many" title="{{ $dnList->first()->numdoc }} … {{ $dnList->last()->numdoc }}" onclick="var p=this.nextElementSibling,o=p.style.display==='flex';p.style.display=o?'none':'flex';this.classList.toggle('azv-open',!o)"><i class="fas fa-truck-loading"></i> {{ $dnList->count() }} bons de livraison <i class="fas fa-chevron-down azv-bl-car"></i></button>
+                                                <div class="azv-bl-pop">@foreach($dnList as $dn)<span class="azv-bl"><a class="azv-bl-n" href="{{ route('delivery_notes.print_single', $dn->id) }}" target="_blank" title="Imprimer le BL">{{ $dn->numdoc }}</a></span>@endforeach</div>
+                                            @else
+                                                @foreach($dnList as $dn)<span class="azv-bl"><i class="fas fa-truck-loading"></i> <a class="azv-bl-n" href="{{ route('delivery_notes.print_single', $dn->id) }}" target="_blank" title="Imprimer le BL">{{ $dn->numdoc }}</a></span>@endforeach
+                                            @endif
                                             @if($veh && ($veh->license_plate || $veh->brand_name))<span class="azv-veh" title="Véhicule lié à la facture"><i class="fas fa-car-side"></i> {{ trim($veh->license_plate) }}@if(trim($veh->brand_name . ' ' . $veh->model_name) !== '' && strcasecmp(trim($veh->brand_name . ' ' . $veh->model_name), trim($veh->license_plate)) !== 0) <span class="azv-veh-m">· {{ trim($veh->brand_name . ' ' . $veh->model_name) }}</span> @endif</span> @endif
                                             @if($vendeurDoc)<span class="azv-chip azv-outline"><i class="fas fa-user-tie"></i> {{ $vendeurDoc }}</span>@endif
                                             @if($invoice->type)<span class="azv-chip azv-outline">{{ ucfirst($invoice->type) }}</span>@endif

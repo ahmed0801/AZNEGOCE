@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <title>AZ ERP</title>
+    <title>AZ ERP - Facture groupée</title>
     <meta content="width=device-width, initial-scale=1.0, shrink-to-fit=no" name="viewport" />
     <link rel="icon" href="{{ asset('assets/img/kaiadmin/favicon.ico') }}" type="image/x-icon" />
     <!-- jQuery + Bootstrap JS (v4) -->
@@ -117,6 +117,77 @@
             box-shadow: 0 4px 10px rgba(0, 123, 255, 0.3);
         }
     </style>
+<style>
+.fg{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--bg:#f8fafc;--pri:#1d4ed8;--ok:#15803d;--bad:#b91c1c;--warn:#b45309;color:var(--ink)}
+.fg *{box-sizing:border-box}
+.fg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin:6px 0 18px}
+.fg-back{font-size:.85rem;color:var(--mut);text-decoration:none}
+.fg-back:hover{color:var(--pri)}
+.fg h1{font-size:1.55rem;font-weight:800;margin:.15rem 0 .5rem;letter-spacing:-.01em}
+.fg h2{font-size:1rem;font-weight:700;margin:0}
+.fg-num{color:var(--pri)}
+.fg-chips{display:flex;gap:8px;flex-wrap:wrap}
+.fg-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.82rem;color:#334155}
+.fg-chip b{color:var(--ink)}
+.fg-chip.bl{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
+.fg-chip.ret{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+.fg-chip.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.fg-chip.bad{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.fg-chip.ok{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+.fg-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media(max-width:1100px){.fg-grid{grid-template-columns:1fr}}
+.fg-panel{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04);margin-bottom:16px}
+.fg-ph{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--line)}
+.fg-pb{padding:16px 18px}
+.fg-side{position:sticky;top:78px}
+.fg label.fg-l{display:block;font-size:.76rem;font-weight:700;color:var(--mut);margin:0 0 5px;text-transform:none}
+.fg input.fg-i,.fg select.fg-i,.fg textarea.fg-i{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:8px 11px;font-size:.92rem;background:#fff;color:var(--ink);height:auto}
+.fg input.fg-i:focus,.fg textarea.fg-i:focus,.fg select.fg-i:focus{outline:2px solid #bfdbfe;border-color:var(--pri)}
+.fg-row{margin-bottom:13px}
+.fg-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fg table.fg-t{width:100%;border-collapse:collapse;font-size:.9rem}
+.fg .fg-t th{font-size:.72rem;font-weight:700;color:var(--mut);text-align:right;padding:9px 12px;background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap}
+.fg .fg-t td{padding:9px 12px;border-bottom:1px solid #f1f5f9;text-align:right;vertical-align:middle}
+.fg .fg-t th:first-child,.fg .fg-t td:first-child{text-align:left}
+.fg .fg-t tr:last-child td{border-bottom:0}
+.fg .fg-t .code{font-weight:700}
+.fg .fg-t .nm{color:var(--mut);font-size:.8rem}
+.fg .fg-t input.fg-n{width:86px;text-align:right;border:1px solid #cbd5e1;border-radius:8px;padding:5px 8px;font-size:.88rem}
+.fg .fg-t input.fg-n:focus{outline:2px solid #bfdbfe;border-color:var(--pri)}
+.fg .fg-t tr.fg-dh td{background:#f1f5f9;font-weight:700;text-align:left;padding:7px 12px;border-bottom:1px solid var(--line)}
+.fg .fg-t tr.fg-neg td{background:#fffaf5}
+.fg-sum{display:flex;justify-content:space-between;padding:5px 0;font-size:.92rem}
+.fg-sum.big{font-size:1.25rem;font-weight:800;border-top:1px solid var(--line);margin-top:6px;padding-top:11px}
+.fg-sum span:first-child{color:var(--mut)}
+.fg-sum.big span:first-child{color:var(--ink)}
+.fg-note{background:#eff6ff;color:#1e3a8a;border-radius:10px;padding:9px 12px;font-size:.82rem;margin:10px 0}
+.fg-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:11px;padding:10px 16px;font-weight:700;font-size:.92rem;cursor:pointer;text-decoration:none;width:100%}
+.fg-btn.pri{background:var(--ok);color:#fff}
+.fg-btn.blue{background:var(--pri);color:#fff}
+.fg-btn.sec{background:#f1f5f9;color:#334155}
+.fg-btn.ghost{background:#fff;border:1px solid #cbd5e1;color:#334155;width:auto;padding:7px 13px;font-size:.84rem}
+.fg-btn[disabled]{opacity:.45;cursor:not-allowed}
+.fg-btn+.fg-btn{margin-top:8px}
+.fg-empty{padding:34px 18px;text-align:center;color:var(--mut)}
+.fg-empty i{font-size:1.8rem;display:block;margin-bottom:8px;opacity:.5}
+.fg-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fg input[type=checkbox].fg-c{width:18px;height:18px;accent-color:var(--pri);cursor:pointer}
+.fg-alert{border-radius:12px;padding:11px 15px;margin-bottom:14px;font-size:.9rem}
+.fg-alert.ok{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
+.fg-alert.bad{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+.fg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.fg-kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.fg-kpi span{display:block;font-size:.74rem;color:var(--mut);font-weight:600}
+.fg-kpi b{font-size:1.35rem}
+.fg-bar{position:sticky;bottom:12px;z-index:50;background:#0f172a;color:#fff;border-radius:14px;padding:11px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 12px 30px rgba(15,23,42,.3)}
+.fg-bar .fg-btn{width:auto;padding:9px 18px}
+.fg-x{background:none;border:0;color:var(--pri);cursor:pointer;font-size:.8rem;padding:0 4px}
+.fg-docs{background:#f8fafc;padding:8px 18px 12px 52px;border-bottom:1px solid var(--line);font-size:.84rem}
+.fg-docs div{display:flex;justify-content:space-between;padding:2px 0;max-width:520px}
+@media print{.fg-bar,.fg-side .fg-btn{display:none}}
+.fg .fg-t th.l,.fg .fg-t td.l{text-align:left}
+</style>
+
 </head>
 <body>
     <!-- masquer la navbar avec sidebar_minimize -->
@@ -454,120 +525,100 @@
                 </nav>
             </div>
             <div class="container">
-                <div class="page-inner">
-                    @if(session('success'))
-                        <div class="alert alert-success">{{ session('success') }}</div>
-                    @endif
-                    @if(session('error'))
-                        <div class="alert alert-danger">{{ session('error') }}</div>
-                    @endif
-                    <div class="card shadow-sm">
-                        <div class="card-header bg-primary text-white">
-                            <h5 class="mb-0">Créer une Facture Vente Groupée *(Clients En Comptes / Fin Du Mois)</h5>
+                <div class="page-inner fg">
+                    @if(session('success'))<div class="fg-alert ok">{{ session('success') }}</div>@endif
+                    @if(session('error'))<div class="fg-alert bad">{{ session('error') }}</div>@endif
+                    @if($errors->any())<div class="fg-alert bad">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
+
+                    <div class="fg-top">
+                        <div>
+                            <a class="fg-back" href="{{ route('salesinvoices.index') }}"><i class="fas fa-arrow-left"></i> Factures de vente</a>
+                            <h1>Facture groupée <span style="font-weight:500;color:#64748b;font-size:1rem">clients en compte / fin de mois</span></h1>
+                            <div class="fg-chips"><span class="fg-chip">1. Choisissez le client</span><span class="fg-chip">2. Cochez les documents</span><span class="fg-chip">3. Vérifiez les lignes et validez</span></div>
                         </div>
-                        <div class="card-body">
-                            <form method="POST" action="{{ route('salesinvoices.store_grouped') }}">
-                                @csrf
-                                <input type="hidden" name="tva_rate" id="tva_rate" value="0">
-                                <div class="row mb-3">
-                                    <div class="col-md-4">
-                                        <label class="form-label">Client</label>
-                                        <select name="customer_id" id="customer_id" class="form-control select2" required>
-                                            <option value="">Sélectionnez un client</option>
-                                            @foreach($customers as $customer)
-                                                <option value="{{ $customer->id }}" data-code="{{ $customer->code }}">{{ $customer->name }}</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label">TVA %</label>
-                                        <input type="text" id="tva_display" class="form-control" readonly value="0">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Date de Facture</label>
-                                        <input type="date" name="invoice_date" id="invoice_date" class="form-control" value="{{ now()->format('Y-m-d') }}" required>
+                        @if(\Illuminate\Support\Facades\Route::has('salesinvoices.monthly'))
+                            <a class="fg-btn ghost" href="{{ route('salesinvoices.monthly') }}"><i class="fas fa-calendar-check"></i> Facturation de fin de mois (tous les clients)</a>
+                        @endif
+                    </div>
+
+                    <form method="POST" action="{{ route('salesinvoices.store_grouped') }}" id="fgForm">
+                        @csrf
+                        <input type="hidden" name="tva_rate" id="tva_rate" value="0">
+                        <div id="fgDocInputs"></div>
+
+                        <div class="fg-grid">
+                            <section>
+                                <div class="fg-panel">
+                                    <div class="fg-ph"><h2><i class="fas fa-user"></i> Client et période</h2></div>
+                                    <div class="fg-pb">
+                                        <div class="fg-2" style="grid-template-columns:2fr 1fr 1fr">
+                                            <div>
+                                                <label class="fg-l">Client</label>
+                                                <select name="customer_id" id="customer_id" class="form-control select2" required>
+                                                    <option value="">Sélectionnez un client</option>
+                                                    @foreach($customers as $customer)
+                                                        <option value="{{ $customer->id }}" data-code="{{ $customer->code }}" data-solde="{{ (float) $customer->solde }}">{{ $customer->name }}{{ $customer->code ? ' (' . $customer->code . ')' : '' }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div><label class="fg-l">Documents du</label><input type="date" id="date_from" class="fg-i"></div>
+                                            <div><label class="fg-l">au</label><input type="date" id="date_to" class="fg-i"></div>
+                                        </div>
+                                        <div class="nm" style="font-size:.78rem;color:#64748b;margin-top:8px">Les dates sont facultatives : sans dates, tous les documents non facturés du client sont proposés.</div>
                                     </div>
                                 </div>
 
-
-                                <div class="row mb-3">
-    <div class="col-md-3">
-        <label class="form-label">Date début</label>
-        <input type="date" id="date_from" class="form-control">
-    </div>
-
-    <div class="col-md-3">
-        <label class="form-label">Date fin</label>
-        <input type="date" id="date_to" class="form-control">
-    </div>
-
-    <div class="col-md-6 d-flex align-items-end">
-        <small class="text-muted">
-📌 Les dates sont facultatives.  
-Si non renseignées, tous les documents non facturés seront sélectionnés.
-</small>
-
-    </div>
-</div>
-
-
-
-                                <div class="mb-3">
-    <div class="d-flex justify-content-between align-items-center mb-1">
-        <label class="form-label mb-0">Bons de Livraison et Retours (Validées & Non Facturées)</label>
-        <button type="button" id="selectAllDocuments" class="btn btn-md btn-outline-primary">
-            ✅ Sélectionner tout
-        </button>
-
-        <button type="button" id="resetFilters" class="btn btn-sm btn-outline-secondary ms-2">
-    🔄 Réinitialiser tout
-</button>
-
-
-    </div>
-
-    <select name="documents[]" id="documents" class="form-control select2-documents" multiple required></select>
-</div>
-
-
-                                <h6 class="mt-4 mb-2">Lignes Sélectionnées</h6>
-                                <table class="table table-bordered" id="lines-table">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Document</th>
-                                            <th>Article</th>
-                                            <th>Qté</th>
-                                            <th>PU HT</th>
-                                            <th>Remise %</th>
-                                            <th>TVA %</th>
-                                            <th>Total HT</th>
-                                            <th>Total TTC</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="lines"></tbody>
-                                </table>
-                                <div class="row align-items-center mb-4">
-                                    <div class="col-md-6">
-                                        <label class="form-label">Notes</label>
-                                        <textarea name="notes" id="notes" class="form-control" rows="3" placeholder="Remarques internes, conditions de facturation, etc."></textarea>
-                                    </div>
-                                    <div class="col-md-6 text-end">
-                                        <div class="p-3 bg-light border rounded shadow-sm">
-                                            <h5 class="mb-1">Total HT : <span id="grandTotal" class="text-success fw-bold">0.00</span> €</h5>
-                                            <h6 class="mb-0">Total TTC : <span id="grandTotalTTC" class="text-danger fw-bold">0.00</span> €</h6>
+                                <div class="fg-panel">
+                                    <div class="fg-ph">
+                                        <h2><i class="fas fa-layer-group"></i> Bons de livraison et retours non facturés <span class="fg-chip" id="fgCount" style="margin-left:6px">0</span></h2>
+                                        <div class="fg-tools">
+                                            <button type="button" id="selectAllDocuments" class="fg-btn ghost"><i class="fas fa-check-double"></i> Tout sélectionner</button>
+                                            <button type="button" id="resetFilters" class="fg-btn ghost"><i class="fas fa-undo"></i> Réinitialiser</button>
                                         </div>
                                     </div>
+                                    <div id="fgDocs"><div class="fg-empty"><i class="fas fa-user-check"></i>Choisissez un client pour voir ses documents.</div></div>
                                 </div>
-                                <div class="text-end">
-                                    <!-- <button type="submit" name="action" value="save" class="btn btn-primary px-4">✅ Enregistrer Brouillon</button> -->
-                                    <button type="submit" name="action" value="validate" class="btn btn-success px-4 ms-2">✔️ Valider la Facture</button>
-                                    <a href="{{ route('salesinvoices.index') }}" class="btn btn-danger px-4 ms-2">Annuler</a>
+
+                                <div class="fg-panel">
+                                    <div class="fg-ph"><h2><i class="fas fa-list"></i> Lignes de la facture</h2><span class="nm" style="font-size:.78rem;color:#64748b">Quantités, prix et remises restent modifiables.</span></div>
+                                    <div style="overflow-x:auto">
+                                        <table class="fg-t" id="lines-table">
+                                            <thead><tr><th>Article</th><th>Qté</th><th>PU HT</th><th>Remise %</th><th>TVA %</th><th>Total HT</th><th>Total TTC</th></tr></thead>
+                                            <tbody id="lines"><tr><td colspan="7"><div class="fg-empty" style="padding:22px">Aucune ligne : cochez au moins un document.</div></td></tr></tbody>
+                                        </table>
+                                    </div>
                                 </div>
-                            </form>
+                            </section>
+
+                            <aside class="fg-side">
+                                <div class="fg-panel">
+                                    <div class="fg-ph"><h2><i class="fas fa-file-invoice-dollar"></i> Facture</h2></div>
+                                    <div class="fg-pb">
+                                        <div class="fg-row">
+                                            <label class="fg-l" for="invoice_date">Date de la facture</label>
+                                            <input type="date" name="invoice_date" id="invoice_date" class="fg-i" value="{{ now()->format('Y-m-d') }}" required>
+                                            <div class="nm" style="font-size:.78rem;color:#64748b;margin-top:4px">Échéance : fin du mois de la facture + délai de paiement du client.</div>
+                                        </div>
+                                        <div class="fg-row">
+                                            <label class="fg-l" for="notes">Notes (facultatif)</label>
+                                            <textarea name="notes" id="notes" class="fg-i" rows="3" maxlength="500" placeholder="Remarques internes, conditions de facturation…"></textarea>
+                                        </div>
+                                        <input type="hidden" id="tva_display" value="0">
+                                        <div class="fg-sum"><span>Documents</span><span id="sumDocs">0</span></div>
+                                        <div class="fg-sum"><span>Total HT</span><span><span id="grandTotal">0.00</span> €</span></div>
+                                        <div class="fg-sum"><span>TVA <span id="tvaLbl">0</span> %</span><span><span id="grandTva">0.00</span> €</span></div>
+                                        <div class="fg-sum big"><span>Total TTC</span><span><span id="grandTotalTTC">0.00</span> €</span></div>
+                                        <div class="fg-note" id="soldeNote" style="display:none"></div>
+                                        <button type="submit" name="action" value="validate" class="fg-btn pri" id="fgSubmit" disabled><i class="fas fa-check-circle"></i> Valider la facture</button>
+                                        <a href="{{ route('salesinvoices.index') }}" class="fg-btn ghost" style="width:100%;margin-top:8px">Annuler</a>
+                                    </div>
+                                </div>
+                            </aside>
                         </div>
-                    </div>
+                    </form>
                 </div>
             </div>
+
             <footer class="footer">
                 <div class="container-fluid d-flex justify-content-between">
                     <div class="copyright">
@@ -603,244 +654,130 @@ Si non renseignées, tous les documents non facturés seront sélectionnés.
     <!-- Kaiadmin JS -->
     <script src="{{ asset('assets/js/kaiadmin.min.js') }}"></script>
     <script>
-        let lineIndex = 0;
-
-        function isDateInRange(date, from, to) {
-    const d = new Date(date);
-    if (from) {
-        const f = new Date(from);
-        if (d < f) return false;
-    }
-    if (to) {
-        const t = new Date(to);
-        t.setHours(23, 59, 59, 999);
-        if (d > t) return false;
-    }
-    return true;
-}
-
-
-        $(document).ready(function () {
-            $('.select2').select2({ width: '100%' });
-            $('.select2-documents').select2({
-                ajax: {
-                    url: "{{ route('sales.orders.search') }}",
-                    dataType: 'json',
-                    delay: 250,
- data: function (params) {
-    const customer = $('#customer_id').find(':selected');
-
-    return {
-        term: params.term || '',
-        customer_id: customer.val() || '',
-        customer_code: customer.data('code') || '',
-        date_from: $('#date_from').val() || null,
-        date_to: $('#date_to').val() || null
-    };
-},
-
-                   processResults: function (data) {
-    const from = $('#date_from').val();
-    const to = $('#date_to').val();
-
-    const filtered = data.filter(item =>
-        isDateInRange(item.order_date, from, to)
-    );
-
-    return {
-        results: filtered.map(item => ({
-            id: `${item.type}_${item.id}`,
-            text: `${item.type === 'delivery' ? 'BL' : 'Ret'} #${item.numdoc} - ${item.customer_name} (${new Date(item.order_date).toLocaleDateString()})`,
-            type: item.type,
-            lines: item.lines,
-            tva_rate: item.tva_rate
-        }))
-    };
-}
-,
-                    cache: true
-                },
-                placeholder: 'Sélect. Documents',
-                minimumInputLength: 0,
-                width: '100%'
-            });
-            function getTVA() {
-                const selectedItems = $('.select2-documents').select2('data');
-                if (selectedItems.length === 0) return 0;
-                const tvaRates = selectedItems.map(item => parseFloat(item.tva_rate));
-                if (new Set(tvaRates).size > 1) {
-                    alert('Erreur : Les documents sélectionnés ont des taux de TVA différents.');
-                    $('.select2-documents').val(null).trigger('change');
-                    $('#lines').empty();
-                    return 0;
-                }
-                return tvaRates[0] || 0;
+        (function ($) {
+            var SEARCH = @json(route('sales.orders.search'));
+            var docs = [];          // documents du client : {key,type,id,numdoc,date,tva,lines,ht}
+            var picked = {};        // key => true
+            function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+            function fmt(n) { return (Math.round(n * 100) / 100).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+            function dfr(d) { if (!d) return '—'; var p = String(d).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d; }
+            function inRange(d) {
+                var f = $('#date_from').val(), t = $('#date_to').val();
+                if (!d) return !f && !t;
+                if (f && d < f) return false;
+                if (t && d > t) return false;
+                return true;
             }
-            function recalculate() {
-                let totalHT = 0;
-                const tva = getTVA();
-                $('#lines tr').each(function () {
-                    const qty = parseFloat($(this).find('.qty').val()) || 0;
-                    const pu = parseFloat($(this).find('.pu').val()) || 0;
-                    const remise = parseFloat($(this).find('.remise').val()) || 0;
-                    const lineHT = qty * pu * (1 - remise / 100);
-                    const lineTTC = lineHT * (1 + tva / 100);
-                    $(this).find('.tva_ligne').val(tva.toFixed(2));
-                    $(this).find('.total').val(lineHT.toFixed(2));
-                    $(this).find('.totalttc').val(lineTTC.toFixed(2));
-                    totalHT += lineHT;
+            function visibleDocs() { return docs.filter(function (x) { return inRange(x.date); }); }
+
+            function renderDocs() {
+                var $box = $('#fgDocs');
+                if (!$('#customer_id').val()) { $box.html('<div class="fg-empty"><i class="fas fa-user-check"></i>Choisissez un client pour voir ses documents.</div>'); $('#fgCount').text('0'); return; }
+                var list = visibleDocs();
+                $('#fgCount').text(list.length);
+                if (!list.length) { $box.html('<div class="fg-empty"><i class="far fa-folder-open"></i>Aucun document non facturé pour ce client' + ($('#date_from').val() || $('#date_to').val() ? ' sur cette période' : '') + '.</div>'); return; }
+                var h = '<div style="overflow-x:auto"><table class="fg-t"><thead><tr><th style="width:40px"></th><th class="l">Document</th><th>Date</th><th>Lignes</th><th>TVA</th><th>Total HT</th></tr></thead><tbody>';
+                list.forEach(function (x) {
+                    h += '<tr class="' + (x.type === 'return' ? 'fg-neg' : '') + '"><td><input type="checkbox" class="fg-c fg-doc" data-k="' + x.key + '"' + (picked[x.key] ? ' checked' : '') + '></td>' +
+                         '<td class="l"><span class="fg-chip ' + (x.type === 'delivery' ? 'bl' : 'ret') + '">' + (x.type === 'delivery' ? 'BL' : 'Retour') + '</span> <b>' + esc(x.numdoc) + '</b></td>' +
+                         '<td>' + dfr(x.date) + '</td><td>' + x.lines.length + '</td><td>' + esc(x.tva) + ' %</td><td><b>' + fmt(x.ht) + ' €</b></td></tr>';
                 });
-                const totalTTC = totalHT * (1 + tva / 100);
-                $('#grandTotal').text(totalHT.toFixed(2));
-                $('#grandTotalTTC').text(totalTTC.toFixed(2));
-                $('#tva_rate').val(tva);
+                $box.html(h + '</tbody></table></div>');
             }
-            $('#customer_id').on('change', function () {
-                $('#tva_display').val(0);
-                $('#tva_rate').val(0);
-                $('.select2-documents').val(null).trigger('change');
-                $('#lines').empty();
-                recalculate();
-            });
-            $('.select2-documents').on('change', function () {
-                $('#lines').empty();
-                lineIndex = 0;
-                const selectedItems = $(this).select2('data');
-                const tva = getTVA();
-                $('#tva_display').val(tva.toFixed(2));
-                $('#tva_rate').val(tva);
-                selectedItems.forEach(item => {
-                    item.lines.forEach(line => {
-                        const qty = line.ordered_quantity;
-                        const lineHT = qty * line.unit_price_ht * (1 - (line.remise || 0) / 100);
-                        const lineTTC = lineHT * (1 + tva / 100);
-                        const row = `
-                            <tr>
-                                <td><input type="text" value="${item.text}" class="form-control" readonly>
-                                    <input type="hidden" name="lines[${lineIndex}][${item.type === 'delivery' ? 'delivery_note_id' : 'sales_return_id'}]" value="${item.id.replace(/^(delivery|return)_/, '')}">
-                                </td>
-                                <td><input type="text" value="${line.article_code} - ${line.item_name || '-'}" class="form-control" readonly>
-                                    <input type="hidden" name="lines[${lineIndex}][article_code]" value="${line.article_code}">
-                                </td>
-                                <td><input type="number" name="lines[${lineIndex}][quantity]" class="form-control qty" value="${qty}" required></td>
-                                <td><input type="number" step="0.01" name="lines[${lineIndex}][unit_price_ht]" class="form-control pu" value="${line.unit_price_ht}" required></td>
-                                <td><input type="number" step="0.01" name="lines[${lineIndex}][remise]" class="form-control remise" value="${line.remise || 0}"></td>
-                                <td><input type="text" name="lines[${lineIndex}][tva]" class="form-control tva_ligne" value="${tva.toFixed(2)}" readonly></td>
-                                <td><input type="text" class="form-control total" value="${lineHT.toFixed(2)}" readonly></td>
-                                <td><input type="text" class="form-control totalttc" value="${lineTTC.toFixed(2)}" readonly></td>
-                            </tr>`;
-                        $('#lines').append(row);
-                        lineIndex++;
+
+            function loadDocs() {
+                picked = {}; docs = []; renderDocs(); rebuildLines();
+                var c = $('#customer_id').find(':selected');
+                if (!c.val()) return;
+                $('#fgDocs').html('<div class="fg-empty"><i class="fas fa-spinner fa-spin"></i>Chargement des documents…</div>');
+                $.ajax({ url: SEARCH, dataType: 'json', data: { term: '', customer_id: c.val(), customer_code: c.data('code') || '' } })
+                    .done(function (data) {
+                        docs = (data || []).map(function (it) {
+                            var ht = 0;
+                            it.lines.forEach(function (l) { ht += (parseFloat(l.ordered_quantity) || 0) * (parseFloat(l.unit_price_ht) || 0) * (1 - (parseFloat(l.remise) || 0) / 100); });
+                            return { key: it.type + '_' + it.id, type: it.type, id: it.id, numdoc: it.numdoc, date: it.order_date, tva: parseFloat(it.tva_rate) || 0, lines: it.lines, ht: ht };
+                        }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.numdoc).localeCompare(String(b.numdoc)); });
+                        renderDocs();
+                    })
+                    .fail(function () { $('#fgDocs').html('<div class="fg-empty"><i class="fas fa-exclamation-triangle"></i>Erreur lors du chargement des documents.</div>'); });
+            }
+
+            var lineIndex = 0;
+            function selectedDocs() { return docs.filter(function (x) { return picked[x.key]; }); }
+
+            function rebuildLines() {
+                var sel = selectedDocs(), $l = $('#lines'), $in = $('#fgDocInputs');
+                $l.empty(); $in.empty(); lineIndex = 0;
+                if (!sel.length) { $l.append('<tr><td colspan="7"><div class="fg-empty" style="padding:22px">Aucune ligne : cochez au moins un document.</div></td></tr>'); recalc(); return; }
+                var tva = sel[0].tva;
+                sel.forEach(function (d) {
+                    $in.append('<input type="hidden" name="documents[]" value="' + d.key + '">');
+                    $l.append('<tr class="fg-dh"><td colspan="7"><span class="fg-chip ' + (d.type === 'delivery' ? 'bl' : 'ret') + '">' + (d.type === 'delivery' ? 'BL' : 'Retour') + '</span> ' + esc(d.numdoc) + ' <span style="font-weight:400;color:#64748b">· ' + dfr(d.date) + '</span></td></tr>');
+                    d.lines.forEach(function (line) {
+                        var qty = parseFloat(line.ordered_quantity) || 0, i = lineIndex++;
+                        var field = d.type === 'delivery' ? 'delivery_note_id' : 'sales_return_id';
+                        $l.append('<tr class="' + (d.type === 'return' ? 'fg-neg' : '') + '">' +
+                            '<td><span class="code">' + esc(line.article_code) + '</span><div class="nm">' + esc(line.item_name || '') + '</div>' +
+                              '<input type="hidden" name="lines[' + i + '][' + field + ']" value="' + d.id + '"><input type="hidden" name="lines[' + i + '][article_code]" value="' + esc(line.article_code) + '"></td>' +
+                            '<td><input type="number" step="any" name="lines[' + i + '][quantity]" class="fg-n qty" value="' + qty + '" required></td>' +
+                            '<td><input type="number" step="0.01" min="0" name="lines[' + i + '][unit_price_ht]" class="fg-n pu" value="' + (parseFloat(line.unit_price_ht) || 0) + '" required></td>' +
+                            '<td><input type="number" step="0.01" min="0" max="100" name="lines[' + i + '][remise]" class="fg-n remise" value="' + (parseFloat(line.remise) || 0) + '"></td>' +
+                            '<td class="tvaCell">' + fmt(tva) + '</td>' +
+                            '<td class="total">0,00</td><td class="totalttc">0,00</td></tr>');
                     });
                 });
-                recalculate();
-            });
-            $('#lines').on('input', '.qty, .pu, .remise', recalculate);
-            $('#customer_id').trigger('change');
-
-
-           
-            
-           $('#selectAllDocuments').on('click', function () {
-    const customer = $('#customer_id').find(':selected');
-
-    if (!customer.val()) {
-        alert('Veuillez d’abord sélectionner un client.');
-        return;
-    }
-
-    const dateFrom = $('#date_from').val();
-    const dateTo = $('#date_to').val();
-
-    $.ajax({
-        url: "{{ route('sales.orders.search') }}",
-        dataType: 'json',
-        data: {
-            term: '',
-            customer_id: customer.val(),
-            customer_code: customer.data('code') || '',
-            date_from: dateFrom || null,
-            date_to: dateTo || null
-        },
-        success: function (data) {
-            const select = $('.select2-documents');
-            select.empty();
-
-            if (!data || data.length === 0) {
-                alert('Aucun document disponible.');
-                return;
+                recalc();
             }
 
-            const from = $('#date_from').val();
-const to = $('#date_to').val();
-
-const filteredData = data.filter(item =>
-    isDateInRange(item.order_date, from, to)
-);
-
-if (filteredData.length === 0) {
-    alert('Aucun document disponible pour cet intervalle.');
-    return;
-}
-
-
-
-            filteredData.forEach(item => {
-                const option = new Option(
-                    `${item.type === 'delivery' ? 'BL' : 'Ret'} #${item.numdoc} - ${item.customer_name} (${new Date(item.order_date).toLocaleDateString()})`,
-                    `${item.type}_${item.id}`,
-                    true,
-                    true
-                );
-
-                // IMPORTANT pour Select2
-                $(option).data('data', {
-                    id: `${item.type}_${item.id}`,
-                    text: option.text,
-                    type: item.type,
-                    lines: item.lines,
-                    tva_rate: item.tva_rate
+            function recalc() {
+                var sel = selectedDocs(), tva = sel.length ? sel[0].tva : 0, ht = 0;
+                $('#lines tr').each(function () {
+                    var $q = $(this).find('.qty'); if (!$q.length) return;
+                    var l = (parseFloat($q.val()) || 0) * (parseFloat($(this).find('.pu').val()) || 0) * (1 - (parseFloat($(this).find('.remise').val()) || 0) / 100);
+                    $(this).find('.total').text(fmt(l)); $(this).find('.totalttc').text(fmt(l * (1 + tva / 100)));
+                    $(this).find('.tvaCell').text(fmt(tva));
+                    ht += l;
                 });
+                var ttc = ht * (1 + tva / 100);
+                $('#grandTotal').text(ht.toFixed(2)); $('#grandTva').text((ttc - ht).toFixed(2)); $('#grandTotalTTC').text(ttc.toFixed(2));
+                $('#tvaLbl').text(fmt(tva)); $('#tva_rate').val(tva); $('#tva_display').val(tva.toFixed(2)); $('#sumDocs').text(sel.length);
+                var solde = parseFloat($('#customer_id').find(':selected').data('solde'));
+                if (sel.length && !isNaN(solde)) $('#soldeNote').show().html('Solde du client : <b>' + fmt(solde) + ' €</b> → <b>' + fmt(solde + ttc) + ' €</b> après validation.'); else $('#soldeNote').hide();
+                $('#fgSubmit').prop('disabled', !sel.length);
+            }
 
-                select.append(option);
+            $(document).on('change', '.fg-doc', function () {
+                var k = $(this).data('k'), d = docs.filter(function (x) { return x.key === k; })[0], sel = selectedDocs();
+                if (this.checked && d && sel.length && Math.abs(sel[0].tva - d.tva) > 0.004) {
+                    this.checked = false;
+                    alert('Ce document a une TVA de ' + d.tva + ' % alors que les documents déjà cochés sont à ' + sel[0].tva + ' %. Une facture ne peut avoir qu\'un seul taux de TVA : facturez-les séparément.');
+                    return;
+                }
+                if (this.checked) picked[k] = true; else delete picked[k];
+                rebuildLines();
             });
+            $('#lines').on('input', '.qty, .pu, .remise', recalc);
 
-            select.trigger('change');
-        },
-        error: function () {
-            alert('Erreur lors du chargement des documents.');
-        }
-    });
-});
-
-
-
-
-
-
-$('#resetFilters').on('click', function () {
-    $('#date_from').val('');
-    $('#date_to').val('');
-
-    $('.select2-documents').val(null).trigger('change');
-    $('#lines').empty();
-
-    $('#grandTotal').text('0.00');
-    $('#grandTotalTTC').text('0.00');
-    $('#tva_display').val(0);
-    $('#tva_rate').val(0);
-});
-
-
-
-
-
-
-
-
-
-
-        });
+            $('#selectAllDocuments').on('click', function () {
+                if (!$('#customer_id').val()) { alert('Veuillez d’abord sélectionner un client.'); return; }
+                var list = visibleDocs();
+                if (!list.length) { alert('Aucun document disponible' + ($('#date_from').val() || $('#date_to').val() ? ' pour cet intervalle.' : '.')); return; }
+                var rates = {}; list.forEach(function (x) { rates[String(x.tva)] = 1; });
+                if (Object.keys(rates).length > 1) { alert('Les documents ont des taux de TVA différents (' + Object.keys(rates).join(' % / ') + ' %) : réduisez la période ou cochez-les à la main, un taux à la fois.'); return; }
+                list.forEach(function (x) { picked[x.key] = true; });
+                renderDocs(); rebuildLines();
+            });
+            $('#resetFilters').on('click', function () { $('#date_from, #date_to').val(''); picked = {}; renderDocs(); rebuildLines(); });
+            $('#date_from, #date_to').on('change', function () {
+                // les documents cochés mais masqués par la nouvelle période sont décochés (la facture ne contient que ce qui est visible)
+                var vis = {}; visibleDocs().forEach(function (x) { vis[x.key] = 1; });
+                Object.keys(picked).forEach(function (k) { if (!vis[k]) delete picked[k]; });
+                renderDocs(); rebuildLines();
+            });
+            $('#customer_id').on('change', loadDocs);
+            $('#fgForm').on('submit', function () { setTimeout(function () { $('#fgSubmit').prop('disabled', true); }, 0); });
+            $(function () { $('.select2').select2({ width: '100%' }); loadDocs(); });
+        })(jQuery);
     </script>
 </body>
 </html>
