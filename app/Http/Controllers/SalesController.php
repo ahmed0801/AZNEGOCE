@@ -1143,7 +1143,7 @@ public function update(Request $request, $numdoc)
         // Garde-fou : « valider » sur une commande qui a déjà un BL referait sortir le stock une 2e fois.
         // Le reliquat d'une commande partiellement livrée se génère depuis la liste (bouton « Expédier le reste »).
         if (in_array($request->input('action'), ['validate', 'validate_and_invoice'], true)
-            && DeliveryNote::where('sales_order_id', $order->id)->where('status', '<>', 'annulé')->exists()) {
+            && (DeliveryNote::where('sales_order_id', $order->id)->where('status', '<>', 'annulé')->exists() || \App\Services\SalesOrderShipment::onGroupedBl($order->id, true))) {
             return redirect()->back()->withInput()->with('error',
                 "Cette commande a déjà un bon de livraison. Pour expédier le reste, utilisez le bouton « Expédier le reste » dans la liste des commandes : cela évite de faire sortir deux fois le même stock.");
         }
@@ -1711,7 +1711,7 @@ private function createInvoiceFromDeliveryNote(DeliveryNote $deliveryNote, Reque
                 if ($order->status !== 'brouillon') {
                     throw new \DomainException('Seule une commande en brouillon peut être supprimée (statut actuel : ' . $order->status . ').');
                 }
-                if (DeliveryNote::where('sales_order_id', $order->id)->exists()) {
+                if (DeliveryNote::where('sales_order_id', $order->id)->exists() || \App\Services\SalesOrderShipment::onGroupedBl($order->id)) {
                     throw new \DomainException('Cette commande a déjà un bon de livraison (même annulé) : elle ne peut plus être supprimée.');
                 }
                 if (\Illuminate\Support\Facades\Schema::hasTable('portal_quotes') && DB::table('portal_quotes')->where('sales_order_id', $order->id)->exists()) {

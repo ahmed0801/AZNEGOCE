@@ -75,7 +75,7 @@
     h += '<div id="azBlcErr"></div><table><thead><tr><th>Article</th><th>Qté livrée</th><th>Prix HT</th><th>Remise %</th><th>Total HT</th><th>Stock magasin</th></tr></thead><tbody>';
     d.lines.forEach(function (l) {
       h += '<tr data-id="' + l.id + '" data-code="' + esc(l.code) + '" data-oq="' + l.qty + '" data-op="' + l.unit_price_ht + '" data-or="' + l.remise + '" data-stock="' + (l.stock == null ? '' : l.stock) + '">' +
-        '<td><b>' + esc(l.code) + '</b><br><span style="color:#64748b;font-size:.8rem">' + esc(l.name) + '</span></td>' +
+        '<td><b>' + esc(l.code) + '</b>' + (l.order ? ' <span style="background:#e0e7ff;color:#3730a3;border-radius:999px;padding:0 .45rem;font-size:.72rem">' + esc(l.order) + '</span>' : '') + '<br><span style="color:#64748b;font-size:.8rem">' + esc(l.name) + '</span></td>' +
         '<td><input class="bc-i q" type="number" step="any" min="0" value="' + l.qty + '"></td>' +
         '<td><input class="bc-i p" type="number" step="any" min="0" value="' + l.unit_price_ht + '"></td>' +
         '<td><input class="bc-i r" type="number" step="any" min="0" max="100" value="' + l.remise + '" style="width:70px"></td>' +

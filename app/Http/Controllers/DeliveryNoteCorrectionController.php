@@ -75,10 +75,13 @@ class DeliveryNoteCorrectionController extends Controller
             $stocks = Stock::where('store_id', $storeId)->whereIn('item_id', $items->pluck('id')->all())->pluck('quantity', 'item_id')->all();
         }
 
+        $ordNum = [];
+        $owners = $bl->lines->map(function ($l) use ($bl) { return $l->sales_order_id ?: $bl->sales_order_id; })->filter()->unique()->all();
+        if (count($owners) > 1) $ordNum = SalesOrder::whereIn('id', $owners)->pluck('numdoc', 'id')->all();
         $lines = [];
         foreach ($bl->lines->sortBy('id') as $l) {
             $it = $items->get($l->article_code);
-            $lines[] = [
+            $lines[] = ['order' => $ordNum ? (isset($ordNum[$l->sales_order_id ?: $bl->sales_order_id]) ? $ordNum[$l->sales_order_id ?: $bl->sales_order_id] : null) : null,
                 'id' => $l->id, 'code' => $l->article_code, 'name' => $it ? $it->name : '',
                 'qty' => (float) $l->delivered_quantity, 'unit_price_ht' => (float) $l->unit_price_ht, 'remise' => (float) $l->remise,
                 'stock' => $it ? (float) (isset($stocks[$it->id]) ? $stocks[$it->id] : 0) : null,
@@ -95,7 +98,7 @@ class DeliveryNoteCorrectionController extends Controller
 
         return response()->json([
             'ok' => true, 'blocked' => $reason, 'numdoc' => $bl->numdoc, 'customer' => optional($bl->customer)->name,
-            'tva_rate' => (float) $bl->tva_rate, 'order' => $so ? $so->numdoc : null, 'store' => $store ? $store->name : ('#' . $storeId),
+            'tva_rate' => (float) $bl->tva_rate, 'order' => $ordNum ? implode(', ', array_values($ordNum)) : ($so ? $so->numdoc : null), 'store' => $store ? $store->name : ('#' . $storeId),
             'total_ttc' => (float) $bl->total_ttc, 'lines' => $lines, 'history' => $history,
         ]);
     }
@@ -133,7 +136,8 @@ class DeliveryNoteCorrectionController extends Controller
                 $changes = []; $newRows = []; $occ = [];
                 $totQty = 0.0; $totHt = 0.0; $anyQty = false; $short = [];
                 foreach ($blLines as $l) {
-                    $key = mb_strtolower(trim((string) $l->article_code));
+                    $owner = (int) ($l->sales_order_id ?: $bl->sales_order_id);
+                    $key = $owner . '|' . mb_strtolower(trim((string) $l->article_code));
                     $occ[$key] = isset($occ[$key]) ? $occ[$key] + 1 : 0;
                     $n = $in->get($l->id);
                     $oq = (float) $l->delivered_quantity; $op = (float) $l->unit_price_ht; $or = (float) $l->remise;
@@ -143,7 +147,7 @@ class DeliveryNoteCorrectionController extends Controller
                     $net = $np * (1 - $nr / 100);
                     $lineHt = $nq * $net;
                     $totQty += $nq; $totHt += $lineHt; if ($nq > 0) $anyQty = true;
-                    $row = ['id' => $l->id, 'code' => $l->article_code, 'occ' => $occ[$key], 'oq' => $oq, 'nq' => $nq, 'op' => $op, 'np' => $np, 'or' => $or, 'nr' => $nr, 'net' => $net, 'ht' => $lineHt];
+                    $row = ['id' => $l->id, 'owner' => $owner, 'code' => $l->article_code, 'occ' => $occ[$key], 'oq' => $oq, 'nq' => $nq, 'op' => $op, 'np' => $np, 'or' => $or, 'nr' => $nr, 'net' => $net, 'ht' => $lineHt];
                     $row['changed'] = abs($nq - $oq) > 0.0005 || abs($np - $op) > 0.00005 || abs($nr - $or) > 0.005;
                     $newRows[] = $row;
                     if ($row['changed']) $changes[] = ['code' => $l->article_code, 'qty' => [$oq, $nq], 'prix_ht' => [$op, $np], 'remise' => [$or, $nr]];
@@ -196,11 +200,19 @@ class DeliveryNoteCorrectionController extends Controller
                     'total_delivered' => $totQty, 'total_ht' => $totHt, 'total_ttc' => $newTtc, 'updated_at' => now(),
                 ]);
 
-                // 3) Commande vente source
-                if ($so) $this->syncSalesOrder($so, $newRows, $tva);
-
-                // 4) Commande portail liée
-                $portal = $this->syncPortal($bl, $so, $newRows);
+                // 3) Commande(s) vente source (un BL regroupé en couvre plusieurs : chaque ligne va à SA commande)
+                $portal = false; $orderNums = [];
+                $byOwner = [];
+                foreach ($newRows as $r) $byOwner[$r['owner']][] = $r;
+                foreach ($byOwner as $ownerId => $ownerRows) {
+                    $ownerSo = ($so && (int) $so->id === (int) $ownerId) ? $so : ($ownerId ? SalesOrder::lockForUpdate()->find($ownerId) : null);
+                    if (!$ownerSo) continue;
+                    $orderNums[] = $ownerSo->numdoc;
+                    $this->syncSalesOrder($ownerSo, $ownerRows, $tva);
+                    // 4) Commande portail liée à cette commande
+                    if ($this->syncPortal($bl, $ownerSo, $ownerRows)) $portal = true;
+                }
+                if (!$byOwner || !$orderNums) $portal = $this->syncPortal($bl, null, $newRows);
 
                 // 5) Journal
                 if (Schema::hasTable('delivery_note_corrections')) {
@@ -214,7 +226,7 @@ class DeliveryNoteCorrectionController extends Controller
                 }
 
                 return ['ok' => true, 'numdoc' => $bl->numdoc, 'old_ttc' => round($oldTtc, 2), 'new_ttc' => round($newTtc, 2),
-                        'order' => $so ? $so->numdoc : null, 'portal' => $portal, 'negative' => !empty($short)];
+                        'order' => $orderNums ? implode(', ', $orderNums) : null, 'portal' => $portal, 'negative' => !empty($short)];
             });
         } catch (\Throwable $e) {
             Log::error('[correction BL] ' . $e->getMessage());
@@ -277,10 +289,9 @@ class DeliveryNoteCorrectionController extends Controller
     private function syncPortal($bl, $so, array $rows)
     {
         if (!Schema::hasTable('portal_orders')) return false;
-        $q = DB::table('portal_orders')->where(function ($w) use ($bl, $so) {
-            $w->where('erp_delivery_note_id', $bl->id);
-            if ($so) $w->orWhere('erp_document_id', $so->id);
-        });
+        $q = DB::table('portal_orders');
+        if ($so) $q->where('erp_document_id', $so->id);   // BL regroupé : plusieurs commandes portail partagent le même BL → on cible par commande vente
+        else $q->where('erp_delivery_note_id', $bl->id);
         $po = $q->lockForUpdate()->first();
         if (!$po) return false;
 

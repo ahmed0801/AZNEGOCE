@@ -1745,6 +1745,8 @@ function loadTourneeStatutsCMD(orderId) {
 })();
     </script>
     @endverbatim
+
+    @include('partials.sales_group_delivery')
 </body>
 </html>
 
