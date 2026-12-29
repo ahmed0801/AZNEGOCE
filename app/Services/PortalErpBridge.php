@@ -22,7 +22,10 @@ use Illuminate\Support\Facades\Log;
  * Pont entre le portail et les documents de vente de l'ERP.
  *  - validation manuelle : une COMMANDE VENTE en « brouillon » que le vendeur convertit en BL ou facture comme d'habitude ;
  *  - validation automatique : par défaut (réglage auto_documents = « order ») la même chose que la validation manuelle, la commande vente reste en brouillon ;
- *    uniquement si auto_documents = « invoice » : COMMANDE VENTE (validée) + BON DE LIVRAISON (sortie de stock) + FACTURE.
+ *    auto_documents = « bl » : COMMANDE VENTE (validée) + BON DE LIVRAISON (sortie de stock, non facturé) ;
+ *    auto_documents = « invoice » : COMMANDE VENTE (validée) + BON DE LIVRAISON (sortie de stock) + FACTURE.
+ *  - « Accepter + BL » côté vendeur : deliver() crée le BL (non facturé) de la commande vente liée.
+ *  - le magasin de sortie est celui qui a le stock (voir exitStore) ; la commande vente le mémorise pour que les retours remettent le stock au bon endroit.
  * Mêmes règles que SalesController (souches, formules de totaux, stock, solde client).
  */
 class PortalErpBridge
@@ -32,23 +35,32 @@ class PortalErpBridge
     /** Crée les documents ERP d'une commande portail. Ne lève jamais : renvoie ['ok'=>bool,'message'=>?]. */
     public function sync(PortalOrder $o)
     {
-        if ($o->erp_document_id && (!$this->fullAuto($o) || $o->erp_invoice_id)) return ['ok' => true];
+        if ($o->erp_document_id && (!$this->fullAuto($o) || $this->autoDone($o))) return ['ok' => true];
         try {
             DB::transaction(function () use ($o) {
                 $o->loadMissing('lines');
                 $customer = Customer::with(['tvaGroup', 'paymentTerm'])->findOrFail($o->customer_id);
-                $auto = $this->fullAuto($o);
+                $mode = $this->autoMode($o);
+                $auto = $mode !== 'order';
                 $so = $o->erp_document_id ? SalesOrder::with('lines')->find($o->erp_document_id) : null;
                 if (!$so) $so = $this->createSalesOrder($o, $customer, $auto);
-                if ($auto) $this->createDeliveryAndInvoice($o, $so, $customer);
+                if ($auto) $this->createDelivery($o, $so, $customer, $mode === 'invoice', true);
                 $o->erp_error = null; $o->save();
             });
             return ['ok' => true];
+        } catch (\DomainException $e) {
+            // stock devenu insuffisant entre le contrôle et la sortie (un autre client ou le comptoir a pris la pièce) :
+            // la commande repasse « à valider » avec une note, SANS erreur technique ; le brouillon de commande vente est alors créé.
+            $o->refresh();
+            $o->status = 'pending'; $o->auto_validated = false; $o->validated_at = null; $o->erp_error = null;
+            $o->internal_note = 'Validation automatique impossible : ' . $e->getMessage();
+            $o->save();
+            return $this->sync($o);
         } catch (\Throwable $e) {
             Log::channel('single')->error('portal erp sync failed', ['order' => $o->id, 'e' => $e->getMessage()]);
             $o->refresh();
             $o->erp_error = mb_substr($e->getMessage(), 0, 500);
-            if ($o->auto_validated && !$o->erp_invoice_id) {      // la validation automatique a échoué : la commande repasse « à valider »
+            if ($o->auto_validated && !$this->autoDone($o)) {      // la validation automatique a échoué : la commande repasse « à valider »
                 $o->status = 'pending'; $o->auto_validated = false; $o->validated_at = null;
             }
             $o->save();
@@ -56,10 +68,88 @@ class PortalErpBridge
         }
     }
 
-    /** BL + facture générés automatiquement ? Seulement si la commande est validée automatiquement ET que le réglage « auto_documents » vaut « invoice » (par défaut : non). */
+    /** Documents générés automatiquement : 'order' (aucun, par défaut), 'bl' (BL sans facture) ou 'invoice' (BL + facture). Seulement si la commande est validée automatiquement. */
+    private function autoMode(PortalOrder $o)
+    {
+        if (!$o->auto_validated) return 'order';
+        $m = \App\Models\B2bSetting::current()->auto_documents;
+        return in_array($m, ['bl', 'invoice'], true) ? $m : 'order';
+    }
+
+    /** BL (avec ou sans facture) généré automatiquement ? */
     private function fullAuto(PortalOrder $o)
     {
-        return (bool) $o->auto_validated && \App\Models\B2bSetting::current()->auto_documents === 'invoice';
+        return $this->autoMode($o) !== 'order';
+    }
+
+    /** Les documents attendus par le mode automatique existent-ils déjà ? */
+    private function autoDone(PortalOrder $o)
+    {
+        $m = $this->autoMode($o);
+        if ($m === 'invoice') return (bool) $o->erp_invoice_id;
+        if ($m === 'bl') return (bool) $o->erp_delivery_note_id;
+        return (bool) $o->erp_document_id;
+    }
+
+    /**
+     * « Accepter + BL » (vendeur) : crée le BL non facturé de la commande vente liée à la commande portail.
+     * $force = true : sortir même si le stock du magasin ne couvre pas (le stock deviendra négatif, comme dans les ventes).
+     * @return array ['ok'=>bool, 'stock'=>bool (échec dû au stock), 'message'=>?, 'bl'=>?numdoc]
+     */
+    public function deliver(PortalOrder $o, $force = false)
+    {
+        try {
+            $numdoc = DB::transaction(function () use ($o, $force) {
+                $o = PortalOrder::lockForUpdate()->findOrFail($o->id);
+                $o->load('lines');
+                if ($o->erp_delivery_note_id) { $d = DeliveryNote::find($o->erp_delivery_note_id); return $d ? $d->numdoc : null; }   // déjà fait
+                $customer = Customer::with(['tvaGroup', 'paymentTerm'])->findOrFail($o->customer_id);
+                $so = $o->erp_document_id ? SalesOrder::lockForUpdate()->with('lines')->find($o->erp_document_id) : null;
+                if (!$so) $so = $this->createSalesOrder($o, $customer, true);
+                elseif (DeliveryNote::where('sales_order_id', $so->id)->exists() || !in_array($so->status, ['brouillon', 'validée'], true)) {
+                    throw new \Exception('La commande vente ' . $so->numdoc . " a déjà été traitée dans l'ERP : continuez-la là-bas.");
+                }
+                $bl = $this->createDelivery($o, $so, $customer, false, !$force);
+                return $bl->numdoc;
+            });
+            return ['ok' => true, 'stock' => false, 'bl' => $numdoc];
+        } catch (\DomainException $e) {
+            return ['ok' => false, 'stock' => true, 'message' => $e->getMessage()];
+        } catch (\Throwable $e) {
+            Log::channel('single')->error('portal deliver failed', ['order' => $o->id, 'e' => $e->getMessage()]);
+            return ['ok' => false, 'stock' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Magasin de sortie d'une commande vente : celui qui couvre le mieux les quantités (la commande d'abord, puis le plus petit n°).
+     * Verrouille les lignes de stock concernées. @return array [storeId, couvre toutes les lignes ?, [ligne_id => Item]]
+     */
+    private function exitStore(SalesOrder $so)
+    {
+        $items = []; $need = [];
+        foreach ($so->lines as $line) {
+            $it = Item::where('code', $line->article_code)->first();
+            $items[$line->id] = $it;
+            if ($it) $need[$it->id] = (isset($need[$it->id]) ? $need[$it->id] : 0) + (float) $line->ordered_quantity;
+        }
+        $orderStore = $so->store_id ?: self::STORE_ID;
+        if (!$need) return [$orderStore, true, $items];
+        $map = []; $stores = [$orderStore => true];
+        foreach (DB::table('stocks')->whereIn('item_id', array_keys($need))->lockForUpdate()->get(['item_id', 'store_id', 'quantity']) as $r) {
+            $map[$r->item_id][$r->store_id] = (float) $r->quantity; $stores[$r->store_id] = true;
+        }
+        $best = $orderStore; $bestScore = -1; $bestQty = -1; $bestCovers = false;
+        foreach (array_keys($stores) as $sid) {
+            $score = 0; $qty = 0;
+            foreach ($need as $itemId => $n) {
+                $have = isset($map[$itemId][$sid]) ? $map[$itemId][$sid] : 0;
+                if ($have >= $n - 0.0005) $score++;
+                $qty += max(0, min($have, $n));
+            }
+            if ($score > $bestScore || ($score === $bestScore && $qty > $bestQty + 0.0005)) { $best = $sid; $bestScore = $score; $bestQty = $qty; $bestCovers = ($score === count($need)); }
+        }
+        return [$best, $bestCovers, $items];
     }
 
     /** Supprime la commande vente brouillon liée (refus / annulation). false = déjà traitée dans l'ERP, on ne touche à rien. */
@@ -77,13 +167,14 @@ class PortalErpBridge
         return true;
     }
 
-    /** Stock suffisant pour TOUTES les lignes ? (condition de la validation automatique) */
+    /** Stock suffisant pour TOUTES les lignes ? (condition de la validation automatique, tous magasins confondus) */
     public function stockCovers(PortalOrder $o)
     {
         $o->loadMissing('lines');
         $act = $o->lines->where('removed', false);
         $sums = DB::table('stocks')->whereIn('item_id', $act->pluck('item_id')->all())->select('item_id', DB::raw('SUM(quantity) as q'))->groupBy('item_id')->pluck('q', 'item_id')->all();
-        foreach ($act as $l) { if ((float) ($sums[$l->item_id] ?? 0) < $l->qty) return false; }
+        $held = PortalReservation::reservedMap($act->pluck('item_id')->all(), $o->id);   // réservé par les AUTRES commandes portail (option de réservation)
+        foreach ($act as $l) { if ((float) ($sums[$l->item_id] ?? 0) - (float) ($held[$l->item_id] ?? 0) < $l->qty) return false; }
         return true;
     }
 
@@ -174,19 +265,31 @@ class PortalErpBridge
         return $so->load('lines');
     }
 
-    private function createDeliveryAndInvoice(PortalOrder $o, SalesOrder $so, Customer $customer)
+    /**
+     * BL de la commande vente (sortie de stock dans le magasin qui a le stock) ; + facture si $withInvoice.
+     * $strict : lève une DomainException si le magasin choisi ne couvre pas toutes les lignes (validation automatique).
+     * Le BL n'est « facturé » d'office que si la facture est créée en même temps.
+     */
+    private function createDelivery(PortalOrder $o, SalesOrder $so, Customer $customer, $withInvoice, $strict)
     {
         $tva = (float) ($so->tva_rate ?? 0);
+        list($storeId, $covers, $items) = $this->exitStore($so);
+        if ($strict && !$covers) {
+            throw new \DomainException('stock insuffisant sur au moins une ligne dans le magasin de sortie.');
+        }
+        if ($storeId != ($so->store_id ?: self::STORE_ID)) $so->update(['store_id' => $storeId]);   // les retours remettront le stock dans ce magasin
+        if ($so->status !== 'validée') $so->update(['status' => 'validée']);
+
         list($sBl, $numBl) = $this->nextNumdoc('bon_livraison', DeliveryNote::class);
 
         $bl = DeliveryNote::create([
             'sales_order_id' => $so->id, 'customer_id' => $customer->id, 'delivery_date' => now(), 'status' => 'expédié',
             'total_delivered' => 0, 'total_ht' => 0, 'total_ttc' => 0, 'numclient' => $customer->code,
-            'tva_rate' => $tva, 'numdoc' => $numBl, 'notes' => $this->lineNotes($o), 'store_id' => self::STORE_ID, 'invoiced' => true,
+            'tva_rate' => $tva, 'numdoc' => $numBl, 'notes' => $this->lineNotes($o), 'store_id' => $storeId, 'invoiced' => (bool) $withInvoice,
         ]);
         $delivered = 0; $ht = 0;
         foreach ($so->lines as $line) {
-            $item = Item::where('code', $line->article_code)->first();
+            $item = isset($items[$line->id]) ? $items[$line->id] : Item::where('code', $line->article_code)->first();
             $lht = $line->ordered_quantity * $line->unit_price_ht * (1 - ($line->remise ?? 0) / 100);
             DeliveryNoteLine::create([
                 'delivery_note_id' => $bl->id, 'article_code' => $line->article_code, 'delivered_quantity' => $line->ordered_quantity,
@@ -196,10 +299,10 @@ class PortalErpBridge
             ]);
             $delivered += $line->ordered_quantity; $ht += $lht;
             if ($item) {
-                $stock = Stock::firstOrNew(['item_id' => $item->id, 'store_id' => self::STORE_ID]);
+                $stock = Stock::firstOrNew(['item_id' => $item->id, 'store_id' => $storeId]);
                 $stock->quantity = ($stock->quantity ?? 0) - $line->ordered_quantity; $stock->save();
                 StockMovement::create([
-                    'item_id' => $item->id, 'store_id' => self::STORE_ID, 'type' => 'vente', 'quantity' => -$line->ordered_quantity,
+                    'item_id' => $item->id, 'store_id' => $storeId, 'type' => 'vente', 'quantity' => -$line->ordered_quantity,
                     'cost_price' => $line->unit_price_ht * (1 - ($line->remise ?? 0) / 100), 'supplier_name' => $customer->name,
                     'reason' => 'Validation bon de livraison #' . $numBl, 'reference' => $numBl,
                 ]);
@@ -209,6 +312,14 @@ class PortalErpBridge
         $bl->update(['total_delivered' => $delivered, 'total_ht' => $ht, 'total_ttc' => $ttc]);
         $sBl->last_number += 1; $sBl->save();
 
+        $o->erp_delivery_note_id = $bl->id;
+        if ($withInvoice) $this->createInvoice($o, $bl, $customer, $tva, $ht, $ttc);
+        $o->save();
+        return $bl;
+    }
+
+    private function createInvoice(PortalOrder $o, DeliveryNote $bl, Customer $customer, $tva, $ht, $ttc)
+    {
         list($sIn, $numIn) = $this->nextNumdoc('facture_vente', Invoice::class);
         $due = $customer->paymentTerm ? Carbon::now()->addDays($customer->paymentTerm->days) : null;
         $inv = Invoice::create([
@@ -226,6 +337,6 @@ class PortalErpBridge
         $inv->deliveryNotes()->attach($bl->id);
         $sIn->last_number += 1; $sIn->save();
 
-        $o->erp_document_type = 'invoice'; $o->erp_delivery_note_id = $bl->id; $o->erp_invoice_id = $inv->id; $o->erp_invoice_numdoc = $numIn; $o->save();
+        $o->erp_document_type = 'invoice'; $o->erp_invoice_id = $inv->id; $o->erp_invoice_numdoc = $numIn;
     }
 }

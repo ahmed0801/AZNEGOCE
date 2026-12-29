@@ -21,6 +21,7 @@ class B2bSetting extends Model
         'auto_print'        => 'boolean',
         'notify_new_order'  => 'boolean',
         'portal_show_erp_quotes' => 'boolean',
+        'reserve_stock'     => 'boolean',
         'margin_guard'      => 'boolean',
         'min_margin_percent' => 'float',
         'min_order_amount'  => 'float',
@@ -30,7 +31,7 @@ class B2bSetting extends Model
     ];
 
     const BOOLEANS = ['portal_enabled', 'auto_validate', 'block_over_credit', 'allow_particulier',
-                      'show_prices', 'show_prices_oos', 'allow_oos_orders', 'show_stock', 'auto_print', 'notify_new_order', 'margin_guard', 'portal_show_erp_quotes'];
+                      'show_prices', 'show_prices_oos', 'allow_oos_orders', 'show_stock', 'auto_print', 'notify_new_order', 'margin_guard', 'portal_show_erp_quotes', 'reserve_stock'];
 
     /** Contenu du bon de préparation A4 (cases à cocher de la page Impression). */
     const PRINT_OPTION_DEFAULTS = ['prices' => true, 'brand' => true, 'checkbox' => true, 'note' => true, 'mode' => true];

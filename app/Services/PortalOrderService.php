@@ -46,12 +46,14 @@ class PortalOrderService
                 $rows = DB::table('portal_cart_items')->where('b2b_user_id', $this->user->id)->orderBy('id')->lockForUpdate()->get();
                 if ($rows->isEmpty()) return ['err' => 'Votre panier est vide.'];
 
-                $items = Item::with(['brand', 'discountGroup'])->whereIn('id', $rows->pluck('item_id')->all())->where('is_active', 1)->get()->keyBy('id');
+                $itemQ = Item::with(['brand', 'discountGroup'])->whereIn('id', $rows->pluck('item_id')->all())->where('is_active', 1);
+                if (PortalReservation::enabled()) $itemQ->orderBy('id')->lockForUpdate();   // réservation : deux commandes sur la même pièce passent l'une après l'autre
+                $items = $itemQ->get()->keyBy('id');
                 $lines = []; $promoSold = []; $ht = 0.0; $tva = 0.0; $units = 0;
                 foreach ($rows as $r) {
                     $it = $items->get($r->item_id);
                     if (!$it) continue;                                   // article retiré du catalogue entre-temps
-                    if ((!$this->s->showsOosPrices() || !$this->s->allowsOosOrders()) && (float) DB::table('stocks')->where('item_id', $it->id)->sum('quantity') <= 0) return ['err' => '« ' . $it->code . ' » est en rupture : retirez-le du panier ou demandez-nous un devis.'];
+                    if ((!$this->s->showsOosPrices() || !$this->s->allowsOosOrders()) && PortalReservation::available($it->id) <= 0) return ['err' => '« ' . $it->code . ' » est en rupture : retirez-le du panier ou demandez-nous un devis.'];
                     $p = $this->pricing->price($it, $this->customer);
                     if (!$p || $p['net_ht'] === null) return ['err' => 'Le prix de « ' . $it->code . ' » est indisponible. Contactez-nous.'];
                     if ((float) $p['net_ht'] <= 0 && in_array($this->s->zero_price_mode ?: 'both', ['block', 'both'], true)) return ['err' => '« ' . $it->code . ' » est sur demande : retirez-le du panier ou contactez-nous.'];

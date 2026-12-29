@@ -82,7 +82,7 @@ class PortalCatalogController extends Controller
 
         if ($browse) {
             $favRows = $svc->rows(
-                \App\Models\Item::query()->select('items.*', DB::raw('COALESCE((SELECT SUM(quantity) FROM stocks WHERE stocks.item_id = items.id),0) AS stock_qty'))
+                \App\Models\Item::query()->select('items.*', DB::raw(\App\Services\PortalCatalogService::stockSql() . ' AS stock_qty'))
                     ->where('items.is_active', 1)->with(['brand', 'category', 'unit', 'discountGroup'])
                     ->whereIn('items.id', function ($s) use ($c) { $s->select('item_id')->from('portal_favorites')->where('customer_id', $c['customer']->id); })
                     ->orderBy('items.code')->limit(6)->get(),

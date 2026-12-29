@@ -55,7 +55,7 @@ class PortalCartService
     private function oosBlocked(Item $item)
     {
         if ($this->s->showsOosPrices() && $this->s->allowsOosOrders()) return false;
-        return (float) DB::table('stocks')->where('item_id', $item->id)->sum('quantity') <= 0;
+        return PortalReservation::available($item->id) <= 0;
     }
 
     public function add($itemId, $qty)
@@ -95,7 +95,7 @@ class PortalCartService
     {
         $rows = DB::table('portal_cart_items')->where('b2b_user_id', $this->user->id)->orderBy('id')->get();
         $items = $rows->isEmpty() ? collect() : Item::with(['brand', 'discountGroup'])
-            ->select('items.*', DB::raw('COALESCE((SELECT SUM(quantity) FROM stocks WHERE stocks.item_id = items.id),0) AS stock_qty'))
+            ->select('items.*', DB::raw(\App\Services\PortalCatalogService::stockSql() . ' AS stock_qty'))
             ->whereIn('items.id', $rows->pluck('item_id')->all())->where('items.is_active', 1)->get()->keyBy('id');
 
         $showPrices = $this->s->show_prices && $this->cs->show_prices;

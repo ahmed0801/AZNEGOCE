@@ -49,7 +49,7 @@ class B2bSettingController extends Controller
             'min_margin_percent'  => 'nullable|numeric|min:0|max:500',
             'stock_display'       => 'required|in:exact,threshold,hidden',
             'zero_price_mode'     => 'sometimes|in:allow,hide,block,both',
-            'auto_documents'      => 'sometimes|in:order,invoice',
+            'auto_documents'      => 'sometimes|in:order,bl,invoice',
             'portal_mode'         => 'sometimes|in:full,quotes',
             'portal_show_erp_quotes' => 'sometimes|boolean',
             'stock_low_threshold' => 'nullable|integer|min:0|max:100000',
@@ -75,6 +75,7 @@ class B2bSettingController extends Controller
         }
         if (!\Illuminate\Support\Facades\Schema::hasColumn('b2b_settings', 'show_prices_oos')) unset($data['show_prices_oos']);   // migration pas encore passée
         if (!\Illuminate\Support\Facades\Schema::hasColumn('b2b_settings', 'allow_oos_orders')) unset($data['allow_oos_orders']);   // migration pas encore passée
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('b2b_settings', 'reserve_stock')) unset($data['reserve_stock']);   // migration pas encore passée
         if (empty($data['portal_mode'])) $data['portal_mode'] = $s->portal_mode ?: 'full';
         if (empty($data['zero_price_mode'])) $data['zero_price_mode'] = $s->zero_price_mode ?: 'both';
         if (empty($data['auto_documents'])) $data['auto_documents'] = $s->auto_documents ?: 'order';

@@ -598,6 +598,8 @@
 .po-alert{border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:.9rem}.po-alert.r{background:#fbdcd9;color:#8f1d17}.po-alert.o{background:#fff3cd;color:#7a5600}.po-alert.i{background:#e7f1fe;color:#0b4fa8}
 .po-lines th,.po-lines td{padding:8px 10px;font-size:.88rem;border-top:1px solid #eef0f2;text-align:left}.po-lines .r{text-align:right;white-space:nowrap}
 .po-short{color:#b3261e;font-weight:600}
+.po-chk{width:34px;text-align:center}.po-chk input{width:16px;height:16px;cursor:pointer}
+.po-bulk{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:#eef6ff;border:1px solid #b9d7f5;border-radius:10px;padding:8px 14px;margin-bottom:10px}.po-bulk.on{display:flex}.po-bulk b{color:#0b4f8a}.po-bulk .small{flex:1 1 100%}
 .po-lines td.r input.form-control{display:inline-block;width:auto;margin-left:auto;text-align:right}.po-lines th:first-child,.po-lines td:first-child{width:40%;white-space:normal;word-break:break-word}.po-lines td.r .btn{min-width:34px}
 </style>
 
@@ -617,9 +619,16 @@
   <button class="po-tab" data-s="all">Toutes</button>
 </div>
 
+<div class="po-bulk" id="poBulk">
+  <span><b id="poBulkN">0</b> commande(s) sélectionnée(s)</span>
+  <button class="btn btn-sm btn-success" id="poBulkBl" title="Accepte les commandes ET crée leurs bons de livraison (stock sorti, sans facture). Les commandes dont le stock est insuffisant restent à valider."><i class="fas fa-truck me-1"></i>Accepter + BL</button>
+  <button class="btn btn-sm btn-outline-success" id="poBulkOk">Accepter (sans BL)</button>
+  <button class="btn btn-sm btn-light" id="poBulkNone">Tout désélectionner</button>
+  <span class="small text-muted" id="poBulkMsg"></span>
+</div>
 <div class="po-wrap"><table>
-  <thead><tr><th>N°</th><th>Reçue</th><th>Client</th><th>Articles</th><th class="text-end">Total TTC</th><th>Réception</th><th>Statut</th></tr></thead>
-  <tbody id="poBody"><tr><td colspan="7" class="text-center text-muted p-4">Chargement…</td></tr></tbody>
+  <thead><tr><th class="po-chk"><input type="checkbox" id="poAll" title="Tout sélectionner (commandes à valider)"></th><th>N°</th><th>Reçue</th><th>Client</th><th>Articles</th><th class="text-end">Total TTC</th><th>Réception</th><th>Statut</th></tr></thead>
+  <tbody id="poBody"><tr><td colspan="8" class="text-center text-muted p-4">Chargement…</td></tr></tbody>
 </table></div>
 <div class="d-flex justify-content-center align-items-center gap-3 mt-3" id="poPager"></div>
 
@@ -706,7 +715,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
     var fmt = function (n) { return Number(n).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
-    var st = {s: 'pending', q: '', page: 1}, timer, lastPending = {{ (int) $pending }}, cur = null;
+    var st = {s: 'pending', q: '', page: 1}, timer, lastPending = {{ (int) $pending }}, cur = null, sel = {}, bulkBusy = false;
     function hdr() { return {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': CSRF, 'Content-Type': 'application/json'}; }
     function post(url, body) { return fetch(url, {method: 'POST', credentials: 'same-origin', headers: hdr(), body: JSON.stringify(body || {})}).then(function (r) { return r.json().then(function (j) { j.__ok = r.ok; return j; }); }); }
 
@@ -719,18 +728,64 @@
             if (silent && j.counts.pending > lastPending && window.$ && $.notify) { try { $.notify({message: 'Nouvelle commande portail'}, {type: 'info'}); } catch (e) {} }
             lastPending = j.counts.pending;
             $('poBody').innerHTML = j.rows.length ? j.rows.map(function (o) {
-                return '<tr data-id="' + o.id + '"><td class="po-n">' + esc(o.number) + '</td><td>' + esc(o.created) + '<div class="small text-muted">' + esc(o.ago) + '</div></td>' +
+                return '<tr data-id="' + o.id + '"><td class="po-chk">' + (o.status === 'pending' ? '<input type="checkbox" class="poSel" value="' + o.id + '"' + (sel[o.id] ? ' checked' : '') + '>' : '') + '</td><td class="po-n">' + esc(o.number) + '</td><td>' + esc(o.created) + '<div class="small text-muted">' + esc(o.ago) + '</div></td>' +
                     '<td><b>' + esc(o.customer) + '</b><div class="small text-muted">' + esc(o.user || '') + '</div>' + (o.credit_warning ? '<div class="po-warn">Dépasse le plafond de crédit</div>' : '') + '</td>' +
                     '<td>' + o.lines + ' réf., ' + o.units + ' pièces</td><td class="text-end"><b>' + fmt(o.total_ttc) + ' €</b></td>' +
                     '<td>' + (o.mode === 'pickup' ? 'Retrait' : 'Livraison') + '</td><td><span class="po-st ' + o.status + '">' + esc(o.status_label) + '</span>' + (o.auto ? '<div class="small text-muted">auto</div>' : '') + '</td></tr>';
-            }).join('') : '<tr><td colspan="7" class="text-center text-muted p-4">Aucune commande dans cette liste.</td></tr>';
+            }).join('') : '<tr><td colspan="8" class="text-center text-muted p-4">Aucune commande dans cette liste.</td></tr>';
+            bulkUi();
             $('poPager').innerHTML = j.last > 1 ? '<button class="btn btn-sm btn-outline-secondary" ' + (j.page <= 1 ? 'disabled' : '') + ' data-p="' + (j.page - 1) + '">Précédent</button><span class="text-muted">Page ' + j.page + ' sur ' + j.last + '</span><button class="btn btn-sm btn-outline-secondary" ' + (j.page >= j.last ? 'disabled' : '') + ' data-p="' + (j.page + 1) + '">Suivant</button>' : '';
         });
     }
     $('poTabs').addEventListener('click', function (e) { var b = e.target.closest('.po-tab'); if (!b) return; st.s = b.getAttribute('data-s'); st.page = 1; [].forEach.call($('poTabs').children, function (x) { x.classList.toggle('on', x === b); }); load(); });
     $('poQ').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { st.q = $('poQ').value; st.page = 1; load(); }, 300); });
     $('poPager').addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (b && !b.disabled) { st.page = parseInt(b.getAttribute('data-p'), 10); load(); } });
-    $('poBody').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-id]'); if (tr) open(tr.getAttribute('data-id')); });
+    $('poBody').addEventListener('click', function (e) {
+        if (e.target.closest('.po-chk')) return;
+        var tr = e.target.closest('tr[data-id]'); if (tr) open(tr.getAttribute('data-id'));
+    });
+    // ── sélection multiple (commandes à valider)
+    function selIds() { return Object.keys(sel).filter(function (k) { return sel[k]; }); }
+    function bulkUi() {
+        var n = selIds().length, bar = $('poBulk');
+        bar.classList.toggle('on', n > 0 || bulkBusy);
+        $('poBulkN').textContent = n;
+        var boxes = document.querySelectorAll('#poBody .poSel'), all = $('poAll');
+        all.checked = boxes.length > 0 && [].every.call(boxes, function (c) { return c.checked; });
+        all.disabled = boxes.length === 0;
+    }
+    $('poBody').addEventListener('change', function (e) {
+        if (!e.target.classList.contains('poSel')) return;
+        sel[e.target.value] = e.target.checked; bulkUi();
+    });
+    $('poAll').addEventListener('change', function () {
+        var on = $('poAll').checked;
+        [].forEach.call(document.querySelectorAll('#poBody .poSel'), function (c) { c.checked = on; sel[c.value] = on; });
+        bulkUi();
+    });
+    $('poBulkNone').addEventListener('click', function () { sel = {}; [].forEach.call(document.querySelectorAll('#poBody .poSel'), function (c) { c.checked = false; }); $('poBulkMsg').textContent = ''; bulkUi(); });
+    function bulk(docs) {
+        var ids = selIds(); if (!ids.length || bulkBusy) return;
+        var label = docs === 'bl' ? 'accepter ET créer le BL de' : 'accepter';
+        if (!window.confirm('Voulez-vous ' + label + ' ' + ids.length + ' commande(s) ?' + (docs === 'bl' ? '\n\nLe stock sortira immédiatement. Les commandes dont le stock est insuffisant ne seront pas traitées.' : ''))) return;
+        bulkBusy = true; ['poBulkBl', 'poBulkOk', 'poBulkNone'].forEach(function (k) { $(k).disabled = true; });
+        var ok = 0, bad = [], i = 0, m = $('poBulkMsg');
+        (function next() {
+            if (i >= ids.length) {
+                bulkBusy = false; ['poBulkBl', 'poBulkOk', 'poBulkNone'].forEach(function (k) { $(k).disabled = false; });
+                sel = {}; ids.forEach(function (id) { if (bad.some(function (b) { return b.id === id; })) sel[id] = true; });
+                m.style.color = bad.length ? '#b3261e' : '#0f7b55';
+                m.textContent = ok + ' commande(s) traitée(s)' + (bad.length ? ' · ' + bad.length + ' non traitée(s) : ' + bad.slice(0, 3).map(function (b) { return b.n + ' (' + b.m + ')'; }).join(' ; ') + (bad.length > 3 ? ' …' : '') : '.');
+                load(); return;
+            }
+            var id = ids[i++]; m.style.color = '#475569'; m.textContent = 'Traitement ' + i + ' / ' + ids.length + '…';
+            post(U.show + '/' + id + '/validate', {documents: docs, force: 0}).then(function (j) {
+                if (j.ok) ok++; else { var tr = document.querySelector('#poBody tr[data-id="' + id + '"] .po-n'); bad.push({id: id, n: tr ? tr.textContent : '#' + id, m: (j.message || 'refusée').replace(/^Stock insuffisant : /, 'stock insuffisant : ')}); }
+            }).catch(function () { bad.push({id: id, n: '#' + id, m: 'erreur réseau'}); }).then(next);
+        })();
+    }
+    $('poBulkBl').addEventListener('click', function () { bulk('bl'); });
+    $('poBulkOk').addEventListener('click', function () { bulk('order'); });
     $('poClose').addEventListener('click', close); $('poVeil').addEventListener('click', close);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
     function close() { $('poPan').classList.remove('on'); $('poVeil').classList.remove('on'); }
@@ -759,12 +814,12 @@
         if (o.modified && !ed) h += '<div class="po-alert o">Commande acceptée <b>avec modifications</b>' + (o.orig_total_ttc !== null ? ' (total initial ' + fmt(o.orig_total_ttc) + ' € TTC)' : '') + '.</div>';
         h += '<div class="mt-3"><label class="small fw-bold">Note interne (invisible pour le client)</label><textarea id="poNote" class="form-control" rows="2" maxlength="1000">' + esc(o.internal_note || '') + '</textarea></div>';
         if (o.erp_error) h += '<div class="po-alert r mt-3"><b>Création dans l\'ERP impossible :</b> ' + esc(o.erp_error) + ' <button class="btn btn-sm btn-light ms-2" id="poRetry">Réessayer</button></div>';
-        if (o.erp_numdoc) h += '<div class="po-alert i mt-3"><b>ERP :</b> commande vente <a href="' + esc(o.erp_url) + '" target="_blank"><b>' + esc(o.erp_numdoc) + '</b></a>' + (o.erp_invoice_numdoc ? ' · facture <b>' + esc(o.erp_invoice_numdoc) + '</b> générée automatiquement' : (o.status === 'refused' || o.status === 'cancelled' ? '' : ' (brouillon) : convertissez-la en bon de livraison ou en facture depuis la liste des commandes de vente.')) + '</div>';
+        if (o.erp_numdoc) h += '<div class="po-alert i mt-3"><b>ERP :</b> commande vente <a href="' + esc(o.erp_url) + '" target="_blank"><b>' + esc(o.erp_numdoc) + '</b></a>' + (o.erp_bl_numdoc ? ' · BL <b>' + esc(o.erp_bl_numdoc) + '</b> généré, stock sorti' : '') + (o.erp_invoice_numdoc ? ' · facture <b>' + esc(o.erp_invoice_numdoc) + '</b> générée automatiquement' : (o.status === 'refused' || o.status === 'cancelled' || o.erp_bl_numdoc ? (o.erp_bl_numdoc && !o.erp_invoice_numdoc && o.status === 'validated' ? ' (à facturer depuis les bons de livraison)' : '') : ' (brouillon) : convertissez-la en bon de livraison ou en facture depuis la liste des commandes de vente.')) + '</div>';
         if (o.print) h += '<div class="po-alert ' + (o.print.state === 'fail' ? 'r' : (o.print.state === 'ok' ? 'i' : 'o')) + ' mt-3"><i class="fas fa-print me-1"></i>' + esc(o.print.text) + '</div>';
         if (o.status === 'validated') h += '<div class="po-alert i mt-3">Validée' + (o.validated_at ? ' le ' + esc(o.validated_at) : '') + (o.auto ? ' automatiquement' : '') + '.</div>';
         $('poDetail').innerHTML = h; recalc();
         var f = '';
-        if (o.status === 'pending') f += '<button class="btn btn-success" id="poOk"><i class="fas fa-check me-1"></i><span id="poOkT">Accepter la commande</span></button><button class="btn btn-outline-danger" id="poNo">Refuser</button>';
+        if (o.status === 'pending') f += '<button class="btn btn-success" id="poOkBl" title="Accepte la commande ET crée le bon de livraison (le stock sort tout de suite, pas de facture)"><i class="fas fa-truck me-1"></i>Accepter + BL</button><button class="btn btn-outline-success" id="poOk"><i class="fas fa-check me-1"></i><span id="poOkT">Accepter la commande</span></button><button class="btn btn-outline-danger" id="poNo">Refuser</button>';
         f += '<button class="btn btn-outline-secondary" id="poPrint"><i class="fas fa-print me-1"></i>Imprimer le ticket</button><button class="btn btn-outline-secondary" id="poSaveNote">Enregistrer la note</button><span class="small text-muted" id="poMsg"></span>';
         $('poFoot').innerHTML = f;
     }
@@ -775,7 +830,7 @@
         var hint = (l.eqty != l.qty || Math.abs(l.epx - l.unit_ht) > 0.00005) ? '<div class="small text-muted">commandé : ' + l.qty + ' × ' + fmt(l.unit_ht) + '</div>' : '';
         return '<tr id="poR' + i + '" style="' + (l.edel ? 'opacity:.45' : '') + '"><td><b>' + esc(l.code) + '</b> <span class="text-muted">' + esc(l.brand || '') + '</span><br>' + esc(l.name) + (l.discount > 0 ? '<div class="small text-muted">remise client −' + l.discount + ' %</div>' : '') + '<div id="poH' + i + '">' + hint + '</div></td>' +
             '<td class="r"><input type="number" min="1" step="1" class="form-control form-control-sm poQty" data-i="' + i + '" value="' + l.eqty + '" style="width:76px;text-align:right"' + (l.edel ? ' disabled' : '') + '></td>' +
-            '<td class="r ' + (l.short ? 'po-short' : '') + '" id="poS' + i + '">' + l.stock + '</td>' +
+            '<td class="r ' + (l.short ? 'po-short' : '') + '" id="poS' + i + '">' + l.stock + (l.reserved ? '<div class="small text-muted" title="Quantité réservée par d\'autres commandes du portail en attente">(' + l.reserved + ' réservé)</div>' : '') + '</td>' +
             '<td class="r"><input type="number" min="0" step="0.01" class="form-control form-control-sm poPx" data-i="' + i + '" value="' + (Math.round(l.epx * 100) / 100) + '" style="width:96px;text-align:right"' + (l.edel ? ' disabled' : '') + '></td>' +
             '<td class="r"><b id="poL' + i + '"></b></td><td class="r"><button type="button" class="btn btn-sm ' + (l.edel ? 'btn-outline-secondary' : 'btn-outline-danger') + ' poDel" data-i="' + i + '" title="' + (l.edel ? 'Remettre la ligne' : 'Retirer la ligne') + '">' + (l.edel ? '↺' : '✕') + '</button></td></tr>';
     }
@@ -819,7 +874,20 @@
     $('poDetail').addEventListener('click', function (e) { if (e.target.id === 'poRetry') { e.target.disabled = true; post(U.show + '/' + cur.id + '/retry-erp').then(function (j) { if (j.ok) { load(); open(cur.id); } else { e.target.disabled = false; alert(j.message || 'Impossible.'); } }); } });
     $('poFoot').addEventListener('click', function (e) {
         var id = cur.id, b = e.target.closest('button'); if (!b) return;
-        if (b.id === 'poOk') { b.disabled = true; var go = function () { return post(U.show + '/' + id + '/validate', {internal_note: $('poNote').value}); }; (dirty() ? saveEdits().then(function (s) { if (!s.ok) { throw new Error(s.message || 'Modification impossible.'); } return go(); }) : go()).then(function (j) { if (j.ok) { load(); open(id); } else { msg(j.message || 'Impossible.', true); b.disabled = false; } }).catch(function (er) { msg(er.message || 'Impossible.', true); b.disabled = false; }); }
+        if (b.id === 'poOk' || b.id === 'poOkBl') {
+            var docs = b.id === 'poOkBl' ? 'bl' : 'order', both = [$('poOk'), $('poOkBl')];
+            both.forEach(function (x) { if (x) x.disabled = true; });
+            var back = function () { both.forEach(function (x) { if (x) x.disabled = false; }); };
+            var go = function (force) { return post(U.show + '/' + id + '/validate', {internal_note: $('poNote').value, documents: docs, force: force ? 1 : 0}); };
+            var run = function (force) {
+                return go(force).then(function (j) {
+                    if (j.ok) { load(); open(id); return; }
+                    if (j.stock && !force && window.confirm((j.message || 'Stock insuffisant.') + '\n\nCréer le BL quand même ? Le stock deviendra négatif.')) return run(true);
+                    msg(j.message || 'Impossible.', true); back();
+                });
+            };
+            (dirty() ? saveEdits().then(function (s) { if (!s.ok) { throw new Error(s.message || 'Modification impossible.'); } return run(false); }) : run(false)).catch(function (er) { msg(er.message || 'Impossible.', true); back(); });
+        }
         else if (b.id === 'poNo') {
             $('poFoot').innerHTML = '<input type="text" id="poWhy" class="form-control" style="flex:1;min-width:220px" maxlength="255" placeholder="Motif du refus (visible par le client)"><button class="btn btn-danger" id="poNo2">Confirmer le refus</button><button class="btn btn-light" id="poBack">Retour</button><span class="small" id="poMsg"></span>'; $('poWhy').focus();
         }

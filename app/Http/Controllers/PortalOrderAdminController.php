@@ -82,6 +82,7 @@ class PortalOrderAdminController extends Controller
     {
         $o = PortalOrder::with(['lines', 'customer', 'user'])->findOrFail($id);
         $stock = DB::table('stocks')->whereIn('item_id', $o->lines->pluck('item_id')->all())->select('item_id', DB::raw('SUM(quantity) as q'))->groupBy('item_id')->pluck('q', 'item_id')->all();
+        $held = \App\Services\PortalReservation::reservedMap($o->lines->pluck('item_id')->all(), $o->id);   // réservé par les AUTRES commandes portail (option activée)
         $c = $o->customer;
         return response()->json($this->row($o) + [
             'po_ref' => $o->po_ref, 'note' => $o->note, 'internal_note' => $o->internal_note, 'refuse_reason' => $o->refuse_reason,
@@ -93,24 +94,35 @@ class PortalOrderAdminController extends Controller
             'erp_document_id' => $o->erp_document_id, 'erp_numdoc' => $o->erp_numdoc, 'erp_error' => $o->erp_error,
             'erp_url' => $o->erp_document_id ? url('/sales/' . $o->erp_document_id . '/edit') : null,
             'erp_invoice_numdoc' => $o->erp_invoice_numdoc, 'erp_invoice_id' => $o->erp_invoice_id,
+            'erp_bl_numdoc' => $o->erp_delivery_note_id ? DB::table('delivery_notes')->where('id', $o->erp_delivery_note_id)->value('numdoc') : null,
             'modified' => (bool) $o->modified, 'vendor_message' => $o->vendor_message, 'orig_total_ttc' => $o->orig_total_ttc !== null ? (float) $o->orig_total_ttc : null,
             'print' => $this->printInfo($o),
-            'items' => $o->lines->map(function ($l) use ($stock) {
-                $st = (float) ($stock[$l->item_id] ?? 0);
+            'items' => $o->lines->map(function ($l) use ($stock, $held) {
+                $hd = (float) ($held[$l->item_id] ?? 0);
+                $st = (float) ($stock[$l->item_id] ?? 0) - $hd;
                 return ['id' => $l->id, 'removed' => (bool) $l->removed, 'orig_qty' => $l->orig_qty, 'orig_unit_ht' => $l->orig_unit_ht !== null ? (float) $l->orig_unit_ht : null, 'tva_rate' => (float) $l->tva_rate, 'code' => $l->code, 'name' => $l->name, 'brand' => $l->brand, 'qty' => $l->qty, 'unit_ht' => (float) $l->unit_ht, 'list_ht' => (float) $l->list_ht,
-                        'discount' => (float) $l->discount, 'line_ht' => (float) $l->line_ht, 'stock' => $st, 'short' => $st < $l->qty];
+                        'discount' => (float) $l->discount, 'line_ht' => (float) $l->line_ht, 'stock' => $st, 'reserved' => $hd, 'short' => $st < $l->qty];
             })->all(),
         ]);
     }
 
     public function validateOrder(Request $request, $id)
     {
-        $v = $request->validate(['internal_note' => 'nullable|string|max:1000']);
+        $v = $request->validate(['internal_note' => 'nullable|string|max:1000', 'documents' => 'nullable|in:order,bl', 'force' => 'nullable|boolean']);
         $o = PortalOrder::findOrFail($id);
         if ($o->status !== 'pending') return response()->json(['ok' => false, 'message' => 'Cette commande a déjà été traitée.'], 409);
+        $bridge = new PortalErpBridge();
         if (!$o->erp_document_id) {
-            $r = (new PortalErpBridge())->sync($o);
+            $r = $bridge->sync($o);
             if (!$r['ok']) return response()->json(['ok' => false, 'message' => 'Création de la commande vente impossible : ' . $r['message']], 422);
+        }
+        // « Accepter + BL » : le BL (non facturé) est créé tout de suite ; en cas d'échec la commande reste « à valider »
+        $blNumdoc = null;
+        if (($v['documents'] ?? 'order') === 'bl') {
+            $o->refresh();
+            $d = $bridge->deliver($o, !empty($v['force']));
+            if (!$d['ok']) return response()->json(['ok' => false, 'stock' => !empty($d['stock']), 'message' => ($d['stock'] ? 'Stock insuffisant : ' : 'Création du BL impossible : ') . $d['message']], 422);
+            $blNumdoc = $d['bl'];
         }
         $o->update(['status' => 'validated', 'validated_by' => Auth::id(), 'validated_at' => now(), 'internal_note' => $v['internal_note'] ?? $o->internal_note]);
 
@@ -126,7 +138,7 @@ class PortalOrderAdminController extends Controller
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::channel('single')->error('portal order print on accept failed', ['order' => $o->id, 'e' => $e->getMessage()]);
         }
-        return response()->json(['ok' => true, 'printed' => $printed, 'print_message' => $printMsg]);
+        return response()->json(['ok' => true, 'printed' => $printed, 'print_message' => $printMsg, 'bl' => $blNumdoc]);
     }
 
     /**

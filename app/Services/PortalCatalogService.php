@@ -25,6 +25,13 @@ class PortalCatalogService
     /** Stock total d'un article : sous-requête corrélée (évalue seulement les articles trouvés, au lieu d'agréger tout le stock à chaque recherche). */
     const STOCK = '(SELECT COALESCE(SUM(sx.quantity), 0) FROM stocks sx WHERE sx.item_id = items.id)';
 
+    /** Stock vu par le portail : stock réel, moins les quantités réservées par les commandes portail en cours si l'option est active. */
+    public static function stockSql()
+    {
+        if (!PortalReservation::enabled()) return self::STOCK;
+        return 'GREATEST(' . self::STOCK . ' - ' . PortalReservation::reservedSql('items.id') . ', 0)';
+    }
+
     private $s;
     private $pricing;
     private $customerId = 0;
@@ -292,7 +299,7 @@ class PortalCatalogService
     private function baseQuery()
     {
         return Item::query()
-            ->select('items.*', DB::raw(self::STOCK . ' AS stock_qty'))
+            ->select('items.*', DB::raw(self::stockSql() . ' AS stock_qty'))
             ->where('items.is_active', 1)
             ->with(['brand', 'category', 'unit', 'discountGroup']);
     }
@@ -320,7 +327,7 @@ class PortalCatalogService
         $qb = $this->baseQuery();
         $this->applyQuery($qb, $f['q'] ?? '', $approx);
         $this->applyFilters($qb, $f);
-        if (!empty($f['stock'])) $qb->whereRaw(self::STOCK . ' > 0');
+        if (!empty($f['stock'])) $qb->whereRaw(self::stockSql() . ' > 0');
         return $qb;
     }
 
@@ -349,7 +356,7 @@ class PortalCatalogService
                 }
                 if ($q !== '') $this->relevanceOrder($qb, $q, $approx);
                 // « en stock d'abord » : calculé seulement si la liste est raisonnable (sinon on trierait le stock de dizaines de milliers d'articles)
-                if (!$capped) $qb->orderByRaw('(' . self::STOCK . ' > 0) DESC');
+                if (!$capped) $qb->orderByRaw('(' . self::stockSql() . ' > 0) DESC');
         }
         $qb->orderBy('items.code');
 
@@ -363,7 +370,7 @@ class PortalCatalogService
             $ids = $this->equivalentIds($items->take(3)->pluck('id')->all(), $items->pluck('id')->all());
             if ($ids) {
                 $eq = $this->baseQuery()->whereIn('items.id', $ids)
-                    ->orderByRaw('(' . self::STOCK . ' > 0) DESC')->orderBy('items.code')->limit(8)->get();
+                    ->orderByRaw('(' . self::stockSql() . ' > 0) DESC')->orderBy('items.code')->limit(8)->get();
                 $equivRows = $this->rows($eq, $customer, $cs);
             }
         }
@@ -381,7 +388,7 @@ class PortalCatalogService
             $qb = DB::table('items')->where('items.is_active', 1);
             $this->applyQuery($qb, $f['q'] ?? '', $approx);
             $this->applyFilters($qb, $f);
-            if (!empty($f['stock'])) $qb->whereRaw(self::STOCK . ' > 0');
+            if (!empty($f['stock'])) $qb->whereRaw(self::stockSql() . ' > 0');
             $sub = $qb->select('items.id')->limit(self::COUNT_CAP + 1);
             return DB::table(DB::raw('(' . $sub->toSql() . ') as c'))->mergeBindings($sub)->count();
         });
@@ -425,7 +432,7 @@ class PortalCatalogService
         $key = 'portal_facets_' . md5(json_encode([$f['q'] ?? '', !empty($f['stock']), $f['ref'] ?? '', $f['refm'] ?? '', $f['desc'] ?? '', $f['descm'] ?? '', (int) ($f['top'] ?? 0), $f['brand'] ?? [], $approx, $this->legacy, $this->hasNameFt()]));
         $rows = Cache::remember($key, 120, function () use ($f, $approx) {
             $qb = DB::table('items')->where('items.is_active', 1);
-            if (!empty($f['stock'])) $qb->whereRaw(self::STOCK . ' > 0');
+            if (!empty($f['stock'])) $qb->whereRaw(self::stockSql() . ' > 0');
             $this->applyQuery($qb, $f['q'] ?? '', $approx);
             if (self::hasShortcut($f)) {   // raccourci : les compteurs tiennent compte de la marque et des filtres du raccourci
                 if (!empty($f['brand'])) $qb->whereIn('items.brand_id', $f['brand']);
@@ -497,7 +504,7 @@ class PortalCatalogService
         $run = function ($approx) use ($f, $q) {
             $qb = $this->searchQuery($f, $approx);
             $this->relevanceOrder($qb, $q, $approx);
-            return $qb->orderByRaw('(' . self::STOCK . ' > 0) DESC')->orderBy('items.code')->limit(7)->get();
+            return $qb->orderByRaw('(' . self::stockSql() . ' > 0) DESC')->orderBy('items.code')->limit(7)->get();
         };
         $items = $run(false);
         if ($items->isEmpty() && $this->hasNameFt() && $this->ftApplicable($q, self::tokens($q))) { $this->legacy = true; $items = $run(false); $this->legacy = false; }   // FULLTEXT n'a rien trouvé : recherche large
@@ -537,7 +544,7 @@ class PortalCatalogService
         $ids = $this->equivalentIds([(int) $itemId]);
         if (!$ids) return [];
         $eq = $this->baseQuery()->whereIn('items.id', $ids)
-            ->orderByRaw('(' . self::STOCK . ' > 0) DESC')->orderBy('items.code')->limit($limit)->get();
+            ->orderByRaw('(' . self::stockSql() . ' > 0) DESC')->orderBy('items.code')->limit($limit)->get();
         return $this->rows($eq, $customer, $cs);
     }
 
@@ -831,10 +838,10 @@ class PortalCatalogService
             if (strlen($n) >= 3) {
                 $qb = $this->baseQuery();
                 if ($this->hasNormColumns()) {
-                    $exact = (clone $qb)->where('items.code_norm', $n)->orderByRaw('(' . self::STOCK . ' > 0) DESC')->limit(2)->get();
+                    $exact = (clone $qb)->where('items.code_norm', $n)->orderByRaw('(' . self::stockSql() . ' > 0) DESC')->limit(2)->get();
                     if ($exact->count()) { $found = $exact->first(); $multi = $exact->count() > 1; }
                     else {
-                        $like = (clone $qb)->where('items.search_refs', 'LIKE', '%' . $this->likeEscape($n) . '%')->orderByRaw('(' . self::STOCK . ' > 0) DESC')->limit(2)->get();
+                        $like = (clone $qb)->where('items.search_refs', 'LIKE', '%' . $this->likeEscape($n) . '%')->orderByRaw('(' . self::stockSql() . ' > 0) DESC')->limit(2)->get();
                         if ($like->count()) { $found = $like->first(); $multi = $like->count() > 1; }
                     }
                 } else {

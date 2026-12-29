@@ -38,7 +38,7 @@ class PortalPromotionController extends Controller
 
             if ($ids) {
                 $items = Item::with(['brand', 'category', 'unit', 'discountGroup'])->whereIn('id', $ids)->where('is_active', 1)
-                    ->selectRaw('items.*, ' . PortalCatalogService::STOCK . ' as stock_qty')->get();
+                    ->selectRaw('items.*, ' . PortalCatalogService::stockSql() . ' as stock_qty')->get();
                 $rows = (new PortalCatalogService($s))->forUser($customer->id, $u->id)->rows($items, $customer, $cs);
                 $pricing = new \App\Services\B2bPricingService($s);
                 foreach ($rows as $r) {
