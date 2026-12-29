@@ -15,7 +15,7 @@ class PortalDashboardService
     public static function scope($q, $c)
     {
         $table = $q->getModel()->getTable();
-        $hasId = Schema::hasColumn($table, 'customer_id'); $hasCode = Schema::hasColumn($table, 'numclient');
+        $hasId = PortalSchema::hasColumn($table, 'customer_id'); $hasCode = PortalSchema::hasColumn($table, 'numclient');
         if ($hasId && $hasCode) {
             $q->where(function ($w) use ($c) {
                 $w->where('customer_id', $c->id)->orWhere(function ($x) use ($c) { $x->whereNull('customer_id')->where('numclient', $c->code); });
@@ -27,7 +27,7 @@ class PortalDashboardService
         } else {
             $q->whereRaw('1 = 0');
         }
-        if (Schema::hasColumn($table, 'status')) {
+        if (PortalSchema::hasColumn($table, 'status')) {
             $q->where(function ($w) { $w->whereNull('status')->orWhereNotIn('status', ['brouillon', 'annulée', 'annulé', 'annulee']); });
         }
         return $q;
@@ -46,12 +46,15 @@ class PortalDashboardService
 
         if ($cs->show_finance) {
             try {
-                $unpaid = self::scope(Invoice::query(), $customer)->where(function ($w) { $w->whereNull('paid')->orWhere('paid', false); })->get(['id', 'total_ttc', 'due_date']);
-                $open = 0.0; $late = 0;
-                foreach ($unpaid as $i) { $open += (float) $i->total_ttc; if ($i->due_date && Carbon::parse($i->due_date)->startOfDay()->lt(Carbon::today())) $late++; }
-                $dn = self::scope(DeliveryNote::query(), $customer)->where(function ($w) { $w->whereNull('invoiced')->orWhere('invoiced', false); });
-                $d['fin'] = ['solde' => (float) ($customer->solde ?? 0), 'unpaid' => $open, 'nUnpaid' => $unpaid->count(), 'late' => $late,
-                             'dn' => (float) (clone $dn)->sum('total_ttc'), 'nDn' => (clone $dn)->count()];
+                // agrégats SQL (au lieu de charger toutes les factures impayées puis de boucler en PHP)
+                $u = self::scope(Invoice::query(), $customer)->where(function ($w) { $w->whereNull('paid')->orWhere('paid', false); })
+                    ->toBase()
+                    ->selectRaw('COUNT(*) AS n, COALESCE(SUM(total_ttc),0) AS s, COALESCE(SUM(CASE WHEN due_date IS NOT NULL AND due_date < ? THEN 1 ELSE 0 END),0) AS late', [Carbon::today()->toDateString()])
+                    ->first();
+                $dn = self::scope(DeliveryNote::query(), $customer)->where(function ($w) { $w->whereNull('invoiced')->orWhere('invoiced', false); })
+                    ->toBase()->selectRaw('COUNT(*) AS n, COALESCE(SUM(total_ttc),0) AS s')->first();
+                $d['fin'] = ['solde' => (float) ($customer->solde ?? 0), 'unpaid' => (float) $u->s, 'nUnpaid' => (int) $u->n, 'late' => (int) $u->late,
+                             'dn' => (float) $dn->s, 'nDn' => (int) $dn->n];
             } catch (\Throwable $e) { $d['fin'] = null; }
         }
         return $d;

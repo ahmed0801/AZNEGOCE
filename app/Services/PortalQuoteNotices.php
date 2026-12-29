@@ -36,10 +36,10 @@ class PortalQuoteNotices
         if (isset(self::$memo[$customerId])) return self::$memo[$customerId];
         $out = ['answered' => [], 'erp' => [], 'count' => 0];
         try {
-            if (!Schema::hasTable('portal_quotes')) return self::$memo[$customerId] = $out;
+            if (!PortalSchema::hasTable('portal_quotes')) return self::$memo[$customerId] = $out;
             $out['answered'] = PortalQuote::where('customer_id', $customerId)->where('status', 'answered')->orderByDesc('id')->limit(5)
                 ->get(['id', 'number', 'total_ttc', 'valid_until', 'vehicle_text'])->all();
-            if (self::showErp() && Schema::hasTable('portal_erp_quote_views')) {
+            if (self::showErp() && PortalSchema::hasTable('portal_erp_quote_views')) {
                 $seen = DB::table('portal_erp_quote_views')->where('customer_id', $customerId)->select('sales_order_id');
                 $out['erp'] = self::erpQuery($customerId)->whereNotIn('id', $seen)->where('created_at', '>=', now()->subDays(45))
                     ->orderByDesc('id')->limit(5)->get(['id', 'numdoc', 'total_ttc', 'order_date'])->all();

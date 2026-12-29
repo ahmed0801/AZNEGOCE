@@ -14,7 +14,7 @@ class PortalAnnouncements
     public static function forCustomer($customer, $limit = 3)
     {
         try {
-            if (!Schema::hasTable('portal_announcements')) return [];
+            if (!PortalSchema::hasTable('portal_announcements')) return [];
             $now = now();
             $gid = (int) ($customer->discount_group_id ?? 0);
             $rows = DB::table('portal_announcements as a')->where('a.active', 1)

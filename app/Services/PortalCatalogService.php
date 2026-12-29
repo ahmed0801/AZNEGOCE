@@ -786,7 +786,35 @@ class PortalCatalogService
 
     public function filterOptions()
     {
-        return Cache::remember('portal_filter_options_v3', 3600, function () {
+        // Compteurs marques/familles : calcul lourd (GROUP BY sur tout le catalogue). On garde TOUJOURS une copie « périmée » :
+        // quand le cache de 1 h expire, UN seul visiteur recalcule (verrou) et les autres reçoivent l'ancienne copie sans attendre.
+        $key = 'portal_filter_options_v3';
+        $hit = Cache::get($key);
+        if ($hit !== null) return $hit;
+        $stale = Cache::get($key . '_stale');
+        $lock = null;
+        try { $lock = Cache::lock($key . '_lock', 120); } catch (\Throwable $e) { $lock = null; }
+        $got = true;
+        if ($lock) { try { $got = $lock->get(); } catch (\Throwable $e) { $lock = null; $got = true; } }
+        if (!$got) {
+            if ($stale !== null) return $stale;                       // un autre visiteur recalcule : on ne l'attend pas
+            for ($i = 0; $i < 40 && ($hit = Cache::get($key)) === null; $i++) usleep(250000);   // tout premier calcul : on patiente (10 s max)
+            if ($hit !== null) return $hit;
+        }
+        try {
+            $val = $this->computeFilterOptions();
+            Cache::put($key, $val, 3600);
+            Cache::forever($key . '_stale', $val);
+            return $val;
+        } finally {
+            if ($lock && $got) { try { $lock->release(); } catch (\Throwable $e) { } }
+        }
+    }
+
+    /** Calcul réel des compteurs (voir filterOptions). */
+    public function computeFilterOptions()
+    {
+        return call_user_func(function () {
             $rows = DB::table('items')->where('is_active', 1)
                 ->select('brand_id', 'category_id', 'subcategory_id', DB::raw('COUNT(*) as n'))
                 ->groupBy('brand_id', 'category_id', 'subcategory_id')->get();

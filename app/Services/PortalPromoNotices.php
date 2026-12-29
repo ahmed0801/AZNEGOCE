@@ -22,7 +22,7 @@ class PortalPromoNotices
         $out = ['count' => 0, 'list' => []];
         try {
             $s = $s ?: B2bSetting::current();
-            if ($s->quotesOnly() || !Schema::hasTable('portal_promotions')) return self::$memo[$customer->id] = $out;
+            if ($s->quotesOnly() || !PortalSchema::hasTable('portal_promotions')) return self::$memo[$customer->id] = $out;
             $now = now();
             $gid = (int) $customer->discount_group_id;
             $rows = DB::table('portal_promotions as p')
@@ -72,7 +72,7 @@ class PortalPromoNotices
         if (isset(self::$hl[$key])) return self::$hl[$key];
         $out = [];
         try {
-            if ($s->quotesOnly() || !$s->show_prices || ($cs && !$cs->show_prices) || !Schema::hasTable('portal_promotions')) return self::$hl[$key] = [];
+            if ($s->quotesOnly() || !$s->show_prices || ($cs && !$cs->show_prices) || !PortalSchema::hasTable('portal_promotions')) return self::$hl[$key] = [];
             $now = now();
             $ids = self::itemIds(80);
             if ($ids) {

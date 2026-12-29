@@ -82,8 +82,13 @@ class PlateLookup
             $existing = $customer->vehicles()->whereRaw("REPLACE(REPLACE(UPPER(license_plate), '-', ''), ' ', '') = ?", [$n])->first();
             if ($existing) return $existing;
             if (!$data) return null;
+            // la table vehicles a des colonnes NOT NULL (brand_id, model_id, engine_id, linkage_target_id, model_name, engine_description) :
+            // mêmes valeurs « inconnu TecDoc » (-1) que la création depuis la plaque dans l'ERP (CustomerController::quickStoreVehicle)
             return $customer->vehicles()->create([
-                'license_plate' => $data['plate'], 'brand_name' => $data['brand'], 'model_name' => $data['model'], 'engine_description' => $data['engine'],
+                'license_plate' => $n, 'brand_id' => -1, 'brand_name' => $data['brand'] !== '' ? $data['brand'] : 'Marque inconnue',
+                'model_id' => -1, 'model_name' => $data['model'] !== '' ? $data['model'] : 'Modèle non répertorié',
+                'engine_id' => -1, 'engine_description' => $data['engine'] !== '' ? $data['engine'] : 'Motorisation inconnue',
+                'linkage_target_id' => -1,
             ]);
         } catch (\Throwable $e) {
             Log::channel('single')->warning('plate vehicle create failed: ' . $e->getMessage());
