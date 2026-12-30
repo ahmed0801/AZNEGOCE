@@ -34,6 +34,16 @@ class PortalPilotageController extends Controller
         ]);
     }
 
+    /**
+     * Ne garde que les commandes portail qui existent encore côté ERP : une commande validée dont la commande vente a été
+     * supprimée ensuite (lien ERP perdu ou erp_error « supprimée ») ne compte plus dans le chiffre d'affaires ni les classements.
+     * Une commande sans lien ERP et sans erreur (ex. en attente, ou ancienne) reste comptée.
+     */
+    private function existing($q, $a = 'portal_orders')
+    {
+        return $q->whereRaw("(({$a}.erp_document_id IS NULL AND {$a}.erp_error IS NULL) OR EXISTS (SELECT 1 FROM sales_orders so_live WHERE so_live.id = {$a}.erp_document_id) OR {$a}.erp_delivery_note_id IS NOT NULL OR {$a}.erp_invoice_id IS NOT NULL)");
+    }
+
     private function delta($now, $prev)
     {
         if ($prev <= 0) return $now > 0 ? null : 0;       // null = « nouveau » (pas de période précédente comparable)
@@ -42,8 +52,8 @@ class PortalPilotageController extends Controller
 
     private function revenue($from, $to = null)
     {
-        $q = PortalOrder::where('status', 'validated')->where('created_at', '>=', $from);
-        if ($to) $q->where('created_at', '<', $to);
+        $q = $this->existing(PortalOrder::where('status', 'validated')->where('portal_orders.created_at', '>=', $from));
+        if ($to) $q->where('portal_orders.created_at', '<', $to);
         return [(float) $q->sum('total_ht'), (int) $q->count()];
     }
 
@@ -57,7 +67,7 @@ class PortalPilotageController extends Controller
 
         $totalUsers = (int) DB::table('b2b_users')->where('status', 'active')->count();
         $loggedIn = (int) DB::table('b2b_users')->where('status', 'active')->where('last_login_at', '>=', $from)->count();
-        $buying = (int) PortalOrder::where('created_at', '>=', $from)->whereNotIn('status', ['cancelled'])->distinct()->count('customer_id');
+        $buying = (int) $this->existing(PortalOrder::where('portal_orders.created_at', '>=', $from)->whereNotIn('status', ['cancelled']))->distinct()->count('customer_id');
         $activeCust = (int) DB::table('b2b_users')->where('status', 'active')->distinct()->count('customer_id');
 
         // devis : taux d'acceptation = acceptés / devis ayant reçu une réponse (période)
@@ -89,7 +99,7 @@ class PortalPilotageController extends Controller
     private function series($from, $days)
     {
         $fmt = $days > 90 ? '%x-%v' : '%Y-%m-%d';
-        $rows = DB::table('portal_orders')->where('status', 'validated')->where('created_at', '>=', $from)
+        $rows = $this->existing(DB::table('portal_orders')->where('status', 'validated')->where('created_at', '>=', $from))
             ->selectRaw("DATE_FORMAT(created_at, '$fmt') as k, MIN(DATE(created_at)) as d, SUM(total_ht) as ca, COUNT(*) as n")
             ->groupBy(DB::raw("DATE_FORMAT(created_at, '$fmt')"))->orderBy('d')->get();
         $map = [];
@@ -115,8 +125,8 @@ class PortalPilotageController extends Controller
 
     private function topCustomers($from)
     {
-        return DB::table('portal_orders as o')->join('customers as c', 'c.id', '=', 'o.customer_id')
-            ->where('o.status', 'validated')->where('o.created_at', '>=', $from)
+        return $this->existing(DB::table('portal_orders as o')->join('customers as c', 'c.id', '=', 'o.customer_id')
+            ->where('o.status', 'validated')->where('o.created_at', '>=', $from), 'o')
             ->selectRaw('c.id, c.name, SUM(o.total_ht) as ca, COUNT(*) as n')->groupBy('c.id', 'c.name')->orderByDesc('ca')->limit(6)->get()
             ->map(function ($r) { return ['id' => $r->id, 'name' => $r->name, 'ca' => round((float) $r->ca, 2), 'n' => (int) $r->n]; })->all();
     }
