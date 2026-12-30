@@ -82,7 +82,7 @@ return [
     // Actions protégées : route (jokers *) => autorisation exigée.
     'routes' => [
         // Ventes
-        'sell' => ['sales.store', 'sales.destroy', 'sales.generate', 'sales.quotes.store', 'sales.quotes.convert', 'devis.store',
+        'sell' => ['sales.store', 'sales.destroy', 'sales.devis.destroy', 'sales.generate', 'sales.quotes.store', 'sales.quotes.convert', 'devis.store',
                    'sales.delivery.store', 'sales.delivery.store_and_invoice', 'salesinvoices.store_*', 'salesnotes.store_*','sales.group.*'],
         'edit_bl'   => ['delivery_notes.update'],
         'delete_bl' => ['delivery_notes.cancel'],

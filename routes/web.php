@@ -541,6 +541,10 @@ Route::post('/stock/movement', [StockMovementController::class, 'store'])->name(
         Route::get('/devislist', [SalesController::class, 'devislist'])->name('sales.devislist');
 
     Route::get('/sales/create', [SalesController::class, 'index'])->name('sales.create');
+
+    Route::delete('/devislist/{id}', [\App\Http\Controllers\DevisDeleteController::class, 'destroy'])
+         ->whereNumber('id')->name('sales.devis.destroy');
+         
     Route::post('/sales', [SalesController::class, 'store'])->name('sales.store');
     Route::get('/sales/{id}/edit', [SalesController::class, 'edit'])->name('sales.edit');
     Route::put('/sales/{numdoc}', [SalesController::class, 'update'])->name('sales.update');

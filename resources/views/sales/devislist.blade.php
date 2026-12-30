@@ -626,6 +626,9 @@
                                                 <button type="button" class="azv-btn azv-icon" data-azv-dd title="Plus d'actions" aria-label="Plus d'actions"><i class="fas fa-ellipsis-h"></i></button>
                                                 <div class="azv-menu azv-menu-right">
                                                     <a href="{{ route('sales.edit', $order->id) }}"><i class="fas fa-edit"></i> Modifier le devis</a>
+                                                    @if(\Illuminate\Support\Facades\Route::has('sales.devis.destroy'))
+                                                        <a href="#" class="azv-danger" data-azv-post="{{ route('sales.devis.destroy', $order->id) }}" data-method="DELETE" data-icon="fa-trash-alt" data-tone="red" data-title="Supprimer ce devis ?" data-who="{{ $who }}" data-text="Suppression définitive : le devis et toutes ses lignes seront effacés, sans possibilité de les récupérer. Le numéro ne sera pas réutilisé." data-btn="Supprimer définitivement"><i class="fas fa-trash-alt"></i> Supprimer…</a>
+                                                    @endif
                                                 </div>
                                             </div>
                                         @endif
