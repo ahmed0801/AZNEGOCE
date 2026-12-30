@@ -16,8 +16,8 @@
   @endphp
   <div class="tl">
     <div class="st done"><b>Commande reçue</b><small>{{ $o->created_at->format('d/m/Y H:i') }}</small></div>
-    <div class="st {{ $acc ? 'done' . ($o->modified ? ' mod' : '') : ($closed ? 'bad' : 'now') }}"><b>@if($acc){{ $o->modified ? 'Acceptée avec modifications' : 'Acceptée' }}@elseif($o->status === 'refused')Refusée@elseif($o->status === 'cancelled')Annulée@else En attente de validation @endif</b><small>{{ $acc && $o->validated_at ? $o->validated_at->format('d/m/Y H:i') : '' }}</small></div>
-    <div class="st {{ $bl ? 'done' : ($acc ? 'now' : '') }}"><b>Bon de livraison</b><small>@if($bl)@if($okFinance)<a href="{{ route('portal.account.dn', ['id' => $bl->id]) }}">{{ $bl->numdoc }}</a>@else{{ $bl->numdoc }}@endif {{ $dt($bl->delivery_date) }}@elseif($acc)En préparation@else — @endif</small></div>
+    <div class="st {{ $acc ? 'done' . ($o->modified ? ' mod' : '') : ($closed ? 'bad' : 'now') }}"><b>@if($acc){{ $o->modified ? 'Acceptée avec modifications' : 'Acceptée' }}@elseif($o->status === 'refused')Refusée @elseif($o->status === 'cancelled')Annulée @else En attente de validation @endif</b><small>{{ $acc && $o->validated_at ? $o->validated_at->format('d/m/Y H:i') : '' }}</small></div>
+    <div class="st {{ $bl ? 'done' : ($acc ? 'now' : '') }}"><b>Bon de livraison</b><small>@if($bl)@if($okFinance)<a href="{{ route('portal.account.dn', ['id' => $bl->id]) }}">{{ $bl->numdoc }}</a>@else{{ $bl->numdoc }}@endif {{ $dt($bl->delivery_date) }}@elseif($acc)En préparation @else — @endif</small></div>
     <div class="st {{ $inv ? 'done' : '' }}"><b>Facture</b><small>@if($inv)@if($okFinance)<a href="{{ route('portal.account.invoice', ['id' => $inv->id]) }}">{{ $inv->numdoc }}</a>@else{{ $inv->numdoc }}@endif {{ $dt($inv->invoice_date) }}@else — @endif</small></div>
   </div>
 
