@@ -278,9 +278,6 @@
                     </div>
                 </li>
 
-                {{-- Portail B2B : Commandes, Devis, Promotions, Pilotage, Marques vedettes --}}
-                @include('partials.portal_orders_menu')
-
                 {{-- Portail B2B : Commandes, Devis, Promotions, Pilotage, Marques, Message du jour --}}
                 @include('partials.portal_orders_menu')
 
