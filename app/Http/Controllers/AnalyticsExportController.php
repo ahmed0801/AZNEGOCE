@@ -23,6 +23,12 @@ class AnalyticsExportController extends Controller
         $format = $request->input('format', 'excel');
         $type   = $request->input('type',   'vendeurs');
 
+        // classement / données par vendeur : réservé aux comptes ayant l'autorisation « view_seller_ranking »
+        if (in_array($type, ['vendeurs', 'vendeurs_mois'], true)
+            && !(auth()->user() && auth()->user()->hasPermission('view_seller_ranking'))) {
+            abort(403, "Vous n'êtes pas autorisé à exporter les données par vendeur, merci de contacter votre administrateur.");
+        }
+
         list($start, $end, $periodLabel) = $this->resolvePeriod($request);
         $data = $this->collectData($type, $start, $end);
 

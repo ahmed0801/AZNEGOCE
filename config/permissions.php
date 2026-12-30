@@ -38,6 +38,8 @@ return [
             ['key' => 'correct_bl',     'label' => 'Corriger un BL non facturé',      'hint' => 'Corriger quantités et prix d\'un BL expédié non facturé (met à jour stock, commande vente et portail)'],
             ['key' => 'delete_invoice', 'label' => 'Supprimer des factures',          'hint' => 'Annuler une facture ou un avoir'],
             ['key' => 'view_sales',     'label' => 'Consulter le chiffre d’affaires', 'hint' => 'Voir les chiffres sur le tableau de bord'],
+            ['key' => 'view_seller_ranking', 'label' => 'Voir le classement des vendeurs', 'hint' => 'Analytics : classement, top vendeurs et exports par vendeur'],
+
         ]],
         ['key' => 'achats', 'title' => 'Achats', 'icon' => 'fa-shopping-bag', 'perms' => [
             ['key' => 'buy',     'label' => 'Acheter',       'hint' => 'Créer commandes, projets, factures et retours d\'achat'],

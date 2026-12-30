@@ -483,8 +483,10 @@
                 </label>
                 <select id="export-type" class="form-select form-select-sm"
                         style="border-radius:8px;font-size:.78rem;border:1.5px solid #E2E8F0;">
+                    @if(auth()->user()->hasPermission('view_seller_ranking'))
                     <option value="vendeurs">👤 Vendeurs — résumé</option>
                     <option value="vendeurs_mois">📆 Vendeurs — par mois (Jan→Déc)</option>
+                    @endif
                     <option value="clients">🏪 Clients — résumé (Top 100)</option>
                     <option value="clients_mois">📆 Clients — par mois (Top 20)</option>
                     <option value="recap">📊 Récapitulatif mensuel</option>
@@ -535,6 +537,7 @@
                     Raccourcis
                 </label>
                 <div class="d-flex gap-1 flex-wrap">
+                    @if(auth()->user()->hasPermission('view_seller_ranking'))
                     <a href="{{ route('analytics.export', ['format'=>'excel','type'=>'vendeurs_mois','period'=>'thisYear']) }}"
                        style="background:#F5F3FF;color:#5B21B6;border:1px solid #DDD6FE;font-size:.68rem;padding:4px 9px;border-radius:6px;text-decoration:none;font-weight:600;white-space:nowrap;">
                         📆 Vendeurs {{ $annee }}
@@ -547,6 +550,7 @@
                        style="background:#FFF1F2;color:#DC2626;border:1px solid #FECACA;font-size:.68rem;padding:4px 9px;border-radius:6px;text-decoration:none;font-weight:600;white-space:nowrap;">
                         📊 PDF Vendeurs
                     </a>
+                    @endif
                 </div>
             </div>
 
@@ -730,7 +734,7 @@ function lancerExport(format) {
                                         </tr>
                                         </thead>
                                         <tbody>
-                                        @if(auth()->user()->role == "vendeur")
+                                        @if(!auth()->user()->hasPermission('view_seller_ranking'))
                                             <tr><td colspan="5" class="text-center text-muted py-4">
                                             <u>vous n'êtes pas autorisé, merci de contacter votre administrateur</u>
 
@@ -765,7 +769,7 @@ function lancerExport(format) {
                                     <h5 class="card-title mb-0">Top Vendeurs</h5>
                                 </div>
                                 <div class="card-body">
-                                     @if(auth()->user()->role != "vendeur")
+                                     @if(auth()->user()->hasPermission('view_seller_ranking'))
                                     <div class="chart-container">
                                         <canvas id="sellerChart"></canvas>
                                     </div>
@@ -919,6 +923,7 @@ function lancerExport(format) {
             options: { responsive: true, plugins: { legend: { display: false } } }
         });
 
+        @if(auth()->user()->hasPermission('view_seller_ranking'))
         new Chart(ctx('sellerChart'), {
             type: 'bar',
             data: {
@@ -931,6 +936,7 @@ function lancerExport(format) {
             },
             options: { responsive: true, plugins: { legend: { display: false } } }
         });
+        @endif
 
         new Chart(ctx('topClientsChart'), {
             type: 'bar',
