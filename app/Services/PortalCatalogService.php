@@ -291,7 +291,20 @@ class PortalCatalogService
             };
             try {
                 $ids = $run(now()->subMonths(12)->toDateString());
-                return $ids ?: $run(null);
+                if (!$ids) $ids = $run(null);
+                // Pas assez d'articles déjà vendus (ex. rayon neuf, jamais vendu) : on complète avec les autres articles de la
+                // sélection, dans l'ordre alphabétique, pour que le raccourci n'affiche jamais une page vide. Dès qu'il y a des ventes, elles passent en premier.
+                if (count($ids) < $n) {
+                    $qb = DB::table('items')->where('items.is_active', 1);
+                    if (!empty($g['brand']))    $qb->whereIn('items.brand_id', $g['brand']);
+                    if (!empty($g['category'])) $qb->whereIn('items.category_id', $g['category']);
+                    if (!empty($g['sub']))      $qb->whereIn('items.subcategory_id', $g['sub']);
+                    $this->applyShortcut($qb, $g);
+                    if ($ids) $qb->whereNotIn('items.id', $ids);
+                    $more = $qb->orderBy('items.name')->orderBy('items.id')->limit($n - count($ids))->pluck('items.id')->map(function ($i) { return (int) $i; })->all();
+                    $ids = array_merge($ids, $more);
+                }
+                return $ids;
             } catch (\Throwable $e) { return []; }
         });
     }
