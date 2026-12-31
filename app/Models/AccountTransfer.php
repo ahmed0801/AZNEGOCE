@@ -29,7 +29,8 @@ class AccountTransfer extends Model
 
     protected static function booted()
     {
-        static::saved(function ($transfer) {
+        // Uniquement à la création (sinon tout nouvel enregistrement du transfert rejouerait le mouvement de soldes).
+        static::created(function ($transfer) {
             // Update source account (decrease balance)
             $fromAccount = GeneralAccount::find($transfer->from_account_id);
             if ($fromAccount) {

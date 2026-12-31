@@ -43,7 +43,9 @@ class Payment extends Model
             }
         });
 
-        static::saved(function ($payment) {
+        // IMPORTANT : uniquement à la CRÉATION. Avant, « saved » rejouait l'effet sur les soldes à chaque nouvel enregistrement
+        // du même règlement (code de lettrage, validation comptable, annulation…).
+        static::created(function ($payment) {
             $paymentMode = PaymentMode::where('name', $payment->payment_mode)->first();
             if ($paymentMode) {
                 // Update customer balance if customer_id is set

@@ -305,6 +305,8 @@ Route::put('/souche/{id}', [SoucheController::class, 'update'])->name('souche.up
     Route::post('/equipe/reglages', [\App\Http\Controllers\TeamSpaceController::class, 'settingsSave'])->name('team.settings.save');
     Route::get('/equipe/reglages/apercu', [\App\Http\Controllers\TeamSpaceController::class, 'retentionPreview'])->name('team.retention.preview');
 
+Route::get('/compta/controle', [\App\Http\Controllers\AccountingCheckController::class, 'index'])->name('acccheck.index');
+    Route::post('/compta/controle/appliquer', [\App\Http\Controllers\AccountingCheckController::class, 'apply'])->name('acccheck.apply');
 
 
 
