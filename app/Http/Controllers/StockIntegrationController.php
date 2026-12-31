@@ -15,8 +15,9 @@ class StockIntegrationController extends Controller
 {
     const MANAGE = ['admin', 'master'];
 
-    private function allowed() { return in_array(Auth::user()->role, self::MANAGE, true); }
-    private function deny() { return response()->json(['ok' => false, 'message' => 'Réservé aux administrateurs.'], 403); }
+    /** Accès par l'autorisation « stock_integration » (page /users), cochée par défaut ; « master » a toujours tout. */
+    private function allowed() { $u = Auth::user(); return $u && method_exists($u, 'hasPermission') && $u->hasPermission('stock_integration'); }
+    private function deny() { return response()->json(['ok' => false, 'message' => 'Vous n\'avez pas l\'autorisation « Intégration de stock ».'], 403); }
     private function svc() { return new StockIntegrationService(); }
     private function dir() { $d = storage_path('app/stock_integration'); if (!is_dir($d)) @mkdir($d, 0775, true); return $d; }
 

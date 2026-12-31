@@ -16,8 +16,9 @@ class DiscountRuleController extends Controller
 {
     const MANAGE = ['admin', 'master'];
 
-    private function canManage() { return in_array(Auth::user()->role, self::MANAGE, true); }
-    private function deny() { return response()->json(['ok' => false, 'message' => 'Réservé aux administrateurs.'], 403); }
+    /** Accès par l'autorisation « discount_rules » (page /users), cochée par défaut ; « master » a toujours tout. */
+    private function canManage() { $u = Auth::user(); return $u && method_exists($u, 'hasPermission') && $u->hasPermission('discount_rules'); }
+    private function deny() { return response()->json(['ok' => false, 'message' => 'Vous n\'avez pas l\'autorisation « Règles de remise ».'], 403); }
 
     // ───────────────────────── écran des règles ─────────────────────────
 

@@ -64,7 +64,7 @@
             ['Unités', 'Pièce, lot, litre…', 'fa-ruler', url('/units'), 'article unite mesure', null, 'edit_settings'],
             ['Marques', 'Marques des articles et des véhicules', 'fa-industry', url('/brands'), 'marque vehicule', null, 'edit_settings'],
             ['Import d\'articles (Excel)', 'Créer ou mettre à jour des articles en masse', 'fa-file-excel', url('/articles/import'), 'article import excel creation masse', null, 'edit_article'],
-            ['Intégration de stock', 'Charger un stock depuis un fichier', 'fa-boxes', url('/stock/integration'), 'stock integration charger fichier', $isAdminish ? null : $lockAdmin, 'adjust_stock'],
+            ['Intégration de stock', 'Charger un stock depuis un fichier', 'fa-boxes', url('/stock/integration'), 'stock integration charger fichier', $me->hasPermission('stock_integration') ? null : 'Autorisation requise', 'stock_integration'],
         ]],
         ['key' => 'purchases', 'title' => 'Achats', 'icon' => 'fa-shopping-cart', 'color' => 'purple', 'desc' => 'Fonctionnement des commandes, réceptions et retours d\'achat.', 'items' => [
             ['Paramètres d\'achat', 'Règles des commandes, réceptions et retours', 'fa-shopping-cart', url('/purchase-settings'), 'achat commande reception retour fournisseur', null, 'edit_settings'],
@@ -75,7 +75,7 @@
             ['Conditions de paiement', 'Délais et échéances', 'fa-handshake', url('/paymentterms'), 'paiement condition delai echeance', null, 'edit_settings'],
             ['Comptes généraux', 'Plan comptable et rapprochement', 'fa-university', url('/generalaccounts'), 'comptabilite finance banque plan comptable', null, 'edit_accounting_plan'],
             ['Groupes de remise', 'Remises par groupe de clients', 'fa-tags', url('/groupremises'), 'remise groupe reduction', null, 'edit_discount_groups'],
-            ['Règles de remise', 'Taux par marque et par groupe, simulateur', 'fa-percentage', route('discount_rules.index'), 'remise regle taux simulateur marque', $isAdminish ? null : $lockAdmin, 'edit_discount_groups'],
+            ['Règles de remise', 'Taux par marque et par groupe, simulateur', 'fa-percentage', route('discount_rules.index'), 'remise regle taux simulateur marque', $me->hasPermission('discount_rules') ? null : 'Autorisation requise', 'edit_discount_groups'],
         ]],
         ['key' => 'portal', 'title' => 'Portail & imports', 'icon' => 'fa-globe', 'color' => 'teal', 'desc' => 'Portail de vente en ligne et synchronisation du catalogue fournisseur.', 'items' => [
             ['Portail B2B', 'Identité, commandes, impression, stock et prix', 'fa-globe', route('b2b.settings.edit'), 'portail b2b clients commande en ligne logo validation impression imprimante', $me->role === 'vendeur' ? 'Non disponible pour votre rôle' : null, null],

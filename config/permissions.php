@@ -53,7 +53,8 @@ return [
             ['key' => 'accounting_vat',       'label' => 'Aide TVA',                  'hint' => 'Voir la TVA par taux et exporter le détail pour la déclaration'],
         ]],
         ['key' => 'stock', 'title' => 'Stock & articles', 'icon' => 'fa-boxes', 'perms' => [
-            ['key' => 'adjust_stock',   'label' => 'Ajuster le stock',       'hint' => 'Mouvements de stock et intégration de stock'],
+            ['key' => 'adjust_stock',   'label' => 'Ajuster le stock',       'hint' => 'Mouvements de stock (ajustements manuels)'],
+            ['key' => 'stock_integration', 'label' => 'Intégration de stock',  'hint' => 'Charger un stock depuis un fichier Excel, créer des articles, annuler une intégration'],
             ['key' => 'edit_article',   'label' => 'Modifier un article',    'hint' => 'Modifier la fiche article, importer des articles'],
             ['key' => 'delete_article', 'label' => 'Supprimer des articles', 'hint' => 'Supprimer définitivement un article'],
         ]],
@@ -71,6 +72,7 @@ return [
         ['key' => 'param', 'title' => 'Paramètres', 'icon' => 'fa-cogs', 'perms' => [
             ['key' => 'edit_settings',        'label' => 'Éditer les paramètres',      'hint' => 'Société, magasins, familles, marques, modes de paiement, paramètres d\'achat…'],
             ['key' => 'edit_discount_groups', 'label' => 'Éditer les groupes remises', 'hint' => 'Groupes de remise et règles de remise'],
+            ['key' => 'discount_rules',       'label' => 'Règles de remise',           'hint' => 'Ouvrir la page des règles de remise (simulateur inclus) ; les modifier demande aussi « Éditer les groupes remises »'],
         ]],
     ],
 
@@ -84,11 +86,11 @@ return [
     // Profils prudents par rôle : utilisés UNIQUEMENT par `php artisan permissions:apply-presets` pour compléter les
     // comptes existants (jamais « tout donner » d'un coup à des comptes déjà en place). Modifiables ici.
     'safe_presets' => [
-        'admin'       => ['sell', 'buy', 'receive', 'edit_bl', 'make_payments', 'adjust_stock', 'view_sales', 'edit_client', 'edit_supplier',
-                          'edit_article', 'edit_settings', 'edit_discount_groups', 'edit_accounting_plan', 'accounting_check', 'accounting_export', 'accounting_vat', 'team_space', 'team_space_manage'],
-        'vendeur'     => ['sell', 'buy', 'edit_bl', 'make_payments', 'adjust_stock', 'view_sales', 'edit_client', 'team_space'],
-        'comptable'   => ['make_payments', 'view_sales', 'edit_client', 'edit_supplier', 'edit_article', 'edit_accounting_plan', 'edit_discount_groups', 'accounting_check', 'accounting_export', 'accounting_vat', 'team_space'],
-        'preparateur' => ['receive', 'adjust_stock', 'edit_article', 'edit_bl', 'team_space'],
+        'admin'       => ['sell', 'buy', 'receive', 'edit_bl', 'make_payments', 'adjust_stock', 'stock_integration', 'view_sales', 'edit_client', 'edit_supplier',
+                          'edit_article', 'edit_settings', 'edit_discount_groups', 'discount_rules', 'edit_accounting_plan', 'accounting_check', 'accounting_export', 'accounting_vat', 'team_space', 'team_space_manage'],
+        'vendeur'     => ['sell', 'buy', 'edit_bl', 'make_payments', 'adjust_stock', 'stock_integration', 'view_sales', 'edit_client', 'team_space'],
+        'comptable'   => ['make_payments', 'view_sales', 'edit_client', 'edit_supplier', 'edit_article', 'edit_accounting_plan', 'edit_discount_groups', 'discount_rules', 'accounting_check', 'accounting_export', 'accounting_vat', 'team_space'],
+        'preparateur' => ['receive', 'adjust_stock', 'stock_integration', 'edit_article', 'edit_bl', 'team_space'],
         'livreur'     => [],
     ],
 
@@ -112,7 +114,8 @@ return [
                             'payments.cancel', 'payments.cancel_transfer'],
         'edit_accounting_plan' => ['generalaccounts.store', 'generalaccounts.update', 'generalaccounts.destroy'],
         // Stock & articles
-        'adjust_stock'   => ['stock.update', 'stock.movement.store', 'stock_integration.apply', 'stock_integration.cancel'],
+        'adjust_stock'   => ['stock.update', 'stock.movement.store'],
+        'stock_integration' => ['stock_integration.apply', 'stock_integration.cancel'],
         'edit_article'   => ['items.update', 'articles.import', 'articles.import.preview'],
         'delete_article' => ['items.destroy'],
         // Tiers
