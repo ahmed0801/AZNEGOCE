@@ -308,6 +308,10 @@ Route::put('/souche/{id}', [SoucheController::class, 'update'])->name('souche.up
 Route::get('/compta/controle', [\App\Http\Controllers\AccountingCheckController::class, 'index'])->name('acccheck.index');
     Route::post('/compta/controle/appliquer', [\App\Http\Controllers\AccountingCheckController::class, 'apply'])->name('acccheck.apply');
 
+    Route::get('/compta/export', [\App\Http\Controllers\AccountingExportController::class, 'index'])->name('accexport.index');
+Route::get('/compta/export/telecharger', [\App\Http\Controllers\AccountingExportController::class, 'download'])->name('accexport.download');
+Route::post('/compta/export/reglages', [\App\Http\Controllers\AccountingExportController::class, 'settingsSave'])->name('accexport.settings');
+
 
 
 

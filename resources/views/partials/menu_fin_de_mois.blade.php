@@ -39,3 +39,25 @@
 })();
 </script>
 @endif
+
+{{-- Ajoute « Export comptable » juste après « Contrôle des soldes » (4e position du menu Comptabilité, admin / master uniquement) --}}
+@if(auth()->check() && \Illuminate\Support\Facades\Route::has('accexport.index') && method_exists(auth()->user(), 'canManageUsers') && auth()->user()->canManageUsers())
+<script>
+(function () {
+    var url = @json(route('accexport.index'));
+    function add() {
+        var anchors = document.querySelectorAll('#compta li[data-acc-check]');
+        if (!anchors.length) anchors = document.querySelectorAll('#compta li > a[href$="/paymentlist"]');
+        for (var i = 0; i < anchors.length; i++) {
+            var li = anchors[i].tagName === 'LI' ? anchors[i] : anchors[i].parentNode;
+            if (li.nextElementSibling && li.nextElementSibling.getAttribute('data-acc-export')) continue;
+            var n = document.createElement('li');
+            n.setAttribute('data-acc-export', '1');
+            n.innerHTML = '<a href="' + url + '"><span class="sub-item">Export comptable</span></a>';
+            li.parentNode.insertBefore(n, li.nextSibling);
+        }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();
+</script>
+@endif
