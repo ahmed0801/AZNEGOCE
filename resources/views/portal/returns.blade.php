@@ -10,14 +10,13 @@
   @if($errors->any())<div style="background:#FDECEC;color:#A12626;border-radius:12px;padding:11px 15px;margin-bottom:12px;font-weight:700">{{ $errors->first() }}</div>@endif
 
   <div class="sec-h"><h2>Demander un retour</h2></div>
-  <p class="mini" style="margin:0 0 8px">Choisissez le bon de livraison concerné. Retour possible dans les {{ $days }} jours suivant la livraison.</p>
-  @if($recent->isEmpty())<div class="empty"><b>Aucune livraison</b>Vos bons de livraison apparaîtront ici.</div>@else
+  <p class="mini" style="margin:0 0 8px">Bons de livraison non facturés, livrés depuis moins de {{ $days }} jours. Pour une marchandise déjà facturée, contactez-nous.</p>
+  @if($recent->isEmpty())<div class="empty"><b>Aucun bon de livraison à retourner</b>Seuls les bons non facturés et livrés récemment sont proposés ici.</div>@else
   <div class="parts"><table class="ot2"><thead><tr><th>Bon de livraison</th><th>Date</th><th class="r">Total TTC</th><th></th></tr></thead><tbody>
     @foreach($recent as $b)
       <tr><td><a class="mono" href="{{ route('portal.account.dn', ['id' => $b->id]) }}">{{ $b->numdoc }}</a></td><td>{{ $d($b->delivery_date) }}</td><td class="r">{{ number_format($b->total_ttc, 2, ',', ' ') }} €</td>
         <td class="r"><a class="btn2 pri" href="{{ route('portal.return.new', ['id' => $b->id]) }}">Demander un retour</a></td></tr>
     @endforeach</tbody></table></div>
-  <p class="mini" style="margin-top:8px">Un autre bon de livraison ? <a href="{{ route('portal.account.dns') }}">Voir tous mes bons</a> puis « Demander un retour » depuis le détail.</p>
   @endif
 
   <div class="sec-h" style="margin-top:22px"><h2>Mes demandes</h2></div>

@@ -118,8 +118,7 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
         Route::post('/mot-de-passe-oublie', [PortalAuthController::class, 'forgot'])->middleware('throttle:5,1')->name('portal.forgot.post');
 
 
-        Route::post('/stripe/webhook', [\App\Http\Controllers\StripeWebhookController::class, 'handle'])->name('stripe.webhook');
-
+Route::post('/stripe/webhook', [\App\Http\Controllers\StripeWebhookController::class, 'handle'])->name('stripe.webhook');
 
 
 
@@ -168,10 +167,14 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
 
 
             // relevé de compte + paiement en ligne
+           // relevé de compte + paiement en ligne
             Route::get('/compte/releve', [\App\Http\Controllers\Portal\PortalStatementController::class, 'statement'])->name('portal.statement');
             Route::get('/compte/releve/pdf', [\App\Http\Controllers\Portal\PortalStatementController::class, 'pdf'])->middleware('throttle:30,1')->name('portal.statement.pdf');
             Route::post('/compte/paiement', [\App\Http\Controllers\Portal\PortalStatementController::class, 'payStart'])->middleware('throttle:10,1')->name('portal.pay.start');
             Route::get('/compte/paiement/retour', [\App\Http\Controllers\Portal\PortalStatementController::class, 'payReturn'])->middleware('throttle:30,1')->name('portal.pay.return');
+            // mes avoirs
+            Route::get('/compte/avoirs', [\App\Http\Controllers\Portal\PortalCreditController::class, 'index'])->name('portal.account.credits');
+            Route::get('/compte/avoirs/{id}/pdf', [\App\Http\Controllers\Portal\PortalCreditController::class, 'pdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.account.credit.pdf');
             // mon garage
             Route::get('/garage', [\App\Http\Controllers\Portal\PortalGarageController::class, 'index'])->name('portal.garage');
             Route::get('/garage/{id}', [\App\Http\Controllers\Portal\PortalGarageController::class, 'show'])->whereNumber('id')->name('portal.garage.vehicle');
@@ -1014,7 +1017,6 @@ Route::get('/b2b/retours/{id}/fichiers/{fileId}', [\App\Http\Controllers\PortalR
 
 
 
-
 Route::get('/b2b/promotions', [PortalPromotionAdminController::class, 'index'])->name('b2b.promotions');
 Route::get('/b2b/promotions/data', [PortalPromotionAdminController::class, 'data'])->name('b2b.promotions.data');
 Route::get('/b2b/promotions/items', [PortalPromotionAdminController::class, 'items'])->name('b2b.promotions.items');
@@ -1066,7 +1068,6 @@ Route::delete('/b2b/message-du-jour/{id}', [PortalAnnouncementAdminController::c
    Route::get('/parametres/paiement-en-ligne', [\App\Http\Controllers\PortalPaySettingsController::class, 'index'])->name('onlinepay.settings');
    Route::post('/parametres/paiement-en-ligne', [\App\Http\Controllers\PortalPaySettingsController::class, 'save'])->name('onlinepay.settings.save');
    Route::post('/parametres/paiement-en-ligne/test', [\App\Http\Controllers\PortalPaySettingsController::class, 'test'])->name('onlinepay.settings.test');
-
 
 
 // ── Inventaires de stock (ERP) : à coller dans le groupe « auth » de web.php, juste après les routes /b2b/marques ──

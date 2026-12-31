@@ -52,8 +52,10 @@
     <div class="act">
       @if($req->status === 'new')
       <form method="POST" action="{{ route('b2b.returns.accept', $req->id) }}">@csrf
-        <label class="fw-bold">Accepter</label><textarea name="message" class="form-control" rows="3" placeholder="Message au client (facultatif) : adresse de retour, délai…"></textarea>
-        <button class="btn btn-success mt-2">Accepter la demande</button></form>
+        <label class="fw-bold">Accepter la demande</label><textarea name="message" class="form-control" rows="3" placeholder="Message au client (facultatif) : adresse de retour, délai…"></textarea>
+        <input type="hidden" name="then" value="create">
+        <button class="btn btn-success mt-2"><i class="fas fa-undo"></i> Remplacer et créer le retour</button>
+        <div class="hint" style="color:#6B7A99;font-size:.8rem;margin-top:4px">Accepte la demande (le client est prévenu par mail) puis ouvre l'écran de retour de l'ERP pour ce bon de livraison.</div></form>
       <form method="POST" action="{{ route('b2b.returns.refuse', $req->id) }}">@csrf
         <label class="fw-bold">Refuser</label><textarea name="message" class="form-control" rows="3" required placeholder="Raison du refus (envoyée au client)"></textarea>
         <button class="btn btn-outline-danger mt-2">Refuser la demande</button></form>
@@ -63,7 +65,8 @@
         <p style="color:#6B7A99;font-size:.85rem;margin:2px 0 8px">Quand la marchandise est reçue, créez le retour dans l'ERP (il remet le stock à jour), puis reliez-le ici.</p>
         @if($bl)<a class="btn btn-primary btn-sm mb-2" target="_blank" href="{{ route('delivery_notes.salesreturns.create', $bl->id) }}"><i class="fas fa-undo"></i> Créer le retour dans l'ERP</a>@endif
         <form method="POST" action="{{ route('b2b.returns.done', $req->id) }}">@csrf
-          <input type="text" name="erp_return_numdoc" class="form-control" placeholder="N° du retour ERP (ex. RV-26000001)" value="{{ old('erp_return_numdoc') }}" required>
+          <input type="text" name="erp_return_numdoc" class="form-control" list="erpRets" autocomplete="off" placeholder="N° du retour ERP{{ count($erpReturns) ? ' (choisir dans la liste)' : '' }}" value="{{ old('erp_return_numdoc', count($erpReturns) === 1 ? $erpReturns[0] : '') }}" required>
+          <datalist id="erpRets">@foreach($erpReturns as $n)<option value="{{ $n }}">@endforeach</datalist>
           <textarea name="message" class="form-control mt-2" rows="2" placeholder="Message au client (facultatif)"></textarea>
           <button class="btn btn-outline-success mt-2">Relier le retour et clôturer</button></form>
       </div>

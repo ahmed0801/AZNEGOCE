@@ -15,7 +15,9 @@
   <span class="mini">Bon de livraison {{ $bl->numdoc }} · livré le {{ $d($bl->delivery_date) }}</span>
   @if($errors->any())<div style="background:#FDECEC;color:#A12626;border-radius:12px;padding:11px 15px;margin:12px 0;font-weight:700">{{ $errors->first() }}</div>@endif
 
-  @if(!$inTime)
+  @if($invoiced)
+    <div class="empty" style="margin-top:14px"><b>Bon de livraison déjà facturé</b>Le retour d'une marchandise déjà facturée se traite directement avec nous{{ $s->phone ? ' : ' . $s->phone : '' }}. Nous créerons l'avoir correspondant.</div>
+  @elseif(!$inTime)
     <div class="empty" style="margin-top:14px"><b>Délai dépassé</b>Les retours se demandent dans les {{ $days }} jours après la livraison (jusqu'au {{ $deadline ? $deadline->format('d/m/Y') : '—' }}). Contactez-nous{{ $s->phone ? ' au ' . $s->phone : '' }} pour étudier votre cas.</div>
   @elseif(!$canReturn)
     <div class="empty" style="margin-top:14px"><b>Rien à retourner</b>Toutes les quantités de ce bon sont déjà retournées ou en cours de demande.</div>

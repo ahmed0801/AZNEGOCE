@@ -10,9 +10,9 @@
 .gar .vc h3{margin:0;font-size:1rem;line-height:1.3}
 .gar .vc .st{color:#6B7A99;font-size:.84rem}
 .gar .vc .ac{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
-.gar .add{background:#F3F6FB;border:1px dashed #BFD3FF;border-radius:16px;padding:16px 18px}
-.gar .add form{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.gar .add input{flex:1;min-width:170px;padding:10px 13px;border:1.5px solid #D5DDEB;border-radius:10px;font-size:1rem;text-transform:uppercase;letter-spacing:.06em}
+.gar .gadd{background:#F3F6FB;border:1px dashed #BFD3FF;border-radius:16px;padding:16px 18px}
+.gar .gadd form{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.gar .gadd input{flex:1;min-width:170px;padding:10px 13px;border:1.5px solid #D5DDEB;border-radius:10px;font-size:1rem;text-transform:uppercase;letter-spacing:.06em}
 .gar .msg{margin-top:8px;font-size:.9rem}
 </style>
 <div class="page gar" style="max-width:980px">
@@ -40,7 +40,7 @@
   </div>
   @endif
 
-  <div class="add">
+  <div class="gadd">
     <b>Ajouter un véhicule</b>
     @if($plateOn)
       <form id="addVeh"><input type="text" id="plate" maxlength="12" placeholder="AB-123-CD" autocomplete="off" aria-label="Plaque d'immatriculation"><button type="submit" class="btn2 pri" id="addBtn">Ajouter par la plaque</button></form>

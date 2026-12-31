@@ -34,7 +34,11 @@ class PortalReturnAdminController extends Controller
     {
         $req = PortalReturnRequest::with(['customer', 'user', 'lines', 'files', 'deliveryNote'])->findOrFail($id);
         $lines = $req->deliveryNote ? collect(PortalReturns::lines($req->deliveryNote))->keyBy(function ($x) { return $x['line']->id; }) : collect();
-        return view('b2b_return', ['req' => $req, 'bl' => $req->deliveryNote, 'blLines' => $lines]);
+        $erpReturns = [];
+        try {
+            if ($req->delivery_note_id) $erpReturns = SalesReturn::where('delivery_note_id', $req->delivery_note_id)->where('customer_id', $req->customer_id)->orderByDesc('id')->limit(20)->pluck('numdoc')->all();
+        } catch (\Throwable $e) { $erpReturns = []; }
+        return view('b2b_return', ['req' => $req, 'bl' => $req->deliveryNote, 'blLines' => $lines, 'erpReturns' => $erpReturns]);
     }
 
     private function notify(PortalReturnRequest $req, $subject, $body)
@@ -57,6 +61,11 @@ class PortalReturnAdminController extends Controller
         $req = $this->decide($request, $id, 'accepted', false);
         if (!$req instanceof PortalReturnRequest) return $req;
         $this->notify($req, 'Retour accepté ' . $req->number, "Bonjour,\n\nVotre demande de retour " . $req->number . " est acceptée. Merci de nous retourner la marchandise en indiquant " . $req->number . " sur le colis." . ($req->vendor_message ? "\n\n" . $req->vendor_message : ''));
+        // « Remplacer et créer le retour » : on accepte puis on ouvre directement l'écran de retour de l'ERP pour ce bon de livraison
+        if ($request->input('then') === 'create' && $req->delivery_note_id) {
+            return redirect()->route('delivery_notes.salesreturns.create', $req->delivery_note_id)
+                ->with('success', 'Demande ' . $req->number . ' acceptée (client prévenu par mail). Créez maintenant le retour, puis reliez-le sur la demande.');
+        }
         return redirect()->route('b2b.returns.show', $req->id)->with('success', 'Demande acceptée, le client est prévenu par mail.');
     }
 

@@ -34,6 +34,7 @@
   </div>
 
   <div class="tools">
+    @include('portal._menu', ['menuMode' => 'drop'])
     <button type="button" class="tbtn js-gofav" id="favBtn" title="Mes favoris"><svg class="ic"><use href="#i-star"/></svg><span class="lbl">Favoris</span><span class="n" id="favN" @if(!$favCount) hidden @endif>{{ $favCount }}</span></button>
     <button type="button" class="tbtn cartb" id="cartBtn" aria-label="Panier"><svg class="ic"><use href="#i-cart"/></svg><span class="lbl">Panier</span><span class="sum" id="cartSum"></span><span class="n" id="cartN" hidden>0</span></button>
     <div class="me">

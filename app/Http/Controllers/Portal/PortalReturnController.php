@@ -38,7 +38,7 @@ class PortalReturnController extends Controller
     {
         list($s, $u, $c, $cs) = $this->ctx($r);
         $rows = PortalReturnRequest::where('customer_id', $c->id)->orderByDesc('id')->paginate(15);
-        $recent = PortalDashboardService::scope(DeliveryNote::query(), $c)->orderByDesc('delivery_date')->orderByDesc('id')->limit(8)->get(['id', 'numdoc', 'delivery_date', 'total_ttc']);
+        $recent = PortalReturns::eligibleQuery($c)->orderByDesc('delivery_date')->orderByDesc('id')->limit(30)->get(['id', 'numdoc', 'delivery_date', 'total_ttc']);
         return $this->view('portal.returns', $r, $c, ['rows' => $rows, 'recent' => $recent, 'days' => PortalReturns::days()]);
     }
 
@@ -49,7 +49,7 @@ class PortalReturnController extends Controller
         if (!$bl) abort(404);
         $lines = PortalReturns::lines($bl);
         return $this->view('portal.return_new', $r, $c, [
-            'bl' => $bl, 'lines' => $lines, 'inTime' => PortalReturns::inTime($bl), 'deadline' => PortalReturns::deadline($bl), 'days' => PortalReturns::days(),
+            'bl' => $bl, 'invoiced' => PortalReturns::invoiced($bl), 'lines' => $lines, 'inTime' => PortalReturns::inTime($bl), 'deadline' => PortalReturns::deadline($bl), 'days' => PortalReturns::days(),
             'canReturn' => (bool) array_filter($lines, function ($x) { return $x['max'] > 0; }),
             'reasons' => PortalReturnRequest::REASONS, 'maxFiles' => PortalReturns::MAX_FILES,
         ]);
@@ -64,6 +64,7 @@ class PortalReturnController extends Controller
         ] + PortalReturns::rules(), ['reason.required' => 'Indiquez le motif du retour.', 'qty.required' => 'Indiquez au moins une quantité à retourner.'] + PortalReturns::messages());
         $bl = PortalReturns::deliveryNote($c, (int) $v['delivery_note_id']);
         if (!$bl) abort(404);
+        if (PortalReturns::invoiced($bl)) return back()->withInput()->withErrors(['qty' => 'Ce bon de livraison est déjà facturé : contactez-nous pour un retour.']);
         if (!PortalReturns::inTime($bl)) return back()->withInput()->withErrors(['qty' => 'Le délai de ' . PortalReturns::days() . ' jours après livraison est dépassé : contactez-nous directement.']);
         if ($v['reason'] === 'other' && trim((string) ($v['comment'] ?? '')) === '') return back()->withInput()->withErrors(['comment' => 'Précisez le motif dans le message.']);
 

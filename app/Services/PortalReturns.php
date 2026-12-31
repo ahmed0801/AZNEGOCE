@@ -33,6 +33,21 @@ class PortalReturns
         return PortalDashboardService::scope(DeliveryNote::query(), $customer)->where('id', $id)->first();
     }
 
+    /** BL déjà facturé ? Le retour se demande alors directement à l'entreprise (avoir), pas depuis le portail. */
+    public static function invoiced($bl)
+    {
+        return (bool) $bl->invoiced;
+    }
+
+    /** BL proposés au client pour un retour : livrés, NON facturés, dans le délai. */
+    public static function eligibleQuery($customer)
+    {
+        return PortalDashboardService::scope(DeliveryNote::query(), $customer)
+            ->whereIn('status', ['expédié', 'livré'])
+            ->where(function ($w) { $w->whereNull('invoiced')->orWhere('invoiced', false); })
+            ->where(function ($w) { $w->whereNull('delivery_date')->orWhere('delivery_date', '>=', Carbon::today()->subDays(self::days())->toDateString()); });
+    }
+
     /** Date limite de demande (livraison + délai). */
     public static function deadline($bl)
     {
