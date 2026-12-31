@@ -25,7 +25,7 @@ class PortalShortcutItems
     const MAX_ROWS = 3000;
 
     private static $ALIAS = [
-        'ref'   => ['reference', 'ref', 'refarticle', 'referencearticle', 'code', 'codearticle', 'article', 'refproduit', 'codeproduit', 'sku', 'numero', 'reference1'],
+        'ref'   => ['reference', 'ref', 'refarticle', 'referencearticle', 'code', 'codearticle', 'article', 'refproduit', 'codeproduit', 'sku', 'numero', 'reference1', 'referenceourefdappel', 'refourefdappel', 'referenceouappel', 'refouappel'],
         'appel' => ['refappel', 'refdappel', 'refdeappel', 'referenceappel', 'referencedappel', 'referencedeappel', 'appel'],
         'brand' => ['marque', 'brand', 'fabricant', 'marquearticle'],
         'name'  => ['designation', 'libelle', 'description', 'nom'],

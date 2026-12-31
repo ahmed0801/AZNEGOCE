@@ -18,7 +18,7 @@ class ShortcutItemsTemplateSheet implements FromArray, WithHeadings, WithTitle, 
 
     public function headings(): array
     {
-        return ['Référence', "Réf. d'appel", 'Marque', 'Désignation (facultatif, pour mémoire)'];
+        return ["Référence ou réf. d'appel"];
     }
 
     public function title(): string
@@ -30,9 +30,10 @@ class ShortcutItemsTemplateSheet implements FromArray, WithHeadings, WithTitle, 
     {
         return [AfterSheet::class => function (AfterSheet $event) {
             $sheet = $event->sheet->getDelegate();
-            // colonnes A à C au format TEXTE : Excel ne supprime plus les zéros de tête (0986494521) et ne passe plus en notation scientifique
-            $sheet->getStyle('A2:C3000')->getNumberFormat()->setFormatCode('@');
-            $sheet->getStyle('A1:D1')->getFont()->setBold(true);
+            // colonne A au format TEXTE : Excel ne supprime plus les zéros de tête (0986494521) et ne passe plus en notation scientifique
+            $sheet->getStyle('A2:A3000')->getNumberFormat()->setFormatCode('@');
+            $sheet->getStyle('A1')->getFont()->setBold(true);
+            $sheet->getColumnDimension('A')->setWidth(40);
         }];
     }
 }
