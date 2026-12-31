@@ -784,17 +784,34 @@
                                                             <form action="{{ route('payments.cancel', $payment->id) }}" method="POST">
                                                                 @csrf
                                                                 <div class="modal-body">
+                                                                    @php
+                                                                        $inverseModes = \App\Services\PaymentCancelAdvisor::forPayment($payment);
+                                                                        $allModesCancel = \App\Services\PaymentCancelAdvisor::allModes();
+                                                                    @endphp
                                                                     <div class="mb-3">
-                                                                        <label for="payment_mode{{ $payment->id }}" class="form-label">Mode de paiement</label>
-                                                                        <select class="form-control select2" id="payment_mode{{ $payment->id }}" name="payment_mode" required>
-                                                                            <option value="">Sélectionner le mode de paiement</option>
-                                                                            @foreach(\App\Models\PaymentMode::where('type', 'décaissement')->get() as $mode)
-                                                                                <option value="{{ $mode->name }}">{{ $mode->name }}</option>
-                                                                            @endforeach
+                                                                        <label for="payment_mode{{ $payment->id }}" class="form-label">Mode d'annulation</label>
+                                                                        <select class="form-control" id="payment_mode{{ $payment->id }}" name="payment_mode" required data-inverse="{{ json_encode($inverseModes) }}" onchange="azCancelMode(this)">
+                                                                            @if(count($inverseModes) === 0)<option value="">Sélectionner le mode de paiement</option>@endif
+                                                                            @if(count($inverseModes) > 0)
+                                                                            <optgroup label="Recommandé (rétablit exactement les soldes)">
+                                                                                @foreach($inverseModes as $i => $mName)
+                                                                                    <option value="{{ $mName }}" {{ $i === 0 ? 'selected' : '' }}>{{ $mName }}{{ $i === 0 ? ' (recommandé)' : '' }}</option>
+                                                                                @endforeach
+                                                                            </optgroup>
+                                                                            @endif
+                                                                            <optgroup label="Autres modes (à votre responsabilité)">
+                                                                                @foreach($allModesCancel as $mName => $mType)
+                                                                                    @if(!in_array($mName, $inverseModes, true))<option value="{{ $mName }}">{{ $mName }}</option>@endif
+                                                                                @endforeach
+                                                                            </optgroup>
                                                                         </select>
                                                                         @error('payment_mode')
                                                                             <span class="text-danger">{{ $message }}</span>
                                                                         @enderror
+                                                                        <small class="text-muted d-block mt-1">@if(count($inverseModes) > 1)Plusieurs modes conviennent ; le premier est le plus probable.@elseif(count($inverseModes) === 1)Ce mode remet le solde et le compte comme avant le règlement.@else Aucun mode inverse trouvé pour « {{ $payment->payment_mode }} » : choisissez le mode adapté.@endif</small>
+                                                                        <div class="alert alert-warning mt-2 p-2 az-confirm-mode" style="display:{{ count($inverseModes) === 0 ? 'block' : 'none' }}">
+                                                                            <label class="mb-0"><input type="checkbox" name="confirm_mode" value="1"> Je confirme ce choix : ce mode peut ne pas rétablir correctement le solde et le compte. J'en prends la responsabilité.</label>
+                                                                        </div>
                                                                     </div>
                                                                     <div class="mb-3">
                                                                         <label for="payment_date{{ $payment->id }}" class="form-label">Date de paiement</label>
@@ -851,6 +868,17 @@
             </footer>
         </div>
     </div>
+
+    <script>
+    // Annulation d'un règlement : avertit (sans bloquer) quand le mode choisi n'est pas un mode inverse recommandé
+    function azCancelMode(sel) {
+        var inv = []; try { inv = JSON.parse(sel.getAttribute('data-inverse') || '[]'); } catch (e) {}
+        var box = sel.parentNode.querySelector('.az-confirm-mode'); if (!box) return;
+        var manual = inv.indexOf(sel.value) === -1;
+        box.style.display = manual ? 'block' : 'none';
+        var cb = box.querySelector('input[type=checkbox]'); if (cb) { cb.required = manual; if (!manual) cb.checked = false; }
+    }
+    </script>
 
     <!-- Core JS Files -->
     <script src="{{ asset('assets/js/core/jquery-3.7.1.min.js') }}"></script>

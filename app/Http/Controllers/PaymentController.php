@@ -300,20 +300,26 @@ public function cancelPayment(Request $request, $id)
 
         // Validate the submitted cancellation payment mode
         $request->validate([
-            'payment_mode' => [
-                'required',
-                'exists:payment_modes,name',
-                function ($attribute, $value, $fail) {
-                    $mode = PaymentMode::where('name', $value)->first();
-                    if ($mode && $mode->type !== 'décaissement') {
-                        $fail('Le mode de paiement sélectionné doit être de type décaissement.');
-                    }
-                },
-            ],
+            'payment_mode' => ['required', 'exists:payment_modes,name'],
             'payment_date' => 'required|date',
             'reference' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
         ]);
+
+        // Mode d'annulation : l'ERP recommande l'inverse exact du règlement d'origine. On ne bloque jamais, mais si l'utilisateur
+        // choisit un autre mode, il doit confirmer (et la mention est écrite dans les notes de l'annulation).
+        $inverseModes = \App\Services\PaymentCancelAdvisor::forPayment($originalPayment);
+        $manualMode = !in_array($request->payment_mode, $inverseModes, true);
+        if ($manualMode && !$request->boolean('confirm_mode')) {
+            return redirect()->back()->withInput()->with('error', "Le mode « " . $request->payment_mode . " » n'est pas l'inverse du règlement d'origine"
+                . ($inverseModes ? " (recommandé : " . $inverseModes[0] . ")" : " (aucun mode inverse trouvé)")
+                . ". Cochez « Je confirme ce choix » dans la fenêtre d'annulation pour continuer.");
+        }
+        $cancelNotes = $request->notes ?: 'Annulation du paiement #' . $originalPayment->id;
+        if ($manualMode) {
+            $cancelNotes .= "\n[Mode d'annulation choisi manuellement par " . (auth()->user() ? auth()->user()->name : '?') . " — recommandé : " . ($inverseModes ? $inverseModes[0] : 'aucun') . "]";
+            \Log::warning('Payment cancelled with a non-recommended mode', ['payment_id' => $originalPayment->id, 'mode' => $request->payment_mode, 'recommended' => $inverseModes, 'by' => auth()->id()]);
+        }
 
         DB::beginTransaction();
         try {
@@ -328,7 +334,7 @@ public function cancelPayment(Request $request, $id)
                 'payment_date' => $request->payment_date,
                 'payment_mode' => $request->payment_mode,
                 'reference' => $request->reference ?: 'ANNULATION-' . ($originalPayment->reference ?? $originalPayment->id),
-                'notes' => $request->notes ?: 'Annulation du paiement #' . $originalPayment->id,
+                'notes' => $cancelNotes,
                 'parent_payment_id' => $originalPayment->id,
                 'reconciled' => $originalPayment->reconciled,
                 'validation_comptable' => 'Validé',
