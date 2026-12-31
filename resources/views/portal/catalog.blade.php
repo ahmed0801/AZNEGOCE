@@ -227,7 +227,7 @@
     st.brand.forEach(function (v) { out.push(['brand', v, OPT.brands[v] || 'Marque']); });
     st.category.forEach(function (v) { out.push(['category', v, OPT.categories[v] || 'Famille']); });
     st.sub.forEach(function (v) { out.push(['sub', v, OPT.subs[v] || 'Sous-famille']); });
-    if (st.ref) out.push(['ref', '', 'Référence ' + (st.refm === 'contains' ? 'contient ' : 'commence par ') + st.ref]);
+    if (st.ref) out.push(['ref', '', st.ref.charAt(0) === '#' ? 'Sélection du raccourci' : 'Référence ' + (st.refm === 'contains' ? 'contient ' : 'commence par ') + st.ref]);
     if (st.desc) out.push(['desc', '', 'Désignation ' + (st.descm === 'starts' ? 'commence par ' : 'contient ') + st.desc]);
     if (st.top > 0) out.push(['top', '', 'Top ' + st.top + ' des ventes']);
     if (st.stock) out.push(['stock', '', 'En stock']);

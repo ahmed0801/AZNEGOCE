@@ -245,6 +245,11 @@ class PortalCatalogService
     private function applyShortcut($qb, array $f)
     {
         $ref = trim((string) ($f['ref'] ?? ''));
+        // raccourci à ARTICLES PRÉCIS (« #12-ab34 » : n° du raccourci + empreinte de sa liste) : seuls ces articles s'affichent
+        if ($ref !== '' && preg_match('/^#([0-9]+)(?:-[a-z0-9]{1,12})?$/', $ref, $pm)) {
+            $qb->whereIn('items.id', $this->pinnedIds((int) $pm[1]) ?: [0]);
+            return;
+        }
         if ($ref !== '') {
             $starts = ($f['refm'] ?? 'starts') !== 'contains';
             $norm = self::normalizeRef($ref);
@@ -263,6 +268,22 @@ class PortalCatalogService
             }
         }
         if ((int) ($f['top'] ?? 0) > 0) $qb->whereIn('items.id', $this->topItemIds($f) ?: [0]);
+    }
+
+    /** Articles actifs épinglés dans un raccourci (ERP > Marques vedettes > raccourci > Articles précis). Mémorisé pour la requête en cours. */
+    private static $pinMemo = [];
+
+    public function pinnedIds($shortcutId)
+    {
+        if (isset(self::$pinMemo[$shortcutId])) return self::$pinMemo[$shortcutId];
+        $ids = [];
+        try {
+            if (PortalSchema::hasTable('portal_brand_shortcut_items')) {
+                $ids = DB::table('portal_brand_shortcut_items as p')->join('items as i', 'i.id', '=', 'p.item_id')
+                    ->where('p.shortcut_id', $shortcutId)->where('i.is_active', 1)->pluck('p.item_id')->map(function ($i) { return (int) $i; })->all();
+            }
+        } catch (\Throwable $e) { $ids = []; }
+        return self::$pinMemo[$shortcutId] = $ids;
     }
 
     /**
@@ -683,7 +704,25 @@ class PortalCatalogService
                     $hasX = PortalSchema::hasColumn('portal_brand_shortcuts', 'extra_brand_ids');
                     $cat = DB::table('item_categories')->pluck('name', 'id')->all();
                     $sub = []; try { $sub = DB::table('item_subcategories')->pluck('name', 'id')->all(); } catch (\Throwable $e) { }
+                    // articles précis par raccourci : [id raccourci => [nombre d'articles actifs, somme des identifiants]] (une seule requête)
+                    $pins = [];
+                    if (PortalSchema::hasTable('portal_brand_shortcut_items')) {
+                        foreach (DB::table('portal_brand_shortcut_items as p')->join('items as i', 'i.id', '=', 'p.item_id')->where('i.is_active', 1)
+                            ->groupBy('p.shortcut_id')->selectRaw('p.shortcut_id as sid, COUNT(*) as n, SUM(p.item_id) as s')->get() as $x) { $pins[(int) $x->sid] = [(int) $x->n, (int) $x->s]; }
+                    }
                     foreach (DB::table('portal_brand_shortcuts')->where('active', 1)->orderBy('position')->orderBy('id')->get() as $r) {
+                        if (isset($pins[(int) $r->id])) {
+                            $pn = $pins[(int) $r->id];
+                            $mode = ($hasX && in_array($r->image_mode ?? 'logo', ['image', 'none'], true)) ? $r->image_mode : 'logo';
+                            $img = ($mode === 'image' && !empty($r->image_path) && @is_file(public_path($r->image_path))) ? $r->image_path : null;
+                            if ($mode === 'image' && !$img) $mode = 'logo';
+                            $sc[(string) $r->brand_id][] = [
+                                'id' => (string) $r->id, 'title' => trim((string) $r->title), 'label' => $pn[0] . ' article' . ($pn[0] > 1 ? 's' : '') . ' sélectionné' . ($pn[0] > 1 ? 's' : ''),
+                                'brands' => '', 'multi' => false, 'img' => $img, 'imode' => $mode, 'cat' => '', 'sub' => '',
+                                'ref' => '#' . (int) $r->id . '-' . dechex(crc32($pn[0] . '-' . $pn[1])), 'refm' => 'starts', 'desc' => '', 'descm' => 'contains', 'top' => 0,
+                            ];
+                            continue;
+                        }
                         $lab = [];
                         if ($r->subcategory_id !== null && isset($sub[$r->subcategory_id])) $lab[] = $sub[$r->subcategory_id];
                         elseif ($r->category_id !== null && isset($cat[$r->category_id])) $lab[] = $cat[$r->category_id];

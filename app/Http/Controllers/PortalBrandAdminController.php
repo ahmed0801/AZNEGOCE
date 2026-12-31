@@ -32,12 +32,13 @@ class PortalBrandAdminController extends Controller
         $cat = DB::table('item_categories')->pluck('name', 'id')->all();
         $sub = []; try { $sub = DB::table('item_subcategories')->pluck('name', 'id')->all(); } catch (\Throwable $e) { }
         $sc = [];
+        $pc = \App\Services\PortalShortcutItems::ready() ? DB::table('portal_brand_shortcut_items')->selectRaw('shortcut_id, COUNT(*) as n')->groupBy('shortcut_id')->pluck('n', 'shortcut_id')->all() : [];
         $bn = DB::table('brands')->pluck('name', 'id')->all();
         $hasX = \Illuminate\Support\Facades\Schema::hasColumn('portal_brand_shortcuts', 'extra_brand_ids');
         foreach (DB::table('portal_brand_shortcuts')->orderBy('position')->orderBy('id')->get() as $r) {
             $extra = $hasX ? $this->idList($r->extra_brand_ids) : [];
             $sc[$r->brand_id][] = [
-                'id' => (int) $r->id, 'title' => (string) $r->title, 'active' => (bool) $r->active,
+                'id' => (int) $r->id, 'title' => (string) $r->title, 'active' => (bool) $r->active, 'pins' => (int) ($pc[$r->id] ?? 0),
                 'extra' => array_map(function ($i) use ($bn) { return ['id' => (int) $i, 'name' => $bn[$i] ?? ('#' . $i)]; }, $extra),
                 'image' => ($hasX && $r->image_path) ? asset($r->image_path) : null, 'image_mode' => $hasX && in_array($r->image_mode, ['image', 'none'], true) ? $r->image_mode : 'logo',
                 'category' => $r->category_id !== null ? (string) $r->category_id : '', 'category_name' => $r->category_id !== null ? ($cat[$r->category_id] ?? '') : '',
@@ -187,6 +188,7 @@ class PortalBrandAdminController extends Controller
             if ($mode === 'image' && !$imgPath) $mode = 'logo';   // « image du raccourci » sans image : logo de la marque
             $data['image_path'] = $imgPath; $data['image_mode'] = $mode;
         }
+        $newId = null;
         try {
             if ($sid) {
                 $row = $oldRow;
@@ -194,14 +196,14 @@ class PortalBrandAdminController extends Controller
                 DB::table('portal_brand_shortcuts')->where('id', $sid)->update($data);
             } else {
                 $data += ['brand_id' => (int) $feat->brand_id, 'position' => (int) DB::table('portal_brand_shortcuts')->where('brand_id', $feat->brand_id)->max('position') + 1, 'created_at' => now()];
-                DB::table('portal_brand_shortcuts')->insert($data);
+                $newId = DB::table('portal_brand_shortcuts')->insertGetId($data);
             }
         } catch (\Illuminate\Database\QueryException $e) {
             \Log::error('Raccourci : enregistrement impossible : ' . $e->getMessage());
             return response()->json(['ok' => false, 'message' => 'Enregistrement impossible : ' . mb_substr($e->getMessage(), 0, 220)], 422);
         }
         $this->forget();
-        return response()->json(['ok' => true]);
+        return response()->json(['ok' => true, 'id' => $sid ? (int) $sid : (int) $newId]);
     }
 
     public function shortcutToggle(Request $request, $sid)
@@ -216,6 +218,7 @@ class PortalBrandAdminController extends Controller
         $old = DB::table('portal_brand_shortcuts')->where('id', $sid)->first();
         if ($old && isset($old->image_path)) $this->dropImage($old->image_path);
         DB::table('portal_brand_shortcuts')->where('id', $sid)->delete();
+        if (\App\Services\PortalShortcutItems::ready()) DB::table('portal_brand_shortcut_items')->where('shortcut_id', $sid)->delete();
         $this->forget();
         return response()->json(['ok' => true]);
     }

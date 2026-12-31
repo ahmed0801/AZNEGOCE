@@ -638,6 +638,20 @@
 .bsc-imp .pv img{max-width:92%;max-height:92%;object-fit:contain}
 .bm-sl .th{width:34px;height:26px;border:1px solid #E1E9F7;border-radius:6px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:0 0 auto}.bm-sl .th img{max-width:90%;max-height:90%;object-fit:contain}
 .bsc-f2{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 20px 18px;border-top:1px solid #E6EBF3}
+.bsc-pin{border:1px solid #DCE6F7;background:#F8FBFF;border-radius:14px;padding:12px 14px;gap:8px}
+.bsc-pin .pn{font-weight:700;color:#1D4ED8;margin-left:6px}
+.bsc-pin .ps{position:relative}.bsc-pin .pr{position:absolute;left:0;right:0;top:100%;z-index:5;background:#fff;border:1px solid #D6DEEC;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.18);max-height:240px;overflow:auto}
+.bsc-pin .pr button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 12px;font-size:.82rem;cursor:pointer;border-bottom:1px solid #F0F3F9}.bsc-pin .pr button:hover{background:#EEF4FF}
+.bsc-pin .pr small{color:#6B7A99}
+.bsc-pin .pi{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bsc-pin .pi label{margin:0;font-size:.8rem;font-weight:600;display:flex;gap:4px;align-items:center}
+.bsc-pin .pl{max-height:170px;overflow:auto;border:1px solid #E1E9F7;border-radius:10px;background:#fff}
+.bsc-pin .pl div{display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid #F0F3F9;font-size:.8rem}.bsc-pin .pl div:last-child{border-bottom:0}
+.bsc-pin .pl b{min-width:112px}.bsc-pin .pl .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#46557A}
+.bsc-pin .pl button{border:0;background:#FDECEC;color:#B42318;width:22px;height:22px;border-radius:50%;line-height:20px;cursor:pointer;padding:0}
+.bsc-pin .pl .off{opacity:.5}
+.bsc-pin .rep{font-size:.8rem;border-radius:10px;padding:8px 12px;background:#fff;border:1px solid #E1E9F7}
+.bsc-pin .rep ul{margin:4px 0 0;padding-left:18px;max-height:110px;overflow:auto}.bsc-pin .rep .bad{color:#B42318}.bsc-pin .rep .ok{color:#146C3F;font-weight:700}
+.bsc-pin textarea{font-size:.82rem}
 @media(max-width:560px){.bsc-2,.bsc-m{grid-template-columns:1fr}}
 </style>
 <div class="bm" id="bm">
@@ -720,7 +734,7 @@
 <script src="{{ asset('assets/js/kaiadmin.min.js') }}"></script>
 <script>
 (function () {
-  var U = { data: {!! json_encode(route('b2b.brands.data')) !!}, add: {!! json_encode(route('b2b.brands.add')) !!}, auto: {!! json_encode(route('b2b.brands.auto')) !!}, order: {!! json_encode(route('b2b.brands.order')) !!}, base: {!! json_encode(url('/b2b/marques')) !!} };
+  var U = { data: {!! json_encode(route('b2b.brands.data')) !!}, add: {!! json_encode(route('b2b.brands.add')) !!}, auto: {!! json_encode(route('b2b.brands.auto')) !!}, order: {!! json_encode(route('b2b.brands.order')) !!}, base: {!! json_encode(url('/b2b/marques')) !!}, pinBase: {!! json_encode(url('/b2b/marques/raccourcis')) !!} };
   var CSRF = {!! json_encode(csrf_token()) !!}, $ = function (id) { return document.getElementById(id); }, rows = [], allBrands = [];
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
   function toast(msg, ok) { var t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99999;padding:10px 16px;border-radius:12px;color:#fff;font-weight:700;font-size:.88rem;box-shadow:0 8px 24px rgba(0,0,0,.25);background:' + (ok === false ? '#E5484D' : '#12A56B'); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2200); }
@@ -735,6 +749,7 @@
     if (x.ref) a.push('réf. ' + (x.refm === 'contains' ? 'contient ' : 'commence par ') + x.ref);
     if (x.desc) a.push('désignation ' + (x.descm === 'starts' ? 'commence par ' : 'contient ') + x.desc);
     if (x.top > 0) a.push('top ' + x.top + ' ventes');
+    if (x.pins > 0) return x.pins + ' article' + (x.pins > 1 ? 's' : '') + ' sélectionné' + (x.pins > 1 ? 's' : '') + ' (liste précise : les filtres sont ignorés)';
     return a.length ? a.join(' · ') : 'Toute la marque (aucun filtre)';
   }
   function spPanel(r) {
@@ -828,9 +843,19 @@
         '<div class="bsc-f"><label>Référence</label><div class="bsc-m"><select id="bscRm" class="form-select"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" id="bscR" class="form-control" maxlength="60" value="' + esc(row.ref) + '" placeholder="ex. 0986"></div></div>' +
         '<div class="bsc-f"><label>Désignation</label><div class="bsc-m"><select id="bscDm" class="form-select"><option value="starts">Commence par</option><option value="contains">Contient</option></select><input type="text" id="bscD" class="form-control" maxlength="120" value="' + esc(row.desc) + '" placeholder="ex. plaquettes"></div></div>' +
         '<div class="bsc-f"><span>Top ventes de la marque (par défaut)</span><div class="bsc-t" id="bscT"><button type="button" data-t="0">Aucun</button><button type="button" data-t="10">Top 10</button><button type="button" data-t="20">Top 20</button><button type="button" data-t="custom">Personnalisé</button><input type="number" id="bscTn" class="form-control" min="1" max="200" placeholder="Nombre" value="' + (topMode === 'custom' ? row.top : '') + '"></div><span class="bsc-hint">Les articles les plus vendus de la sélection (quantités livrées, 12 derniers mois).</span></div>' +
+        '<div class="bsc-f bsc-pin"><span>Articles précis<em class="pn" id="bscPinN"></em></span>' + (scId ?
+          '<span class="bsc-hint">Ajoutez des articles un par un ou par liste Excel : le raccourci affichera <b>uniquement ces articles</b> (marques et filtres ci-dessus ignorés). Les articles sont enregistrés tout de suite.</span>' +
+          '<div class="ps"><input type="text" id="bscPs" class="form-control form-control-sm" placeholder="Rechercher un article à ajouter : référence, réf. d\'appel ou désignation" autocomplete="off"><div class="pr" id="bscPr" hidden></div></div>' +
+          '<div class="pi"><a href="' + esc(U.pinBase + '/modele') + '" class="btn btn-sm btn-outline-secondary"><i class="fas fa-file-excel"></i> Modèle Excel</a>' +
+          '<input type="file" id="bscPf" accept=".xlsx,.xls,.csv,.txt" class="form-control form-control-sm" style="max-width:230px">' +
+          '<label><input type="radio" name="bscPm" value="add" checked> Ajouter</label><label><input type="radio" name="bscPm" value="replace"> Remplacer la liste</label>' +
+          '<button type="button" class="btn btn-sm btn-primary" id="bscPi">Importer</button></div>' +
+          '<details><summary class="bsc-hint" style="cursor:pointer">Ou coller une liste de références (une par ligne)</summary><textarea id="bscPt" class="form-control mt-1" rows="3" placeholder="0986494521&#10;V10-0870&#10;AP-77"></textarea><button type="button" class="btn btn-sm btn-outline-primary mt-1" id="bscPtb">Importer la liste collée</button></details>' +
+          '<div id="bscRep"></div><div class="pl" id="bscPl"></div><div><button type="button" class="btn btn-sm btn-outline-danger" id="bscPc" hidden>Vider la liste</button></div>'
+          : '<span class="bsc-hint">Enregistrez d\'abord le raccourci : vous pourrez ensuite y ajouter des articles précis (à la main ou par liste Excel).</span>') + '</div>' +
         '<div class="bsc-f bsc-im"><span>Image du bouton</span><div class="bsc-imo" id="bscImo"><label><input type="radio" name="bscIm" value="logo"><span>Logo de la marque</span></label><label><input type="radio" name="bscIm" value="image"><span>Image du raccourci</span></label><label><input type="radio" name="bscIm" value="none"><span>Aucune (initiale)</span></label></div>' +
         '<div class="bsc-imp" id="bscImp"><div class="pv" id="bscPv"></div><div><input type="file" id="bscFile" accept="image/png,image/jpeg,image/webp"><div class="bsc-hint">PNG, JPG ou WebP, 1,5 Mo max. Fond transparent de préférence.</div></div></div></div>' +
-        '</div><div class="bsc-f2"><button type="button" class="btn btn-outline-secondary" id="bscClear">Effacer les filtres</button><button type="button" class="btn btn-light" data-x>Annuler</button><button type="submit" class="btn btn-primary" id="bscOk">Enregistrer</button></div></form></div>';
+        '</div><div class="bsc-f2"><button type="button" class="btn btn-outline-secondary" id="bscClear">Effacer les filtres</button><button type="button" class="btn btn-light" data-x>Annuler</button>' + (scId ? '' : '<button type="button" class="btn btn-outline-primary" id="bscOk2">Enregistrer et ajouter des articles</button>') + '<button type="submit" class="btn btn-primary" id="bscOk">Enregistrer</button></div></form></div>';
       var $c = $('bscCat'), $s = $('bscSub'), $tn = $('bscTn'), mode = topMode;
       $('bscRm').value = row.refm; $('bscDm').value = row.descm;
       function paintBr() {
@@ -866,6 +891,75 @@
         imgFile = f; imgRemove = false; imgMode = 'image'; paintIm();
       });
       paintBr(); paintIm();
+      /* ── articles précis du raccourci (enregistrés immédiatement, sans passer par « Enregistrer ») ── */
+      if (scId) (function () {
+        var pb = U.pinBase + '/' + scId + '/articles', $pn = $('bscPinN'), $pl = $('bscPl'), $rep = $('bscRep'), $pr = $('bscPr'), $ps = $('bscPs'), tmr = null;
+        function setCount(n, extra) { $pn.textContent = n > 0 ? '· ' + n + (n > 1 ? ' articles' : ' article') + (extra ? ' (300 premiers affichés)' : '') : ''; $('bscPc').hidden = !(n > 0); row.pins = n; }
+        function paintList() {
+          call(pb).then(function (j) {
+            setCount(j.total, j.total > j.items.length);
+            $pl.style.display = j.items.length ? '' : 'none';
+            $pl.innerHTML = j.items.map(function (x) {
+              return '<div class="' + (x.active ? '' : 'off') + '"><b>' + esc(x.code) + '</b><span class="nm" title="' + esc(x.name) + '">' + esc(x.brand ? x.brand + ' · ' : '') + esc(x.name) + '</span>' +
+                (x.input && x.input !== x.code ? '<small title="Écrit dans le fichier">« ' + esc(x.input) + ' »</small>' : '') + '<button type="button" data-pr="' + x.id + '" title="Retirer">&times;</button></div>';
+            }).join('');
+          }).catch(function (err) { toast(err && err.message ? err.message : 'Liste indisponible', false); });
+        }
+        function renderReport(r) {
+          var h = '<div class="rep"><div class="ok">' + r.lines + ' ligne' + (r.lines > 1 ? 's' : '') + ' lue' + (r.lines > 1 ? 's' : '') + ' : ' + r.added + ' article' + (r.added > 1 ? 's' : '') + ' ajouté' + (r.added > 1 ? 's' : '') + (r.already ? ', ' + r.already + ' déjà dans la liste' : '') + '.</div>';
+          var v = r.via || {}, d = [];
+          if (v.code) d.push(v.code + ' par référence'); if (v.ref_appel) d.push(v.ref_appel + " par réf. d'appel"); if (v.autre) d.push(v.autre + ' par autre référence (TecDoc, code-barres)'); if (v.zero) d.push(v.zero + ' après correction du zéro de tête');
+          if (d.length) h += '<div>' + esc(d.join(' · ')) + '</div>';
+          if (r.refused) h += '<div class="bad">' + r.refused + ' article(s) refusé(s) : limite de 2000 par raccourci.</div>';
+          function lst(title, arr, n, fmt) { if (!n) return ''; return '<div class="bad" style="margin-top:4px">' + esc(title) + ' (' + n + ')</div><ul>' + arr.map(fmt).join('') + (n > arr.length ? '<li>… et ' + (n - arr.length) + ' autres</li>' : '') + '</ul>'; }
+          h += lst('Introuvables : rien ajouté', r.missing || [], r.missing_n, function (x) { return '<li>ligne ' + x.row + ' : ' + esc(x.ref) + '</li>'; });
+          h += lst('Articles inactifs : non ajoutés', r.inactive || [], r.inactive_n, function (x) { return '<li>ligne ' + x.row + ' : ' + esc(x.ref) + '</li>'; });
+          h += lst('Plusieurs articles pour une même référence : tous ajoutés, à vérifier', r.multi || [], r.multi_n, function (x) { return '<li>ligne ' + x.row + ' : ' + esc(x.ref) + ' (' + x.n + ' articles)</li>'; });
+          $rep.innerHTML = h + '</div>';
+        }
+        function done() { return load(); }
+        function runImport(fd, btn) {
+          fd.append('mode', (document.querySelector('input[name=bscPm]:checked') || {}).value || 'add');
+          if (fd.get('mode') === 'replace' && !confirm('Remplacer toute la liste actuelle par ce fichier ?')) return;
+          btn.disabled = true; var t = btn.textContent; btn.textContent = 'Import en cours…';
+          call(pb.replace('/articles', '/import'), {method: 'POST', body: fd}).then(function (j) { renderReport(j.report); paintList(); done(); toast('Import terminé'); })
+            .catch(function (err) { toast(err && err.message && err.message.indexOf('HTTP ') !== 0 ? err.message : 'Import impossible (voir storage/logs/laravel.log)', false); })
+            .then(function () { btn.disabled = false; btn.textContent = t; });
+        }
+        $('bscPi').addEventListener('click', function () {
+          var f = $('bscPf').files[0]; if (!f) { toast('Choisissez un fichier Excel ou CSV', false); return; }
+          var fd = new FormData(); fd.append('file', f); runImport(fd, this);
+        });
+        $('bscPtb').addEventListener('click', function () {
+          var t = $('bscPt').value; if (!t.trim()) { toast('Collez au moins une référence', false); return; }
+          var fd = new FormData(); fd.append('text', t); runImport(fd, this);
+        });
+        $ps.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+        $ps.addEventListener('input', function () {
+          clearTimeout(tmr); var q = $ps.value.trim();
+          if (q.length < 2) { $pr.hidden = true; return; }
+          tmr = setTimeout(function () {
+            call(U.pinBase + '/recherche-articles?q=' + encodeURIComponent(q)).then(function (j) {
+              $pr.innerHTML = (j.items || []).length ? j.items.map(function (x) { return '<button type="button" data-pa="' + x.id + '"><b>' + esc(x.code) + '</b> ' + esc(x.brand || '') + '<br><small>' + esc(x.name) + (x.ref_appel ? ' · réf. d\'appel ' + esc(x.ref_appel) : '') + '</small></button>'; }).join('') : '<div style="padding:8px 12px;font-size:.8rem;color:#6B7A99">Aucun article actif trouvé.</div>';
+              $pr.hidden = false;
+            }).catch(function () { $pr.hidden = true; });
+          }, 250);
+        });
+        $pr.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-pa]'); if (!b) return;
+          call(pb, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({item_id: b.getAttribute('data-pa')})}).then(function (j) { toast(j.already ? 'Déjà dans la liste' : 'Article ajouté'); $pr.hidden = true; $ps.value = ''; paintList(); done(); })
+            .catch(function (err) { toast(err && err.message ? err.message : 'Ajout impossible', false); });
+        });
+        $pl.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-pr]'); if (!b) return;
+          call(pb + '/' + b.getAttribute('data-pr'), {method: 'DELETE'}).then(function () { paintList(); done(); }).catch(function () { toast('Retrait impossible', false); });
+        });
+        $('bscPc').addEventListener('click', function () {
+          if (!confirm('Vider toute la liste d\'articles de ce raccourci ? Il reprendra ses filtres.')) return;
+          call(pb, {method: 'DELETE'}).then(function () { $rep.innerHTML = ''; paintList(); done(); }).catch(function () { toast('Impossible de vider la liste', false); });
+        });
+        paintList();
+      })();
       function subs(sel) { var f = fam.filter(function (x) { return x.id === $c.value; })[0], l = f ? f.subs : []; $s.innerHTML = o(l, sel, l.length ? 'Toutes les sous-familles' : (f ? 'Aucune sous-famille' : 'Choisir une famille')); $s.disabled = !l.length; }
       function top(m) { mode = m; [].forEach.call($('bscT').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-t') === m); }); $tn.style.display = m === 'custom' ? '' : 'none'; }
       if ($c.value !== String(row.category)) $c.value = '';
@@ -874,6 +968,8 @@
       $('bscT').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { top(b.getAttribute('data-t')); if (mode === 'custom') $tn.focus(); } });
       ov.addEventListener('click', function (e) { if (e.target.closest('[data-x]')) close(); });
       $('bscClear').addEventListener('click', function () { $c.value = ''; subs(''); $('bscR').value = ''; $('bscD').value = ''; $('bscRm').value = 'starts'; $('bscDm').value = 'contains'; top('0'); });
+      var reopen = false;
+      if ($('bscOk2')) $('bscOk2').addEventListener('click', function () { reopen = true; $('bscF').requestSubmit ? $('bscF').requestSubmit() : $('bscOk').click(); });
       $('bscF').addEventListener('submit', function (e) {
         e.preventDefault();
         var n = mode === 'custom' ? Math.max(1, Math.min(200, parseInt($tn.value, 10) || 0)) : (parseInt(mode, 10) || 0);
@@ -884,8 +980,8 @@
         if (imgFile) fd.append('image', imgFile); else if (imgRemove) fd.append('remove_image', 1);
         if (mode === 'custom' && !(parseInt($tn.value, 10) > 0)) { toast('Indiquez le nombre d\'articles du top', false); return; }
         var ok = $('bscOk'); ok.disabled = true; ok.textContent = 'Enregistrement…';
-        call(U.base + '/' + row.id + '/raccourcis' + (scId ? '/' + scId : ''), {method: 'POST', body: fd}).then(function () { close(); openSp[row.id] = true; toast('Raccourci enregistré'); return load(); })
-          .catch(function (err) { ok.disabled = false; ok.textContent = 'Enregistrer'; toast(err && err.message && err.message.indexOf('HTTP ') !== 0 ? err.message : 'Enregistrement impossible (erreur serveur : voir storage/logs/laravel.log)', false); });
+        call(U.base + '/' + row.id + '/raccourcis' + (scId ? '/' + scId : ''), {method: 'POST', body: fd}).then(function (j) { close(); openSp[row.id] = true; toast('Raccourci enregistré'); var again = reopen && j && j.id; return load().then(function () { if (again) { var rw = rows.filter(function (x) { return String(x.id) === String(rowSrc.id); })[0]; var s3 = rw && rw.shortcuts.filter(function (x) { return String(x.id) === String(j.id); })[0]; if (rw && s3) openShortcut(rw, s3); } }); })
+          .catch(function (err) { reopen = false; ok.disabled = false; ok.textContent = 'Enregistrer'; toast(err && err.message && err.message.indexOf('HTTP ') !== 0 ? err.message : 'Enregistrement impossible (erreur serveur : voir storage/logs/laravel.log)', false); });
       });
     }
   }
