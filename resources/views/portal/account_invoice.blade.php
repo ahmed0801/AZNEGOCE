@@ -3,6 +3,7 @@
 @section('body')
 @include('portal._nav')
 @php $d = function ($x) { return $x ? \Carbon\Carbon::parse($x)->format('d/m/Y') : '—'; }; $m = function ($n) { return number_format($n, 2, ',', ' ') . ' €'; }; @endphp
+@php $payEnabled = \App\Services\PortalPaymentService::enabled($pUser->customer_id); @endphp
 <div class="page" style="max-width:980px">
   <a href="{{ route('portal.account.invoices') }}" class="mini" style="text-decoration:none">Retour aux factures</a>
   <div class="oh">
@@ -15,6 +16,10 @@
     <dt>Reste à payer</dt><dd><b>{{ $m($inv->rest) }}</b></dd>
     @if($bls->count())<dt>Bons de livraison</dt><dd>@foreach($bls as $b)<a class="mono" href="{{ route('portal.account.dn', ['id' => $b->id]) }}">{{ $b->numdoc }}</a>{{ $loop->last ? '' : ', ' }}@endforeach</dd>@endif
   </dl></div>
+  @if($payEnabled && $inv->rest > 0 && $inv->status === 'validée')
+    <input type="checkbox" class="pay-ck" data-id="{{ $inv->id }}" data-rest="{{ number_format($inv->rest, 2, '.', '') }}" checked style="display:none" aria-hidden="true">
+    @include('portal._pay_bar')
+  @endif
   <div class="parts" style="margin-top:14px"><table class="ot2"><thead><tr><th>Référence</th><th>Désignation</th><th class="r">Qté</th><th class="r">Prix HT</th><th class="r">Total HT</th></tr></thead><tbody>
     @foreach($lines as $l)
       <tr><td><span class="plate" style="font-size:.8rem;padding:3px 8px;cursor:text">{{ $l->article_code }}</span></td><td>{{ $names[$l->article_code] ?? '' }}</td><td class="r">{{ $l->quantity }}</td>

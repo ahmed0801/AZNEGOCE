@@ -118,6 +118,12 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
         Route::post('/mot-de-passe-oublie', [PortalAuthController::class, 'forgot'])->middleware('throttle:5,1')->name('portal.forgot.post');
 
 
+        Route::post('/stripe/webhook', [\App\Http\Controllers\StripeWebhookController::class, 'handle'])->name('stripe.webhook');
+
+
+
+
+
 
 
         // pages réservées aux clients connectés
@@ -158,6 +164,29 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
             Route::get('/compte/bons-livraison', [PortalAccountController::class, 'deliveryNotes'])->name('portal.account.dns');
             Route::get('/compte/bons-livraison/{id}', [PortalAccountController::class, 'deliveryNote'])->whereNumber('id')->name('portal.account.dn');
             Route::get('/compte/bons-livraison/{id}/pdf', [PortalAccountController::class, 'deliveryNotePdf'])->whereNumber('id')->middleware('throttle:30,1')->name('portal.account.dn.pdf');
+
+
+
+            // relevé de compte + paiement en ligne
+            Route::get('/compte/releve', [\App\Http\Controllers\Portal\PortalStatementController::class, 'statement'])->name('portal.statement');
+            Route::get('/compte/releve/pdf', [\App\Http\Controllers\Portal\PortalStatementController::class, 'pdf'])->middleware('throttle:30,1')->name('portal.statement.pdf');
+            Route::post('/compte/paiement', [\App\Http\Controllers\Portal\PortalStatementController::class, 'payStart'])->middleware('throttle:10,1')->name('portal.pay.start');
+            Route::get('/compte/paiement/retour', [\App\Http\Controllers\Portal\PortalStatementController::class, 'payReturn'])->middleware('throttle:30,1')->name('portal.pay.return');
+            // mon garage
+            Route::get('/garage', [\App\Http\Controllers\Portal\PortalGarageController::class, 'index'])->name('portal.garage');
+            Route::get('/garage/{id}', [\App\Http\Controllers\Portal\PortalGarageController::class, 'show'])->whereNumber('id')->name('portal.garage.vehicle');
+            Route::post('/garage/{id}/kit-vidange', [\App\Http\Controllers\Portal\PortalGarageController::class, 'kit'])->whereNumber('id')->middleware('throttle:10,1')->name('portal.garage.kit');
+            // retours / réclamations depuis un bon de livraison
+            Route::get('/retours', [\App\Http\Controllers\Portal\PortalReturnController::class, 'index'])->name('portal.returns');
+            Route::get('/retours/bl/{id}', [\App\Http\Controllers\Portal\PortalReturnController::class, 'create'])->whereNumber('id')->name('portal.return.new');
+            Route::post('/retours', [\App\Http\Controllers\Portal\PortalReturnController::class, 'store'])->middleware('throttle:10,1')->name('portal.return.store');
+            Route::get('/retours/{id}', [\App\Http\Controllers\Portal\PortalReturnController::class, 'show'])->whereNumber('id')->name('portal.return');
+            Route::post('/retours/{id}/annuler', [\App\Http\Controllers\Portal\PortalReturnController::class, 'cancel'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.return.cancel');
+            Route::get('/retours/{id}/fichiers/{fileId}', [\App\Http\Controllers\Portal\PortalReturnController::class, 'file'])->whereNumber('id')->whereNumber('fileId')->middleware('throttle:120,1')->name('portal.return.file');
+
+
+
+
             // demandes de devis (disponibles aussi en mode « devis seulement »)
             Route::get('/devis', [PortalQuoteController::class, 'index'])->name('portal.quotes');
             Route::get('/devis/nouveau', [PortalQuoteController::class, 'create'])->name('portal.quote.new');
@@ -174,6 +203,8 @@ Route::group(config('portal.domain') ? ['domain' => config('portal.domain')] : [
             Route::post('/devis/{id}/refuser', [PortalQuoteController::class, 'decline'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.decline');
             Route::post('/devis/{id}/annuler', [PortalQuoteController::class, 'cancel'])->whereNumber('id')->middleware('throttle:20,1')->name('portal.quote.cancel');
             Route::post('/liste-references', [PortalCartController::class, 'bulk'])->middleware('throttle:30,1')->name('portal.bulk');
+
+
 
             // ── Assistant du portail client : à coller dans routes/web.php, dans le groupe  Route::middleware([PortalAuth::class])->group(function () { … }) ──
 // (et ajouter en haut :  use App\Http\Controllers\Portal\PortalBotController;)
@@ -973,6 +1004,15 @@ Route::post('/b2b/quotes/{quote}/files', [PortalQuoteAdminController::class, 'up
 Route::post('/b2b/quotes/{quote}/files/{file}/delete', [PortalQuoteAdminController::class, 'deleteFile'])->whereNumber('quote')->whereNumber('file')->name('b2b.quotes.files.delete');
 Route::post('/b2b/quotes/{quote}/note', [PortalQuoteAdminController::class, 'note'])->whereNumber('quote')->name('b2b.quotes.note');
 
+Route::get('/b2b/paiements', [\App\Http\Controllers\PortalPaymentAdminController::class, 'index'])->name('b2b.payments');
+Route::get('/b2b/retours', [\App\Http\Controllers\PortalReturnAdminController::class, 'index'])->name('b2b.returns');
+Route::get('/b2b/retours/{id}', [\App\Http\Controllers\PortalReturnAdminController::class, 'show'])->whereNumber('id')->name('b2b.returns.show');
+Route::post('/b2b/retours/{id}/accepter', [\App\Http\Controllers\PortalReturnAdminController::class, 'accept'])->whereNumber('id')->name('b2b.returns.accept');
+Route::post('/b2b/retours/{id}/refuser', [\App\Http\Controllers\PortalReturnAdminController::class, 'refuse'])->whereNumber('id')->name('b2b.returns.refuse');
+Route::post('/b2b/retours/{id}/cloturer', [\App\Http\Controllers\PortalReturnAdminController::class, 'done'])->whereNumber('id')->name('b2b.returns.done');
+Route::get('/b2b/retours/{id}/fichiers/{fileId}', [\App\Http\Controllers\PortalReturnAdminController::class, 'file'])->whereNumber('id')->whereNumber('fileId')->name('b2b.returns.file');
+
+
 
 
 Route::get('/b2b/promotions', [PortalPromotionAdminController::class, 'index'])->name('b2b.promotions');
@@ -1023,6 +1063,9 @@ Route::delete('/b2b/message-du-jour/{id}', [PortalAnnouncementAdminController::c
    Route::get('/parametres/modules', [\App\Http\Controllers\ModuleSettingsController::class, 'index'])->name('modules.settings');
    Route::post('/parametres/modules', [\App\Http\Controllers\ModuleSettingsController::class, 'save'])->name('modules.settings.save');
 
+   Route::get('/parametres/paiement-en-ligne', [\App\Http\Controllers\PortalPaySettingsController::class, 'index'])->name('onlinepay.settings');
+   Route::post('/parametres/paiement-en-ligne', [\App\Http\Controllers\PortalPaySettingsController::class, 'save'])->name('onlinepay.settings.save');
+   Route::post('/parametres/paiement-en-ligne/test', [\App\Http\Controllers\PortalPaySettingsController::class, 'test'])->name('onlinepay.settings.test');
 
 
 

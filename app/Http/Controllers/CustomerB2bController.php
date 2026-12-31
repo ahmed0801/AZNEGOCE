@@ -88,6 +88,7 @@ class CustomerB2bController extends Controller
                 'validation_mode' => $cs->validation_mode,
                 'show_prices'     => (bool) $cs->show_prices,
                 'show_finance'    => (bool) $cs->show_finance,
+                'online_payment'  => (bool) ($cs->online_payment ?? false),
                 'fulfillment'     => $cs->fulfillment ?: 'pickup',
                 'note'            => $cs->note,
             ],
@@ -111,6 +112,7 @@ class CustomerB2bController extends Controller
             'note'            => 'nullable|string|max:1000',
         ]);
         CustomerB2bSetting::forCustomer($customer->id);   // s'assure que la ligne existe
+        $hasPay = \Illuminate\Support\Facades\Schema::hasColumn('customer_b2b_settings', 'online_payment');
         // écriture directe en base (sans passer par le modèle) puis relecture : on ne dit « enregistré » que si c'est vrai
         $data = [
             'portal_enabled'  => $request->boolean('portal_enabled') ? 1 : 0,
@@ -122,6 +124,7 @@ class CustomerB2bController extends Controller
             'note'            => isset($v['note']) ? $v['note'] : null,
             'updated_at'      => now(),
         ];
+        if ($hasPay) $data['online_payment'] = $request->boolean('online_payment') ? 1 : 0;
         try {
             DB::table('customer_b2b_settings')->where('customer_id', $customer->id)->update($data);
         } catch (\Throwable $e) {

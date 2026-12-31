@@ -6,6 +6,9 @@
 <div class="page" style="max-width:980px">
   <h1 class="ph">Mon compte</h1>
   @include('portal._account_tabs')
+  @php $cr = \App\Services\PortalAccountStatement::credit($customer); @endphp
+  @if($cr['level'] === 'over')<div style="background:#FDECEC;color:#A12626;border-radius:14px;padding:12px 16px;margin-bottom:14px"><b>Plafond d'encours dépassé.</b> Consultez votre <a href="{{ route('portal.statement') }}" style="color:inherit;font-weight:700">relevé de compte</a> pour régulariser.</div>
+  @elseif($cr['level'] === 'warn')<div style="background:#FFF4DB;color:#8A5A00;border-radius:14px;padding:12px 16px;margin-bottom:14px"><b>Vous approchez de votre plafond d'encours</b> ({{ $cr['pct'] }} %). <a href="{{ route('portal.statement') }}" style="color:inherit;font-weight:700">Voir mon relevé</a></div>@endif
   <div class="kpis">
     <div class="kpi"><span>Solde de votre compte</span><b>{{ $m($solde) }}</b><small>Factures émises, règlements déduits</small></div>
     <div class="kpi {{ $nLate ? 'bad' : '' }}"><span>Factures à régler</span><b>{{ $m($open) }}</b><small>{{ $nUnpaid }} facture{{ $nUnpaid > 1 ? 's' : '' }}@if($nLate), dont {{ $nLate }} en retard ({{ $m($late) }})@endif</small></div>

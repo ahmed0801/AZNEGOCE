@@ -38,18 +38,10 @@ class PortalAccountController extends Controller
         return \App\Services\PortalDashboardService::scope($q, $c);
     }
 
-    /** Règlements déjà reçus par facture (si l'ERP a une table de règlements reconnue ; sinon vide = on s'appuie sur le statut « payée »). */
+    /** Règlements déjà reçus par facture (table « payments » polymorphe : payable_type = Invoice, payable_id = facture). */
     private function paidMap(array $ids)
     {
-        if (!$ids) return [];
-        try {
-            foreach (['payments', 'invoice_payments'] as $t) {
-                if (Schema::hasTable($t) && Schema::hasColumn($t, 'invoice_id') && Schema::hasColumn($t, 'amount')) {
-                    return DB::table($t)->whereIn('invoice_id', $ids)->select('invoice_id', DB::raw('SUM(amount) as s'))->groupBy('invoice_id')->pluck('s', 'invoice_id')->all();
-                }
-            }
-        } catch (\Throwable $e) { }
-        return [];
+        return \App\Services\PortalAccountStatement::paidMap($ids);
     }
 
     private function remaining($inv, array $paid)

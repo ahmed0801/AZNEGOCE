@@ -2861,6 +2861,7 @@ function b2bRender(id, st) {
        + '<label class="b2b-sw"><input type="checkbox" id="b2bOrder' + id + '" ' + (s.can_order ? 'checked' : '') + '> Peut passer commande</label>'
        + '<label class="b2b-sw"><input type="checkbox" id="b2bPrices' + id + '" ' + (s.show_prices ? 'checked' : '') + '> Voit les prix</label>'
        + '<label class="b2b-sw"><input type="checkbox" id="b2bFinance' + id + '" ' + (s.show_finance ? 'checked' : '') + '> Voit sa situation financière (factures, BL, solde)</label>'
+       + '<label class="b2b-sw" title="Réglage général : Paramètres > Paiement en ligne"><input type="checkbox" id="b2bPay' + id + '" ' + (s.online_payment ? 'checked' : '') + '> Peut payer ses factures en ligne (carte)</label>'
        + '</div><div class="b2b-grid" style="margin-top:10px">'
        + '<div><label class="b2b-lbl">Validation de ses commandes</label><select class="az-input az-select" id="b2bValid' + id + '">'
        + '<option value="inherit"' + (s.validation_mode === 'inherit' ? ' selected' : '') + '>Selon le réglage général (' + (st.global.auto_validate ? 'automatique' : 'manuelle') + ')</option>'
@@ -2948,6 +2949,7 @@ function b2bSave(id) {
         can_order:       document.getElementById('b2bOrder' + id).checked ? 1 : 0,
         show_prices:     document.getElementById('b2bPrices' + id).checked ? 1 : 0,
         show_finance:    document.getElementById('b2bFinance' + id).checked ? 1 : 0,
+        online_payment:  document.getElementById('b2bPay' + id).checked ? 1 : 0,
         fulfillment:     document.getElementById('b2bFulfil' + id).value,
         validation_mode: document.getElementById('b2bValid' + id).value,
         note:            document.getElementById('b2bNote' + id).value
