@@ -544,7 +544,7 @@ Route::post('/stock/movement', [StockMovementController::class, 'store'])->name(
 
     Route::delete('/devislist/{id}', [\App\Http\Controllers\DevisDeleteController::class, 'destroy'])
          ->whereNumber('id')->name('sales.devis.destroy');
-         
+
     Route::post('/sales', [SalesController::class, 'store'])->name('sales.store');
     Route::get('/sales/{id}/edit', [SalesController::class, 'edit'])->name('sales.edit');
     Route::put('/sales/{numdoc}', [SalesController::class, 'update'])->name('sales.update');
@@ -1018,6 +1018,12 @@ Route::post('/b2b/message-du-jour/save', [PortalAnnouncementAdminController::cla
 Route::post('/b2b/message-du-jour/{id}/save', [PortalAnnouncementAdminController::class, 'save'])->whereNumber('id')->name('b2b.announcements.save');
 Route::post('/b2b/message-du-jour/{id}/toggle', [PortalAnnouncementAdminController::class, 'toggle'])->whereNumber('id')->name('b2b.announcements.toggle');
 Route::delete('/b2b/message-du-jour/{id}', [PortalAnnouncementAdminController::class, 'destroy'])->whereNumber('id')->name('b2b.announcements.delete');
+
+
+   Route::get('/parametres/modules', [\App\Http\Controllers\ModuleSettingsController::class, 'index'])->name('modules.settings');
+   Route::post('/parametres/modules', [\App\Http\Controllers\ModuleSettingsController::class, 'save'])->name('modules.settings.save');
+
+
 
 
 // ── Inventaires de stock (ERP) : à coller dans le groupe « auth » de web.php, juste après les routes /b2b/marques ──

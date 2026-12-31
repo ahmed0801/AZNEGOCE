@@ -46,6 +46,7 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\InjectPortalOrdersNotifier::class,
             \App\Http\Middleware\PermissionGuard::class,
             \App\Http\Middleware\InjectMonthlyInvoiceMenu::class,
+            \App\Http\Middleware\HideTourneeModule::class,
         ],
 
         'api' => [

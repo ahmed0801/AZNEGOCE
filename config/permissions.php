@@ -114,7 +114,7 @@ return [
                             'magasin.store', 'magasin.update', 'magasin.destroy', 'paymentmode.store', 'paymentmode.update', 'paymentmode.destroy',
                             'paymentterm.store', 'paymentterm.update', 'paymentterm.destroy', 'unit.store', 'unit.update', 'unit.destroy',
                             'brand.store', 'brand.update', 'brand.destroy', 'category.store', 'category.update', 'category.destroy',
-                            'subcategory.store', 'subcategory.update', 'subcategory.destroy', 'grouptva.store', 'grouptva.update', 'grouptva.destroy'],
+                            'subcategory.store', 'subcategory.update', 'subcategory.destroy', 'grouptva.store', 'grouptva.update', 'grouptva.destroy', 'modules.settings.save'],
         'edit_discount_groups' => ['groupremise.store', 'groupremise.update', 'groupremise.destroy', 'discount_rules.store', 'discount_rules.update',
                                    'discount_rules.destroy', 'discount_rules.toggle'],
     ],
