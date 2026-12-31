@@ -1050,6 +1050,16 @@ Route::post('/b2b/marques/{id}/raccourcis/{sid}', [PortalBrandAdminController::c
 Route::post('/b2b/marques/raccourcis/{sid}/actif', [PortalBrandAdminController::class, 'shortcutToggle'])->whereNumber('sid')->name('b2b.brands.shortcut.toggle');
 Route::delete('/b2b/marques/raccourcis/{sid}', [PortalBrandAdminController::class, 'shortcutDestroy'])->whereNumber('sid')->name('b2b.brands.shortcut.delete');
 
+Route::get('/b2b/marques/raccourcis/modele', [\App\Http\Controllers\PortalBrandPinController::class, 'template'])->name('b2b.brands.pins.template');
+Route::get('/b2b/marques/raccourcis/recherche-articles', [\App\Http\Controllers\PortalBrandPinController::class, 'search'])->name('b2b.brands.pins.search');
+Route::get('/b2b/marques/raccourcis/{sid}/articles', [\App\Http\Controllers\PortalBrandPinController::class, 'index'])->whereNumber('sid')->name('b2b.brands.pins');
+Route::post('/b2b/marques/raccourcis/{sid}/articles', [\App\Http\Controllers\PortalBrandPinController::class, 'add'])->whereNumber('sid')->name('b2b.brands.pins.add');
+Route::delete('/b2b/marques/raccourcis/{sid}/articles', [\App\Http\Controllers\PortalBrandPinController::class, 'clear'])->whereNumber('sid')->name('b2b.brands.pins.clear');
+Route::delete('/b2b/marques/raccourcis/{sid}/articles/{itemId}', [\App\Http\Controllers\PortalBrandPinController::class, 'remove'])->whereNumber('sid')->whereNumber('itemId')->name('b2b.brands.pins.remove');
+Route::post('/b2b/marques/raccourcis/{sid}/import', [\App\Http\Controllers\PortalBrandPinController::class, 'import'])->whereNumber('sid')->middleware('throttle:20,1')->name('b2b.brands.pins.import');
+
+
+
 Route::post('/b2b/marques/{id}/save', [PortalBrandAdminController::class, 'save'])->whereNumber('id')->name('b2b.brands.save');
 Route::delete('/b2b/marques/{id}', [PortalBrandAdminController::class, 'destroy'])->whereNumber('id')->name('b2b.brands.delete');
 
