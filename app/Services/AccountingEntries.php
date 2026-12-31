@@ -202,6 +202,7 @@ class AccountingEntries
             $vat[] = [
                 'period' => $period, 'side' => $isSale ? 'collectée' : 'déductible', 'rate' => $g['rate'],
                 'base' => ($isNote ? -1 : 1) * $g['ht'], 'vat' => ($isNote ? -1 : 1) * $g['vat'],
+                'doc' => $num, 'kind' => $label, 'tiers' => $doc['tiers_name'], 'date' => $doc['date'], 'split_warn' => $sp['warn'] ? 1 : 0,
             ];
         }
         foreach ($tmp as $e) $entries[] = $e;

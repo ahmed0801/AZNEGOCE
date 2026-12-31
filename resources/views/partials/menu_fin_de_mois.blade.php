@@ -19,42 +19,40 @@
 </script>
 @endif
 
-{{-- Ajoute « Contrôle des soldes » en 3e position du menu Comptabilité (admin / master uniquement), sans modifier chaque page --}}
-@if(auth()->check() && \Illuminate\Support\Facades\Route::has('acccheck.index') && method_exists(auth()->user(), 'canManageUsers') && auth()->user()->canManageUsers())
+{{-- Ajoute « Contrôle des soldes », « Export comptable » et « Aide TVA » sous « Règlements » du menu Comptabilité.
+     Chaque lien n'apparaît que si le compte a l'autorisation correspondante (page /users). --}}
+@php
+    $accU = auth()->check() ? auth()->user() : null;
+    $accItems = [];
+    if ($accU && method_exists($accU, 'hasPermission')) {
+        if (\Illuminate\Support\Facades\Route::has('acccheck.index') && $accU->hasPermission('accounting_check')) $accItems[] = ['id' => 'check', 'label' => 'Contrôle des soldes', 'url' => route('acccheck.index')];
+        if (\Illuminate\Support\Facades\Route::has('accexport.index') && $accU->hasPermission('accounting_export')) $accItems[] = ['id' => 'export', 'label' => 'Export comptable', 'url' => route('accexport.index')];
+        if (\Illuminate\Support\Facades\Route::has('accvat.index') && $accU->hasPermission('accounting_vat')) $accItems[] = ['id' => 'vat', 'label' => 'Aide TVA', 'url' => route('accvat.index')];
+    }
+@endphp
+@if(count($accItems))
 <script>
 (function () {
-    var url = @json(route('acccheck.index'));
+    var items = @json($accItems);
     function add() {
         var links = document.querySelectorAll('#compta li > a[href$="/paymentlist"]');
         for (var i = 0; i < links.length; i++) {
-            var li = links[i].parentNode;
-            if (li.nextElementSibling && li.nextElementSibling.getAttribute('data-acc-check')) continue;
-            var n = document.createElement('li');
-            n.setAttribute('data-acc-check', '1');
-            n.innerHTML = '<a href="' + url + '"><span class="sub-item">Contrôle des soldes</span></a>';
-            li.parentNode.insertBefore(n, li.nextSibling);
-        }
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
-})();
-</script>
-@endif
-
-{{-- Ajoute « Export comptable » juste après « Contrôle des soldes » (4e position du menu Comptabilité, admin / master uniquement) --}}
-@if(auth()->check() && \Illuminate\Support\Facades\Route::has('accexport.index') && method_exists(auth()->user(), 'canManageUsers') && auth()->user()->canManageUsers())
-<script>
-(function () {
-    var url = @json(route('accexport.index'));
-    function add() {
-        var anchors = document.querySelectorAll('#compta li[data-acc-check]');
-        if (!anchors.length) anchors = document.querySelectorAll('#compta li > a[href$="/paymentlist"]');
-        for (var i = 0; i < anchors.length; i++) {
-            var li = anchors[i].tagName === 'LI' ? anchors[i] : anchors[i].parentNode;
-            if (li.nextElementSibling && li.nextElementSibling.getAttribute('data-acc-export')) continue;
-            var n = document.createElement('li');
-            n.setAttribute('data-acc-export', '1');
-            n.innerHTML = '<a href="' + url + '"><span class="sub-item">Export comptable</span></a>';
-            li.parentNode.insertBefore(n, li.nextSibling);
+            var anchor = links[i].parentNode;
+            for (var k = 0; k < items.length; k++) {
+                var it = items[k];
+                if (anchor.parentNode.querySelector('li[data-acc-item="' + it.id + '"]')) { anchor = anchor.parentNode.querySelector('li[data-acc-item="' + it.id + '"]'); continue; }
+                var n = document.createElement('li');
+                n.setAttribute('data-acc-item', it.id);
+                var a = document.createElement('a');
+                a.href = it.url;
+                var sp = document.createElement('span');
+                sp.className = 'sub-item';
+                sp.textContent = it.label;
+                a.appendChild(sp);
+                n.appendChild(a);
+                anchor.parentNode.insertBefore(n, anchor.nextSibling);
+                anchor = n;
+            }
         }
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();

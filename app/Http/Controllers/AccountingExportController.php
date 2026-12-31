@@ -13,14 +13,18 @@ use Maatwebsite\Excel\Facades\Excel;
 /**
  * Export comptable complet : ventes, avoirs, achats, règlements (banque / caisse), transferts, TVA par taux.
  * Formats : Excel (plusieurs feuilles), CSV, FEC. Lecture seule : rien n'est modifié en base.
- * Réservé aux rôles admin / master.
+ * Accès par autorisations (accounting_export / accounting_vat, cochées par défaut) ; réglages des comptes : admin / master.
  */
 class AccountingExportController extends Controller
 {
-    private function guard()
+    /** $perm : accounting_export (export), accounting_vat (aide TVA). $adminOnly : réglages des comptes = admin / master en plus. */
+    private function guard($perm = 'accounting_export', $adminOnly = false)
     {
         $u = auth()->user();
-        if (!$u || !method_exists($u, 'canManageUsers') || !$u->canManageUsers()) {
+        if (!$u || !method_exists($u, 'hasPermission') || !$u->hasPermission($perm)) {
+            abort(403, 'Vous n\'avez pas l\'autorisation requise pour cette page.');
+        }
+        if ($adminOnly && (!method_exists($u, 'canManageUsers') || !$u->canManageUsers())) {
             abort(403, 'Réservé aux administrateurs.');
         }
     }
@@ -211,6 +215,74 @@ class AccountingExportController extends Controller
         return Excel::download(new AccountingFullExport($p, $res, $journalNames), 'export_comptable_' . $stamp . '.xlsx');
     }
 
+    // ───────────── Aide à la déclaration de TVA ─────────────
+
+    private function vatData(Request $request)
+    {
+        $v = validator($request->all(), ['date_from' => 'required|date', 'date_to' => 'required|date|after_or_equal:date_from']);
+        if ($v->fails()) return [null, $v->errors()->first()];
+        $from = Carbon::parse($request->input('date_from'))->toDateString();
+        $to = Carbon::parse($request->input('date_to'))->toDateString();
+        if (Carbon::parse($from)->diffInDays(Carbon::parse($to)) > 400) return [null, 'Période trop longue (13 mois maximum).'];
+        $res = $this->compute(['from' => $from, 'to' => $to, 'include' => ['sales', 'purchases'], 'validated_only' => false]);
+
+        $known = [];
+        foreach (DB::table('tva_groups')->pluck('rate') as $r) $known[AccountingEntries::rk($r)] = 1;
+        $byRate = ['collectée' => [], 'déductible' => []]; $byMonth = [];
+        $tot = ['collectée' => 0, 'déductible' => 0]; $unusual = []; $doubtful = []; $docs = [];
+        foreach ($res['vat'] as $row) {
+            $k = AccountingEntries::rk($row['rate']);
+            if (!isset($byRate[$row['side']][$k])) $byRate[$row['side']][$k] = ['rate' => $row['rate'], 'base' => 0, 'vat' => 0];
+            $byRate[$row['side']][$k]['base'] += $row['base']; $byRate[$row['side']][$k]['vat'] += $row['vat'];
+            $mk = $row['period'] . '|' . $row['side'];
+            if (!isset($byMonth[$mk])) $byMonth[$mk] = ['period' => $row['period'], 'side' => $row['side'], 'vat' => 0, 'base' => 0];
+            $byMonth[$mk]['vat'] += $row['vat']; $byMonth[$mk]['base'] += $row['base'];
+            $tot[$row['side']] += $row['vat'];
+            $docs[$row['kind'] . '|' . $row['doc']] = 1;
+            if ($known && !isset($known[$k])) $unusual[$row['kind'] . ' ' . $row['doc'] . ' (' . rtrim(rtrim($k, '0'), '.') . ' %)'] = 1;
+            if (!empty($row['split_warn'])) $doubtful[$row['kind'] . ' ' . $row['doc']] = 1;
+        }
+        foreach ($byRate as $s => $rows) ksort($byRate[$s], SORT_NUMERIC);
+        ksort($byMonth);
+        $warn = [];
+        foreach ($res['anomalies'] as $a) if ($a['level'] !== 'info') $warn[] = $a;
+        return [[
+            'from' => $from, 'to' => $to, 'by_rate' => $byRate, 'by_month' => array_values($byMonth), 'tot' => $tot, 'docs' => count($docs),
+            'unusual' => array_keys($unusual), 'doubtful' => array_keys($doubtful), 'warn' => $warn, 'skipped' => $res['skipped'], 'vat_rows' => $res['vat'],
+        ], null];
+    }
+
+    public function vat(Request $request)
+    {
+        $this->guard('accounting_vat');
+        $last = Carbon::now()->subMonthNoOverflow();
+        $form = [
+            'date_from' => $request->input('date_from', $last->copy()->startOfMonth()->toDateString()),
+            'date_to' => $request->input('date_to', $last->copy()->endOfMonth()->toDateString()),
+        ];
+        $data = ['form' => $form, 'r' => null, 'error' => null];
+        if ($request->boolean('go')) {
+            list($r, $err) = $this->vatData($request);
+            if ($err) $data['error'] = $err; else { unset($r['vat_rows']); $data['r'] = $r; }
+        }
+        $q = Carbon::now()->subQuarterNoOverflow();
+        $data['quick'] = [
+            'Mois dernier' => [$last->copy()->startOfMonth()->toDateString(), $last->copy()->endOfMonth()->toDateString()],
+            'Ce mois' => [Carbon::now()->startOfMonth()->toDateString(), Carbon::now()->endOfMonth()->toDateString()],
+            'Trimestre dernier' => [$q->copy()->startOfQuarter()->toDateString(), $q->copy()->endOfQuarter()->toDateString()],
+            'Année en cours' => [Carbon::now()->startOfYear()->toDateString(), Carbon::now()->endOfYear()->toDateString()],
+        ];
+        return view('accounting.vat', $data);
+    }
+
+    public function vatDownload(Request $request)
+    {
+        $this->guard('accounting_vat');
+        list($r, $err) = $this->vatData($request);
+        if ($err) return redirect()->route('accvat.index')->with('error', $err);
+        return Excel::download(new \App\Exports\VatDetailExport($r), 'tva_' . str_replace('-', '', $r['from']) . '_' . str_replace('-', '', $r['to']) . '.xlsx');
+    }
+
     /** Protège une cellule CSV (séparateur ; guillemets) et neutralise les formules (=, +, -, @ en tête). */
     private function csv($s)
     {
@@ -222,7 +294,7 @@ class AccountingExportController extends Controller
 
     public function settingsSave(Request $request)
     {
-        $this->guard();
+        $this->guard('accounting_export', true);
         $acc = ['nullable', 'string', 'max:20', 'regex:/^[0-9A-Za-z._-]*$/'];
         $jr = ['nullable', 'string', 'max:6', 'regex:/^[0-9A-Za-z_-]*$/'];
         $rules = [];

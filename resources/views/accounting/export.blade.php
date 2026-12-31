@@ -142,6 +142,7 @@
     </div>
     @endif
 
+    @if(method_exists(auth()->user(), 'canManageUsers') && auth()->user()->canManageUsers())
     <div class="ae-card">
         <details {{ $errors->any() ? 'open' : '' }}>
             <summary><i class="fas fa-cog"></i> Comptes et journaux utilisés (à valider avec votre comptable)</summary>
@@ -171,6 +172,7 @@
             </form>
         </details>
     </div>
+    @endif
 
     <div class="ae-note info">
         <b>À savoir.</b> Une écriture est créée à partir des totaux de chaque pièce ; la TVA est répartie par taux d'après les lignes. Les règlements « par avoir » ne génèrent pas d'écriture (l'avoir a déjà été comptabilisé). Le fichier FEC est une base de travail : faites-le contrôler par votre comptable avant tout usage officiel.

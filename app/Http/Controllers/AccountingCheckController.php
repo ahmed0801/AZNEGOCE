@@ -8,15 +8,15 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Contrôle des soldes (clients, fournisseurs, comptes) après le correctif des règlements.
- * Réservé aux rôles admin / master. Rien n'est modifié sans clic explicite, ligne par ligne, et tout est journalisé.
+ * Accès : autorisation « accounting_check » (cochée par défaut). Rien n'est modifié sans clic explicite, ligne par ligne, et tout est journalisé.
  */
 class AccountingCheckController extends Controller
 {
     private function guard()
     {
         $u = auth()->user();
-        if (!$u || !method_exists($u, 'canManageUsers') || !$u->canManageUsers()) {
-            abort(403, 'Réservé aux administrateurs.');
+        if (!$u || !method_exists($u, 'hasPermission') || !$u->hasPermission('accounting_check')) {
+            abort(403, 'Vous n\'avez pas l\'autorisation « Contrôle des soldes ».');
         }
     }
 

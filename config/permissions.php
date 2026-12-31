@@ -48,6 +48,9 @@ return [
         ['key' => 'compta', 'title' => 'Règlements & comptabilité', 'icon' => 'fa-coins', 'perms' => [
             ['key' => 'make_payments',        'label' => 'Faire des règlements',  'hint' => 'Encaisser, payer, virements, dépôts et retraits'],
             ['key' => 'edit_accounting_plan', 'label' => 'Éditer le plan comptable', 'hint' => 'Créer / modifier / supprimer les comptes généraux'],
+            ['key' => 'accounting_check',     'label' => 'Contrôle des soldes',       'hint' => 'Page « Contrôle des soldes » : voir les écarts et appliquer une correction de solde'],
+            ['key' => 'accounting_export',    'label' => 'Export comptable',          'hint' => 'Exporter les écritures (Excel, CSV, FEC) pour le comptable'],
+            ['key' => 'accounting_vat',       'label' => 'Aide TVA',                  'hint' => 'Voir la TVA par taux et exporter le détail pour la déclaration'],
         ]],
         ['key' => 'stock', 'title' => 'Stock & articles', 'icon' => 'fa-boxes', 'perms' => [
             ['key' => 'adjust_stock',   'label' => 'Ajuster le stock',       'hint' => 'Mouvements de stock et intégration de stock'],
@@ -82,9 +85,9 @@ return [
     // comptes existants (jamais « tout donner » d'un coup à des comptes déjà en place). Modifiables ici.
     'safe_presets' => [
         'admin'       => ['sell', 'buy', 'receive', 'edit_bl', 'make_payments', 'adjust_stock', 'view_sales', 'edit_client', 'edit_supplier',
-                          'edit_article', 'edit_settings', 'edit_discount_groups', 'edit_accounting_plan', 'team_space', 'team_space_manage'],
+                          'edit_article', 'edit_settings', 'edit_discount_groups', 'edit_accounting_plan', 'accounting_check', 'accounting_export', 'accounting_vat', 'team_space', 'team_space_manage'],
         'vendeur'     => ['sell', 'buy', 'edit_bl', 'make_payments', 'adjust_stock', 'view_sales', 'edit_client', 'team_space'],
-        'comptable'   => ['make_payments', 'view_sales', 'edit_client', 'edit_supplier', 'edit_article', 'edit_accounting_plan', 'edit_discount_groups', 'team_space'],
+        'comptable'   => ['make_payments', 'view_sales', 'edit_client', 'edit_supplier', 'edit_article', 'edit_accounting_plan', 'edit_discount_groups', 'accounting_check', 'accounting_export', 'accounting_vat', 'team_space'],
         'preparateur' => ['receive', 'adjust_stock', 'edit_article', 'edit_bl', 'team_space'],
         'livreur'     => [],
     ],
