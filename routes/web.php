@@ -285,6 +285,29 @@ Route::put('/souche/{id}', [SoucheController::class, 'update'])->name('souche.up
 
 
 
+ // ── Espace équipe (permission team_space vérifiée dans le contrôleur) ──
+    Route::get('/equipe', [\App\Http\Controllers\TeamSpaceController::class, 'index'])->name('team.index');
+    Route::post('/equipe/dossiers', [\App\Http\Controllers\TeamSpaceController::class, 'folderStore'])->name('team.folder.store');
+    Route::delete('/equipe/dossiers/{id}', [\App\Http\Controllers\TeamSpaceController::class, 'folderDestroy'])->name('team.folder.destroy');
+    Route::post('/equipe/documents', [\App\Http\Controllers\TeamSpaceController::class, 'docStore'])->name('team.doc.store');
+    Route::get('/equipe/documents/{id}/fichier', [\App\Http\Controllers\TeamSpaceController::class, 'docFile'])->name('team.doc.file');
+    Route::post('/equipe/documents/{id}/epingler', [\App\Http\Controllers\TeamSpaceController::class, 'docPin'])->name('team.doc.pin');
+    Route::delete('/equipe/documents/{id}', [\App\Http\Controllers\TeamSpaceController::class, 'docDestroy'])->name('team.doc.destroy');
+    Route::post('/equipe/astuces', [\App\Http\Controllers\TeamSpaceController::class, 'tipStore'])->name('team.tip.store');
+    Route::post('/equipe/astuces/{id}/utile', [\App\Http\Controllers\TeamSpaceController::class, 'tipVote'])->name('team.tip.vote');
+    Route::delete('/equipe/astuces/{id}', [\App\Http\Controllers\TeamSpaceController::class, 'tipDestroy'])->name('team.tip.destroy');
+
+    Route::post('/equipe/bulletins', [\App\Http\Controllers\TeamSpaceController::class, 'payslipStore'])->name('team.payslip.store');
+    Route::get('/equipe/documents/{id}/ouvrir', [\App\Http\Controllers\TeamSpaceController::class, 'docGo'])->name('team.doc.go');
+    Route::post('/equipe/documents/{id}/lu', [\App\Http\Controllers\TeamSpaceController::class, 'docRead'])->name('team.doc.read');
+    Route::post('/equipe/tout-lu', [\App\Http\Controllers\TeamSpaceController::class, 'readAll'])->name('team.read.all');
+    Route::post('/equipe/acces', [\App\Http\Controllers\TeamSpaceController::class, 'aclUpdate'])->name('team.acl.update');
+    Route::post('/equipe/reglages', [\App\Http\Controllers\TeamSpaceController::class, 'settingsSave'])->name('team.settings.save');
+    Route::get('/equipe/reglages/apercu', [\App\Http\Controllers\TeamSpaceController::class, 'retentionPreview'])->name('team.retention.preview');
+
+
+
+
 
 Route::get('/units', [UnitController::class, 'index'])->name('unit.index');
 Route::post('/unit', [UnitController::class, 'store'])->name('unit.store');

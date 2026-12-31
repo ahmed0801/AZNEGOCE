@@ -10,3 +10,4 @@
 @include('partials.portal_quotes_menu')
 @include('partials.portal_returns_menu')
 @include('partials.portal_group_menu')
+@include('partials.team_menu')

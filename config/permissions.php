@@ -60,6 +60,11 @@ return [
             ['key' => 'edit_supplier',   'label' => 'Modifier un fournisseur', 'hint' => ''],
             ['key' => 'delete_supplier', 'label' => 'Supprimer un fournisseur', 'hint' => ''],
         ]],
+        ['key' => 'equipe', 'title' => 'Espace équipe', 'icon' => 'fa-folder-open', 'perms' => [
+            ['key' => 'team_space',        'label' => 'Accéder à l\'espace équipe', 'hint' => 'Voir et ajouter documents, liens et notes'],
+            ['key' => 'team_space_manage', 'label' => 'Modérer l\'espace équipe',  'hint' => 'Épingler, supprimer les documents des autres, supprimer des dossiers, régler la suppression automatique'],
+            ['key' => 'team_payroll',      'label' => 'Gérer les bulletins de salaire', 'hint' => 'Déposer et supprimer les bulletins de chaque salarié, voir ceux de tout le monde'],
+        ]],
         ['key' => 'param', 'title' => 'Paramètres', 'icon' => 'fa-cogs', 'perms' => [
             ['key' => 'edit_settings',        'label' => 'Éditer les paramètres',      'hint' => 'Société, magasins, familles, marques, modes de paiement, paramètres d\'achat…'],
             ['key' => 'edit_discount_groups', 'label' => 'Éditer les groupes remises', 'hint' => 'Groupes de remise et règles de remise'],
@@ -70,14 +75,17 @@ return [
     // celui qui crée le compte décoche ce qui ne doit pas être permis.
     'presets' => 'all',
 
+    // Jamais cochées automatiquement par « Profil du rôle » / à la création d'un compte (à cocher à la main, compte par compte).
+    'never_preset' => ['team_payroll'],
+
     // Profils prudents par rôle : utilisés UNIQUEMENT par `php artisan permissions:apply-presets` pour compléter les
     // comptes existants (jamais « tout donner » d'un coup à des comptes déjà en place). Modifiables ici.
     'safe_presets' => [
         'admin'       => ['sell', 'buy', 'receive', 'edit_bl', 'make_payments', 'adjust_stock', 'view_sales', 'edit_client', 'edit_supplier',
-                          'edit_article', 'edit_settings', 'edit_discount_groups', 'edit_accounting_plan'],
-        'vendeur'     => ['sell', 'buy', 'edit_bl', 'make_payments', 'adjust_stock', 'view_sales', 'edit_client'],
-        'comptable'   => ['make_payments', 'view_sales', 'edit_client', 'edit_supplier', 'edit_article', 'edit_accounting_plan', 'edit_discount_groups'],
-        'preparateur' => ['receive', 'adjust_stock', 'edit_article', 'edit_bl'],
+                          'edit_article', 'edit_settings', 'edit_discount_groups', 'edit_accounting_plan', 'team_space', 'team_space_manage'],
+        'vendeur'     => ['sell', 'buy', 'edit_bl', 'make_payments', 'adjust_stock', 'view_sales', 'edit_client', 'team_space'],
+        'comptable'   => ['make_payments', 'view_sales', 'edit_client', 'edit_supplier', 'edit_article', 'edit_accounting_plan', 'edit_discount_groups', 'team_space'],
+        'preparateur' => ['receive', 'adjust_stock', 'edit_article', 'edit_bl', 'team_space'],
         'livreur'     => [],
     ],
 

@@ -46,8 +46,12 @@ class Permissions
     public static function presetKeys($role, $safe = false)
     {
         if ($role === 'master') return self::allKeys();
-        if ($safe) return (array) (config('permissions.safe_presets')[$role] ?? []);
-        $p = config('permissions.presets');
-        return is_array($p) ? (array) ($p[$role] ?? []) : self::allKeys();
+        if ($safe) $keys = (array) (config('permissions.safe_presets')[$role] ?? []);
+        else {
+            $p = config('permissions.presets');
+            $keys = is_array($p) ? (array) ($p[$role] ?? []) : self::allKeys();
+        }
+        // Autorisations sensibles jamais cochées d'office par le profil d'un rôle (ex. bulletins de salaire)
+        return array_values(array_diff($keys, (array) config('permissions.never_preset', [])));
     }
 }
