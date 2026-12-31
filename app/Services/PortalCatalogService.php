@@ -820,14 +820,14 @@ class PortalCatalogService
         } catch (\Throwable $e) { return $rel; }
     }
 
-    /** Logos des marques vedettes : [brand_id => chemin relatif]. Une seule requête, en cache (aucun coût par article). */
+    /** Logos des marques vedettes (actives ou non, dès qu'un logo est téléversé) : [brand_id => chemin relatif]. Une seule requête, en cache (aucun coût par article). */
     public function brandLogos()
     {
-        return Cache::remember('portal_brand_logos_v1', 600, function () {
+        return Cache::remember('portal_brand_logos_v2', 600, function () {
             try {
                 if (!Schema::hasTable('portal_featured_brands')) return [];
                 $o = [];
-                foreach (DB::table('portal_featured_brands')->where('active', 1)->whereNotNull('logo_path')->where('logo_path', '!=', '')->get(['brand_id', 'logo_path']) as $r) if (@is_file(public_path($r->logo_path))) $o[(string) $r->brand_id] = $this->trimmedLogo($r->logo_path, $r->brand_id);   // fichier absent -> on garde le nom en texte
+                foreach (DB::table('portal_featured_brands')->whereNotNull('logo_path')->where('logo_path', '!=', '')->get(['brand_id', 'logo_path']) as $r) if (@is_file(public_path($r->logo_path))) $o[(string) $r->brand_id] = $this->trimmedLogo($r->logo_path, $r->brand_id);   // fichier absent -> on garde le nom en texte
                 return $o;
             } catch (\Throwable $e) { return []; }
         });
