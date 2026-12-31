@@ -81,6 +81,9 @@
             ['Portail B2B', 'Identité, commandes, impression, stock et prix', 'fa-globe', route('b2b.settings.edit'), 'portail b2b clients commande en ligne logo validation impression imprimante', $me->role === 'vendeur' ? 'Non disponible pour votre rôle' : null, null],
             ['Import GOLDA', 'Tarifs et nomenclature du fournisseur', 'fa-cloud-download-alt', route('admin.golda.index'), 'golda import tarif nomenclature fournisseur', null, null],
         ]],
+        ['key' => 'modules', 'title' => 'Modules', 'icon' => 'fa-puzzle-piece', 'color' => 'blue', 'desc' => 'Activez uniquement les fonctions utilisées par votre entreprise.', 'items' => [
+            ['Modules (Tournées…)', 'Activer ou désactiver le module Tournées', 'fa-route', url('/parametres/modules'), 'modules module tournee tournees livraison chauffeur activer desactiver', $me->role === 'vendeur' ? 'Non disponible pour votre rôle' : null, 'edit_settings'],
+        ]],
         ['key' => 'admin', 'title' => 'Administration', 'icon' => 'fa-user-shield', 'color' => 'red', 'desc' => 'Comptes, rôles et autorisations de chaque utilisateur.', 'items' => [
             ['Utilisateurs & autorisations', $nbUsers !== null ? $nbUsers . ' compte' . ($nbUsers > 1 ? 's' : '') . ' · rôles et droits de chacun' : 'Rôles et droits de chacun', 'fa-users-cog', route('users.index'), 'utilisateur compte acces role permission autorisation droit', $isManager ? null : $lockAdmin, null],
         ]],
