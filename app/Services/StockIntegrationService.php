@@ -95,11 +95,28 @@ class StockIntegrationService
         foreach (array_chunk(array_map('strval', array_keys($norms)), 500) as $ch) foreach (Item::whereIn('code_norm', $ch)->get($cols) as $it) $byNorm[$it->code_norm][] = $it;
         foreach (array_chunk(array_map('strval', array_keys($digits)), 500) as $ch) foreach (Item::whereIn('barcode', $ch)->get($cols) as $it) $byBarcode[$it->barcode][] = $it;
 
+        // rapprochement par sous-chaîne (options de la page) : réf. système incluse dans celle du fichier (sub_in) et / ou l'inverse (sub_has)
+        $subIn = !empty($opts['sub_in']); $subHas = !empty($opts['sub_has']);
+        $subMin = self::subMin(isset($opts['sub_min']) ? $opts['sub_min'] : 5);
+
         // références d'appel (seulement celles qui ne correspondent à aucun article) : on lit une fois les articles qui en ont, sans requête par ligne
+        $appelAll = [];
         if ($norms && RefNormalizer::hasAppel()) {
             foreach (Item::where('ref_appel_norm', '<>', '')->get(array_merge($cols, ['ref_appel_norm'])) as $it) {
-                foreach (explode(',', (string) $it->ref_appel_norm) as $tok) if ($tok !== '' && isset($norms[$tok]) && !isset($byNorm[$tok])) $byAppel[$tok][$it->id] = $it;
+                foreach (explode(',', (string) $it->ref_appel_norm) as $tok) {
+                    if ($tok === '') continue;
+                    if (isset($norms[$tok]) && !isset($byNorm[$tok])) $byAppel[$tok][$it->id] = $it;
+                    if (($subIn || $subHas) && mb_strlen($tok) >= $subMin) $appelAll[$tok][$it->id] = $it;
+                }
             }
+        }
+
+        // références du fichier sans correspondance exacte : candidates au rapprochement par sous-chaîne
+        $bySub = [];
+        if (($subIn || $subHas) && $norms) {
+            $unmatched = [];
+            foreach (array_keys($norms) as $n) { $n = (string) $n; if (!isset($byNorm[$n]) && !isset($byAppel[$n]) && mb_strlen($n) >= $subMin) $unmatched[$n] = true; }
+            if ($unmatched) $bySub = $this->subMatches(array_keys($unmatched), $subIn, $subHas, $subMin, $cols, $appelAll);
         }
 
         // 2) une entrée par (article ou nouvelle référence) + magasin
@@ -132,7 +149,9 @@ class StockIntegrationService
             if (!$items && isset($byBarcode[$ref])) { $items = $byBarcode[$ref]; $viaBarcode = true; }
             $viaAppel = false;
             if (!$items && isset($byAppel[$norm])) { $items = array_values($byAppel[$norm]); $viaAppel = true; }
-            if (count($items) > 1) { $err('Référence ambiguë : ' . count($items) . ' articles (' . implode(', ', array_map(function ($i) { return $i->code; }, array_slice($items, 0, 3))) . ')'); continue; }
+            $viaSub = null;
+            if (!$items && isset($bySub[$norm])) { $items = $bySub[$norm]['items']; $viaSub = $bySub[$norm]; }
+            if (count($items) > 1) { $err('Référence ambiguë' . ($viaSub ? ' (sous-chaîne)' : '') . ' : ' . count($items) . ' articles (' . implode(', ', array_map(function ($i) { return $i->code; }, array_slice($items, 0, 3))) . ')'); continue; }
 
             $pa = self::number($r['prix_achat']); $pv = self::number($r['prix_vente']);
             $name = trim((string) RefNormalizer::text($r['designation']));
@@ -150,6 +169,7 @@ class StockIntegrationService
                 $agg[$key]['rows'] = []; $order[] = $key;
                 if ($viaBarcode) $agg[$key]['flags'][] = 'via code-barres';
                 if ($viaAppel) $agg[$key]['flags'][] = 'via réf. d\'appel';
+                if ($viaSub) $agg[$key]['flags'][] = $viaSub['via'] === 'in' ? 'sous-chaîne : réf. système « ' . $viaSub['key'] . ' » incluse dans celle du fichier' : 'sous-chaîne : réf. du fichier incluse dans « ' . $viaSub['key'] . ' » (système)';
                 if ($item && !$item->is_active) $agg[$key]['flags'][] = 'article inactif';
             }
             $a = &$agg[$key];
@@ -164,7 +184,7 @@ class StockIntegrationService
         $cur = [];
         foreach (array_chunk(array_keys($itemIds), 500) as $ch) foreach (Stock::whereIn('item_id', $ch)->get(['item_id', 'store_id', 'quantity']) as $s) $cur[$s->item_id . '|' . $s->store_id] = (float) $s->quantity;
 
-        $lines = []; $sum = ['rows' => count($rows), 'lines' => 0, 'ok' => 0, 'create' => 0, 'error' => 0, 'warn' => 0, 'unchanged' => 0, 'before' => 0.0, 'after' => 0.0, 'duplicates' => 0];
+        $lines = []; $sum = ['rows' => count($rows), 'lines' => 0, 'ok' => 0, 'create' => 0, 'error' => 0, 'warn' => 0, 'unchanged' => 0, 'before' => 0.0, 'after' => 0.0, 'duplicates' => 0, 'fuzzy' => 0];
         foreach ($order as $k) {
             $a = $agg[$k];
             if ($a['status'] === 'error') { $sum['error']++; $lines[] = $this->out($a, 0, 0); continue; }
@@ -181,11 +201,130 @@ class StockIntegrationService
                 elseif ($a['item']->prix_net) $a['flags'][] = 'prix net protégé';
             }
             if ($a['flags']) $sum['warn']++;
+            foreach ($a['flags'] as $fl) if (strpos($fl, 'sous-chaîne') === 0) { $sum['fuzzy']++; break; }
             $sum['before'] += $before; $sum['after'] += $after; $sum['lines']++;
             $lines[] = $this->out($a, $before, $after);
         }
         $sum['before'] = round($sum['before'], 2); $sum['after'] = round($sum['after'], 2);
         return ['lines' => $lines, 'summary' => $sum, 'mode' => $mode];
+    }
+
+    /** Longueur minimale d'une référence pour le rapprochement par sous-chaîne (3 à 20, 5 par défaut) : évite les correspondances au hasard. */
+    public static function subMin($v)
+    {
+        $n = (int) $v;
+        return $n < 3 ? 5 : min(20, $n);
+    }
+
+    /** Toutes les sous-chaînes distinctes de $s de longueur >= $min (hors $s elle-même). */
+    public static function substrings($s, $min)
+    {
+        $out = []; $L = mb_strlen($s);
+        for ($len = $L - 1; $len >= $min; $len--) {
+            for ($i = 0; $i + $len <= $L; $i++) $out[mb_substr($s, $i, $len)] = true;
+        }
+        return array_keys($out);
+    }
+
+    /**
+     * Choisit l'article visé par une référence du fichier quand aucune égalité exacte n'existe (fonction pure, testable).
+     * $sysIn : clés système (code / réf. d'appel normalisés) qui sont des sous-chaînes de la réf. du fichier, avec leurs articles : [clé => [id => article]]
+     * Règle : la clé la PLUS LONGUE l'emporte ; plusieurs articles sur cette longueur = ambigu.
+     * Retourne ['key' => clé, 'items' => [id => article]] ou null.
+     */
+    public static function pickLongest(array $sysIn)
+    {
+        $best = null; $bl = 0;
+        foreach ($sysIn as $key => $its) {
+            $l = mb_strlen((string) $key);
+            if ($l > $bl) { $bl = $l; $best = [(string) $key => $its]; }
+            elseif ($l === $bl) { $best[(string) $key] = $its; }
+        }
+        if (!$best) return null;
+        $items = []; $k0 = null;
+        foreach ($best as $k => $its) { if ($k0 === null) $k0 = $k; foreach ($its as $id => $it) $items[$id] = $it; }
+        return ['key' => $k0, 'items' => $items];
+    }
+
+    /**
+     * Cherche chaque aiguille dans une liste d'entrées [[id, clé], ...] (fonction pure). Retourne [aiguille => [id => clé]] (6 articles maximum par aiguille).
+     * Toutes les clés sont mises bout à bout dans UNE chaîne (séparateur « \n ») : un strpos par aiguille, sans requête SQL par référence.
+     */
+    public static function hayFind(array $entries, array $needles)
+    {
+        $hay = ''; $starts = []; $owner = [];
+        foreach ($entries as $e) { $starts[] = strlen($hay); $owner[] = $e; $hay .= $e[1] . "\n"; }
+        $n = count($starts); $out = [];
+        foreach ($needles as $needle) {
+            $needle = (string) $needle;
+            if ($needle === '' || $n === 0) continue;
+            $ids = []; $off = 0;
+            while (count($ids) <= 5 && ($p = strpos($hay, $needle, $off)) !== false) {
+                $lo = 0; $hi = $n - 1;
+                while ($lo < $hi) { $mid = ($lo + $hi + 1) >> 1; if ($starts[$mid] <= $p) $lo = $mid; else $hi = $mid - 1; }
+                if (!isset($ids[$owner[$lo][0]])) $ids[$owner[$lo][0]] = $owner[$lo][1];
+                $off = isset($starts[$lo + 1]) ? $starts[$lo + 1] : strlen($hay);
+            }
+            if ($ids) $out[$needle] = $ids;
+        }
+        return $out;
+    }
+
+    /**
+     * Rapprochement par sous-chaîne pour les références sans égalité exacte.
+     *  sub_in  : une référence système (code ou réf. d'appel) est CONTENUE dans la référence du fichier (fichier plus long).
+     *  sub_has : la référence du fichier est CONTENUE dans une référence système (système plus long).
+     * Retourne [réf. normalisée du fichier => ['items' => [article, ...], 'via' => 'in'|'has', 'key' => réf. système]].
+     * Plusieurs articles possibles = l'entrée contient plusieurs articles : la ligne sera refusée comme ambiguë (jamais de choix au hasard).
+     */
+    private function subMatches(array $unmatched, $subIn, $subHas, $min, array $cols, array $appelAll)
+    {
+        $res = [];
+        // (a) système ⊂ fichier : recherche INDEXÉE (toutes les sous-chaînes possibles de la réf. du fichier, par paquets)
+        $cand = [];
+        if ($subIn) {
+            $subsOf = []; $all = [];
+            foreach ($unmatched as $n) {
+                if (mb_strlen($n) > 60) continue;
+                $subsOf[$n] = self::substrings($n, $min);
+                foreach ($subsOf[$n] as $x) $all[$x] = true;
+            }
+            $sys = [];
+            foreach (array_chunk(array_map('strval', array_keys($all)), 500) as $ch) {
+                foreach (Item::whereIn('code_norm', $ch)->get($cols) as $it) $sys[(string) $it->code_norm][$it->id] = $it;
+            }
+            foreach ($subsOf as $n => $subs) {
+                $found = [];
+                foreach ($subs as $x) {
+                    $x = (string) $x;
+                    if (isset($sys[$x])) foreach ($sys[$x] as $id => $it) $found[$x][$id] = $it;
+                    if (isset($appelAll[$x])) foreach ($appelAll[$x] as $id => $it) $found[$x][$id] = $it;
+                }
+                $pick = self::pickLongest($found);
+                if ($pick) $res[$n] = ['items' => array_values($pick['items']), 'via' => 'in', 'key' => $pick['key']];
+            }
+        }
+        // (b) fichier ⊂ système : on cherche la référence dans la liste des références système (une seule chaîne en mémoire)
+        if ($subHas) {
+            $todo = [];
+            foreach ($unmatched as $n) if (!isset($res[$n])) $todo[] = $n;
+            if ($todo) {
+                $entries = [];
+                foreach (DB::table('items')->where('code_norm', '<>', '')->orderBy('id')->select('id', 'code_norm')->cursor() as $r) $entries[] = [(int) $r->id, (string) $r->code_norm];
+                foreach ($appelAll as $tok => $its) foreach ($its as $id => $it) $entries[] = [(int) $id, (string) $tok];
+                $found = self::hayFind($entries, $todo);
+                foreach ($todo as $n) {
+                    if (empty($found[$n])) continue;
+                    $ids = $found[$n]; $keys = $ids;
+                    $items = [];
+                    foreach (array_chunk(array_keys($ids), 500) as $ch) foreach (Item::whereIn('id', $ch)->get($cols) as $it) $items[] = $it;
+                    if (!$items) continue;
+                    $first = $items[0];
+                    $res[$n] = ['items' => $items, 'via' => 'has', 'key' => isset($keys[$first->id]) ? $keys[$first->id] : (string) $first->code_norm];
+                }
+            }
+        }
+        return $res;
     }
 
     private function out(array $a, $before, $after)

@@ -47,7 +47,7 @@ class StockIntegrationController extends Controller
         $sh->getStyle('A:A')->getNumberFormat()->setFormatCode('@');     // texte : garde les zéros et tirets des références
         foreach (range('A', 'F') as $c) $sh->getColumnDimension($c)->setAutoSize(true);
         $h = $ss->createSheet(); $h->setTitle('Aide');
-        $h->fromArray([['Colonnes'], ['reference (obligatoire) : référence de l\'article. Espaces, tirets, points et majuscules sont ignorés pour retrouver l\'article.'],
+        $h->fromArray([['Colonnes'], ['reference (obligatoire) : référence de l\'article. Espaces, tirets, points et majuscules sont ignorés. L\'article est retrouvé par : référence exacte, code-barres, référence d\'appel, puis (si les options de la page sont cochées) par sous-chaîne dans un sens ou dans l\'autre.'],
             ['quantite (obligatoire) : quantité en stock. Virgule ou point acceptés.'], ['magasin (facultatif) : nom du magasin ; vide = magasin par défaut choisi sur la page.'],
             ['designation (facultatif) : nécessaire seulement pour créer les articles inexistants.'], ['prix_achat, prix_vente (facultatifs) : appliqués aux articles créés ; aux articles existants seulement si l\'option est cochée.'],
             ['Astuce : formatez la colonne reference en texte pour ne pas perdre les zéros du début.']], null, 'A1');
@@ -76,7 +76,8 @@ class StockIntegrationController extends Controller
     {
         $store = (int) $r->input('store_id');
         if (!Store::where('id', $store)->exists()) { $first = Store::orderBy('id')->first(); $store = $first ? $first->id : 0; }
-        return ['mode' => $r->input('mode') === 'add' ? 'add' : 'init', 'store_id' => $store, 'create' => $r->boolean('create'), 'prices' => $r->boolean('prices')];
+        return ['mode' => $r->input('mode') === 'add' ? 'add' : 'init', 'store_id' => $store, 'create' => $r->boolean('create'), 'prices' => $r->boolean('prices'),
+            'sub_in' => $r->boolean('sub_in'), 'sub_has' => $r->boolean('sub_has'), 'sub_min' => StockIntegrationService::subMin($r->input('sub_min', 5))];
     }
 
     public function preview(Request $request)

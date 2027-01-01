@@ -68,6 +68,17 @@
           <label class="chk"><input type="checkbox" id="prices"><span><b>Mettre à jour les prix des articles existants</b><small>Prix d'achat / de vente du fichier. Les articles à prix net ne sont jamais modifiés.</small></span></label>
         </div>
       </div>
+      <div class="opts" style="margin-top:12px">
+        <div style="grid-column:1/-1">
+          <label class="f">Comment retrouver l'article ?</label>
+          <small style="display:block;color:#6B7A99;margin-bottom:6px">Toujours essayé dans cet ordre : référence identique (espaces, tirets, points et majuscules ignorés), code-barres, référence d'appel, puis les deux options ci-dessous.</small>
+          <label class="chk"><input type="checkbox" id="subIn" checked><span><b>Réf. du système incluse dans celle du fichier</b><small>Ex. système « 0986AB1234 », fichier « BOSCH-0986AB1234-X ». La référence système la plus longue l'emporte.</small></span></label>
+          <label class="chk"><input type="checkbox" id="subHas" checked><span><b>Réf. du fichier incluse dans celle du système</b><small>Ex. fichier « 0986AB », système « BOSCH0986AB1234 ».</small></span></label>
+          <label class="f" for="subMin" style="margin-top:6px">Longueur minimale d'une référence pour ces deux options</label>
+          <input type="number" id="subMin" value="5" min="3" max="20" style="width:90px"> <small style="color:#6B7A99">caractères (5 conseillé : plus court, trop de correspondances au hasard)</small>
+          <small style="display:block;color:#6B7A99;margin-top:6px">Si une référence correspond à plusieurs articles, la ligne est refusée (jamais de choix au hasard). Les lignes rapprochées par sous-chaîne sont signalées dans l'aperçu (filtre « Avertissements »).</small>
+        </div>
+      </div>
     </section>
 
     <section class="card">
@@ -115,9 +126,9 @@
     return fetch(url, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; j._ok = r.ok; return j; }); });
   }
   function mode() { return document.querySelector('input[name=mode]:checked').value; }
-  function opts() { return {mode: mode(), store_id: $('store').value, create: $('create').checked ? 1 : 0, prices: $('prices').checked ? 1 : 0}; }
+  function opts() { return {mode: mode(), store_id: $('store').value, create: $('create').checked ? 1 : 0, prices: $('prices').checked ? 1 : 0, sub_in: $('subIn').checked ? 1 : 0, sub_has: $('subHas').checked ? 1 : 0, sub_min: $('subMin').value || 5}; }
   document.querySelectorAll('input[name=mode]').forEach(function (r) { r.addEventListener('change', function () { $('mInit').classList.toggle('on', mode() === 'init'); $('mAdd').classList.toggle('on', mode() === 'add'); invalidate(); }); });
-  ['store', 'create', 'prices'].forEach(function (id) { $(id).addEventListener('change', invalidate); });
+  ['store', 'create', 'prices', 'subIn', 'subHas', 'subMin'].forEach(function (id) { $(id).addEventListener('change', invalidate); });
   $('file').addEventListener('change', invalidate);
   function invalidate() { state = null; $('prev').style.display = 'none'; $('msg').innerHTML = ''; }
   function msg(cls, t) { $('msg').innerHTML = t ? '<div class="msg ' + cls + '">' + t + '</div>' : ''; }
@@ -135,7 +146,7 @@
 
   function paint() {
     var s = state.summary; $('prev').style.display = 'block';
-    $('kpis').innerHTML = [['Lignes du fichier', s.rows, ''], ['À mettre à jour', s.ok, 'ok'], ['À créer', s.create, 'cr'], ['Déjà à jour', s.unchanged, ''], ['Erreurs (ignorées)', s.error, s.error ? 'er' : ''], ['Stock total', fr(s.before) + ' → ' + fr(s.after), '']]
+    $('kpis').innerHTML = [['Lignes du fichier', s.rows, ''], ['À mettre à jour', s.ok, 'ok'], ['À créer', s.create, 'cr'], ['Déjà à jour', s.unchanged, ''], ['Rapprochées par sous-chaîne', s.fuzzy || 0, s.fuzzy ? 'cr' : ''], ['Erreurs (ignorées)', s.error, s.error ? 'er' : ''], ['Stock total', fr(s.before) + ' → ' + fr(s.after), '']]
       .map(function (k) { return '<div class="kpi ' + k[2] + '"><span>' + k[0] + '</span><b>' + k[1] + '</b></div>'; }).join('');
     $('already').innerHTML = state.already ? '<div class="msg w"><b>Ce fichier a déjà été intégré</b> (lot ' + esc(state.already.number) + ', ' + esc(state.already.date) + '). Le refaire en mode « Ajouter » doublerait les quantités. <label style="display:block;margin-top:6px"><input type="checkbox" id="force"> Je confirme vouloir le refaire</label></div>' : '';
     if ($('force')) $('force').addEventListener('change', gate);
