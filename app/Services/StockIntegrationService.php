@@ -252,20 +252,29 @@ class StockIntegrationService
      */
     public static function hayFind(array $entries, array $needles)
     {
-        $hay = ''; $starts = []; $owner = [];
-        foreach ($entries as $e) { $starts[] = strlen($hay); $owner[] = $e; $hay .= $e[1] . "\n"; }
+        $hay = ''; $starts = []; $ids = [];
+        foreach ($entries as $e) { $starts[] = strlen($hay); $ids[] = (int) $e[0]; $hay .= $e[1] . "\n"; }
+        return self::hayScan($hay, $starts, $ids, $needles);
+    }
+
+    /** Même recherche, sur une chaîne déjà construite : $starts[i] = position de la clé i dans $hay, $ids[i] = article (deux tableaux d'entiers : très léger en mémoire). */
+    public static function hayScan($hay, array $starts, array $ids, array $needles)
+    {
         $n = count($starts); $out = [];
         foreach ($needles as $needle) {
             $needle = (string) $needle;
             if ($needle === '' || $n === 0) continue;
-            $ids = []; $off = 0;
-            while (count($ids) <= 5 && ($p = strpos($hay, $needle, $off)) !== false) {
+            $found = []; $off = 0;
+            while (count($found) <= 5 && ($p = strpos($hay, $needle, $off)) !== false) {
                 $lo = 0; $hi = $n - 1;
                 while ($lo < $hi) { $mid = ($lo + $hi + 1) >> 1; if ($starts[$mid] <= $p) $lo = $mid; else $hi = $mid - 1; }
-                if (!isset($ids[$owner[$lo][0]])) $ids[$owner[$lo][0]] = $owner[$lo][1];
+                if (!isset($found[$ids[$lo]])) {
+                    $end = isset($starts[$lo + 1]) ? $starts[$lo + 1] - 1 : strlen($hay) - 1;
+                    $found[$ids[$lo]] = substr($hay, $starts[$lo], $end - $starts[$lo]);
+                }
                 $off = isset($starts[$lo + 1]) ? $starts[$lo + 1] : strlen($hay);
             }
-            if ($ids) $out[$needle] = $ids;
+            if ($found) $out[$needle] = $found;
         }
         return $out;
     }
@@ -309,10 +318,12 @@ class StockIntegrationService
             $todo = [];
             foreach ($unmatched as $n) if (!isset($res[$n])) $todo[] = $n;
             if ($todo) {
-                $entries = [];
-                foreach (DB::table('items')->where('code_norm', '<>', '')->orderBy('id')->select('id', 'code_norm')->cursor() as $r) $entries[] = [(int) $r->id, (string) $r->code_norm];
-                foreach ($appelAll as $tok => $its) foreach ($its as $id => $it) $entries[] = [(int) $id, (string) $tok];
-                $found = self::hayFind($entries, $todo);
+                // UNE chaîne + deux tableaux d'entiers (au lieu d'un tableau par article) : quelques Mo même avec des centaines de milliers d'articles
+                $hay = ''; $starts = []; $hids = [];
+                foreach (DB::table('items')->where('code_norm', '<>', '')->orderBy('id')->select('id', 'code_norm')->cursor() as $r) { $starts[] = strlen($hay); $hids[] = (int) $r->id; $hay .= $r->code_norm . "\n"; }
+                foreach ($appelAll as $tok => $its) foreach ($its as $id => $it) { $starts[] = strlen($hay); $hids[] = (int) $id; $hay .= $tok . "\n"; }
+                $found = self::hayScan($hay, $starts, $hids, $todo);
+                unset($hay, $starts, $hids);
                 foreach ($todo as $n) {
                     if (empty($found[$n])) continue;
                     $ids = $found[$n]; $keys = $ids;

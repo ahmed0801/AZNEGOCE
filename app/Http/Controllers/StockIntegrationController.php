@@ -86,6 +86,7 @@ class StockIntegrationController extends Controller
         if (!$this->ready()) return response()->json(['ok' => false, 'message' => 'Lancez d\'abord « php artisan migrate ».'], 422);
         $request->validate(['file' => 'required|file|max:10240|mimes:csv,txt,xlsx,xls']);
         @set_time_limit(180);
+        @ini_set('memory_limit', '768M');
         try { $raw = $this->readFile($request->file('file')); }
         catch (\Throwable $e) { return response()->json(['ok' => false, 'message' => 'Fichier illisible : ' . mb_substr($e->getMessage(), 0, 140)], 422); }
         list($rows, $err) = $this->svc()->parseRows($raw);
@@ -93,7 +94,11 @@ class StockIntegrationController extends Controller
 
         RefNormalizer::backfill();                       // articles insérés sans clé normalisée : on la complète avant de comparer
         $opts = $this->opts($request);
-        $an = $this->svc()->analyse($rows, $opts);
+        try { $an = $this->svc()->analyse($rows, $opts); }
+        catch (\Throwable $e) {
+            \Log::error('[integration-stock] aperçu : ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+            return response()->json(['ok' => false, 'message' => 'Analyse impossible : ' . mb_substr($e->getMessage(), 0, 200) . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')'], 422);
+        }
 
         $hash = sha1_file($request->file('file')->getRealPath());
         $already = DB::table('stock_integrations')->where('file_hash', $hash)->where('status', 'applied')->orderByDesc('id')->first(['number', 'created_at']);
@@ -123,6 +128,7 @@ class StockIntegrationController extends Controller
         if (!$request->boolean('force') && DB::table('stock_integrations')->where('file_hash', $data['hash'])->where('status', 'applied')->exists())
             return response()->json(['ok' => false, 'already' => true, 'message' => 'Ce fichier a déjà été intégré. Confirmez pour le refaire.'], 409);
         @set_time_limit(300);
+        @ini_set('memory_limit', '768M');
         $opts = $this->opts($request);
         RefNormalizer::backfill();
         try {
