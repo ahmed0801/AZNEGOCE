@@ -727,21 +727,25 @@
                         </div>
                         <div class="col-md-7">
                             <label class="fl" id="oos_brands_label">{{ $oosMode === 'hide' ? 'Sauf ces marques (affichées même hors stock)' : 'Sauf ces marques (masquées quand elles sont hors stock)' }}</label>
-                            <select name="oos_brand_ids[]" id="oos_brand_ids" class="form-select" multiple style="width:100%">
+                            <input type="text" id="oos_search" class="form-control mb-2" placeholder="Rechercher une marque…" autocomplete="off">
+                            <div id="oos_list" style="max-height:190px;overflow:auto;border:1px solid #dfe3ec;border-radius:8px;background:#fff;padding:6px 10px">
                                 @foreach($oosBrands as $ob)
-                                    <option value="{{ $ob->id }}" {{ in_array((int) $ob->id, $oosSel, true) ? 'selected' : '' }}>{{ $ob->name }}</option>
+                                    <label class="oos-row d-flex align-items-center gap-2 mb-0 py-1" data-name="{{ mb_strtolower($ob->name) }}" style="cursor:pointer;font-weight:400;text-transform:none;letter-spacing:0;font-size:14px">
+                                        <input type="checkbox" class="form-check-input mt-0" name="oos_brand_ids[]" value="{{ $ob->id }}" {{ in_array((int) $ob->id, $oosSel, true) ? 'checked' : '' }}>
+                                        <span>{{ $ob->name }}</span>
+                                    </label>
                                 @endforeach
-                            </select>
+                            </div>
                         </div>
                     </div>
                     <div class="small mt-2" id="oos_summary" style="color:#555"></div>
                 </div>
                 <script>
                 (function () {
-                    var d = document.getElementById('oos_default'), b = document.getElementById('oos_brand_ids'),
-                        l = document.getElementById('oos_brands_label'), sm = document.getElementById('oos_summary');
-                    if (!d || !b) return;
-                    function names() { return Array.prototype.filter.call(b.options, function (o) { return o.selected; }).map(function (o) { return o.text; }); }
+                    var d = document.getElementById('oos_default'), box = document.getElementById('oos_list'),
+                        l = document.getElementById('oos_brands_label'), sm = document.getElementById('oos_summary'), q = document.getElementById('oos_search');
+                    if (!d || !box) return;
+                    function names() { return Array.prototype.map.call(box.querySelectorAll('input:checked'), function (c) { return c.parentNode.textContent.trim(); }); }
                     function refresh() {
                         var hide = d.value === 'hide', n = names();
                         l.textContent = hide ? 'Sauf ces marques (affichées même hors stock)' : 'Sauf ces marques (masquées quand elles sont hors stock)';
@@ -749,16 +753,14 @@
                         sm.textContent = hide ? 'Résultat : hors stock masqué pour toutes les marques, sauf ' + list + '.'
                                               : (n.length ? 'Résultat : hors stock affiché pour toutes les marques, sauf ' + list + ' (masqué).' : 'Résultat : tous les articles sont affichés, même hors stock.');
                     }
-                    d.addEventListener('change', refresh); b.addEventListener('change', refresh);
-                    refresh();
-                    // liste déroulante avec recherche (select2) si elle peut être chargée ; sinon la liste à choix multiples native reste utilisable
-                    function initSel() { try { if (window.jQuery && jQuery.fn.select2) jQuery(b).select2({ placeholder: 'Choisir des marques…', width: '100%' }).on('change', refresh); } catch (e) { } }
-                    document.addEventListener('DOMContentLoaded', function () {
-                        if (window.jQuery && jQuery.fn.select2) return initSel();
-                        var sc = document.createElement('script');
-                        sc.src = 'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js'; sc.onload = initSel;
-                        document.head.appendChild(sc);
+                    d.addEventListener('change', refresh);
+                    box.addEventListener('change', refresh);
+                    q.addEventListener('input', function () {
+                        var t = q.value.trim().toLowerCase();
+                        Array.prototype.forEach.call(box.querySelectorAll('.oos-row'), function (r) { r.style.display = (!t || r.getAttribute('data-name').indexOf(t) !== -1) ? '' : 'none'; });
                     });
+                    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+                    refresh();
                 })();
                 </script>
                 <div class="row g-3 mt-1">
