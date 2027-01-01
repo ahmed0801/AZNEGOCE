@@ -100,15 +100,20 @@ class StockIntegrationService
         $subMin = self::subMin(isset($opts['sub_min']) ? $opts['sub_min'] : 5);
 
         // références d'appel (seulement celles qui ne correspondent à aucun article) : on lit une fois les articles qui en ont, sans requête par ligne
-        $appelAll = [];
-        if ($norms && RefNormalizer::hasAppel()) {
-            foreach (Item::where('ref_appel_norm', '<>', '')->get(array_merge($cols, ['ref_appel_norm'])) as $it) {
-                foreach (explode(',', (string) $it->ref_appel_norm) as $tok) {
-                    if ($tok === '') continue;
-                    if (isset($norms[$tok]) && !isset($byNorm[$tok])) $byAppel[$tok][$it->id] = $it;
-                    if (($subIn || $subHas) && mb_strlen($tok) >= $subMin) $appelAll[$tok][$it->id] = $it;
+        $hasAppel = RefNormalizer::hasAppel();
+        if ($norms && $hasAppel) {
+            // lecture LÉGÈRE (id + clés seulement, jamais un modèle par article : ça épuisait la mémoire sur un gros catalogue)
+            $hit = [];
+            foreach (self::scan('ref_appel_norm') as $r) {
+                foreach (explode(',', (string) $r->ref_appel_norm) as $tok) {
+                    if ($tok !== '' && isset($norms[$tok]) && !isset($byNorm[$tok])) $hit[$tok][(int) $r->id] = true;
                 }
             }
+            $need = []; foreach ($hit as $ids) foreach ($ids as $id => $_) $need[$id] = true;
+            $byId = [];
+            foreach (array_chunk(array_keys($need), 500) as $ch) foreach (Item::whereIn('id', $ch)->get($cols) as $it) $byId[$it->id] = $it;
+            foreach ($hit as $tok => $ids) foreach ($ids as $id => $_) if (isset($byId[$id])) $byAppel[$tok][$id] = $byId[$id];
+            unset($hit, $need, $byId);
         }
 
         // références du fichier sans correspondance exacte : candidates au rapprochement par sous-chaîne
@@ -116,7 +121,7 @@ class StockIntegrationService
         if (($subIn || $subHas) && $norms) {
             $unmatched = [];
             foreach (array_keys($norms) as $n) { $n = (string) $n; if (!isset($byNorm[$n]) && !isset($byAppel[$n]) && mb_strlen($n) >= $subMin) $unmatched[$n] = true; }
-            if ($unmatched) $bySub = $this->subMatches(array_keys($unmatched), $subIn, $subHas, $subMin, $cols, $appelAll);
+            if ($unmatched) $bySub = $this->subMatches(array_keys($unmatched), $subIn, $subHas, $subMin, $cols, $hasAppel);
         }
 
         // 2) une entrée par (article ou nouvelle référence) + magasin
@@ -209,6 +214,19 @@ class StockIntegrationService
         return ['lines' => $lines, 'summary' => $sum, 'mode' => $mode];
     }
 
+    /** Parcourt les articles qui ont une valeur dans $col, par paquets de 20 000 (id + colonne seulement) : mémoire constante, même avec des millions d'articles. */
+    private static function scan($col)
+    {
+        $last = 0;
+        while (true) {
+            $rows = DB::table('items')->where('id', '>', $last)->where($col, '<>', '')->orderBy('id')->limit(20000)->get(['id', $col]);
+            if ($rows->isEmpty()) return;
+            foreach ($rows as $r) yield $r;
+            $last = (int) $rows->last()->id;
+            unset($rows);
+        }
+    }
+
     /** Longueur minimale d'une référence pour le rapprochement par sous-chaîne (3 à 20, 5 par défaut) : évite les correspondances au hasard. */
     public static function subMin($v)
     {
@@ -286,7 +304,7 @@ class StockIntegrationService
      * Retourne [réf. normalisée du fichier => ['items' => [article, ...], 'via' => 'in'|'has', 'key' => réf. système]].
      * Plusieurs articles possibles = l'entrée contient plusieurs articles : la ligne sera refusée comme ambiguë (jamais de choix au hasard).
      */
-    private function subMatches(array $unmatched, $subIn, $subHas, $min, array $cols, array $appelAll)
+    private function subMatches(array $unmatched, $subIn, $subHas, $min, array $cols, $hasAppel)
     {
         $res = [];
         // (a) système ⊂ fichier : recherche INDEXÉE (toutes les sous-chaînes possibles de la réf. du fichier, par paquets)
@@ -302,12 +320,24 @@ class StockIntegrationService
             foreach (array_chunk(array_map('strval', array_keys($all)), 500) as $ch) {
                 foreach (Item::whereIn('code_norm', $ch)->get($cols) as $it) $sys[(string) $it->code_norm][$it->id] = $it;
             }
+            // références d'appel qui sont l'une de ces sous-chaînes (lecture légère, puis chargement des seuls articles concernés)
+            $appelIn = [];
+            if ($hasAppel && $all) {
+                foreach (self::scan('ref_appel_norm') as $r) {
+                    foreach (explode(',', (string) $r->ref_appel_norm) as $tok) if ($tok !== '' && isset($all[$tok])) $appelIn[$tok][(int) $r->id] = true;
+                }
+                $need = []; foreach ($appelIn as $ids) foreach ($ids as $id => $_) $need[$id] = true;
+                $byId = [];
+                foreach (array_chunk(array_keys($need), 500) as $ch) foreach (Item::whereIn('id', $ch)->get($cols) as $it) $byId[$it->id] = $it;
+                foreach ($appelIn as $tok => $ids) foreach ($ids as $id => $_) { if (isset($byId[$id])) $appelIn[$tok][$id] = $byId[$id]; else unset($appelIn[$tok][$id]); }
+                unset($byId, $need);
+            }
             foreach ($subsOf as $n => $subs) {
                 $found = [];
                 foreach ($subs as $x) {
                     $x = (string) $x;
                     if (isset($sys[$x])) foreach ($sys[$x] as $id => $it) $found[$x][$id] = $it;
-                    if (isset($appelAll[$x])) foreach ($appelAll[$x] as $id => $it) $found[$x][$id] = $it;
+                    if (isset($appelIn[$x])) foreach ($appelIn[$x] as $id => $it) $found[$x][$id] = $it;
                 }
                 $pick = self::pickLongest($found);
                 if ($pick) $res[$n] = ['items' => array_values($pick['items']), 'via' => 'in', 'key' => $pick['key']];
@@ -320,8 +350,12 @@ class StockIntegrationService
             if ($todo) {
                 // UNE chaîne + deux tableaux d'entiers (au lieu d'un tableau par article) : quelques Mo même avec des centaines de milliers d'articles
                 $hay = ''; $starts = []; $hids = [];
-                foreach (DB::table('items')->where('code_norm', '<>', '')->orderBy('id')->select('id', 'code_norm')->cursor() as $r) { $starts[] = strlen($hay); $hids[] = (int) $r->id; $hay .= $r->code_norm . "\n"; }
-                foreach ($appelAll as $tok => $its) foreach ($its as $id => $it) { $starts[] = strlen($hay); $hids[] = (int) $id; $hay .= $tok . "\n"; }
+                foreach (self::scan('code_norm') as $r) { $starts[] = strlen($hay); $hids[] = (int) $r->id; $hay .= $r->code_norm . "\n"; }
+                if ($hasAppel) {
+                    foreach (self::scan('ref_appel_norm') as $r) {
+                        foreach (explode(',', (string) $r->ref_appel_norm) as $tok) if ($tok !== '' && mb_strlen($tok) >= $min) { $starts[] = strlen($hay); $hids[] = (int) $r->id; $hay .= $tok . "\n"; }
+                    }
+                }
                 $found = self::hayScan($hay, $starts, $hids, $todo);
                 unset($hay, $starts, $hids);
                 foreach ($todo as $n) {
