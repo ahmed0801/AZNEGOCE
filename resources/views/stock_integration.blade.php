@@ -119,24 +119,24 @@
   var TOKEN = {!! json_encode(csrf_token()) !!}, U = {prev: {!! json_encode(route('stock_integration.preview')) !!}, apply: {!! json_encode(route('stock_integration.apply')) !!}, cancel: {!! json_encode(url('/stock/integration')) !!}};
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var fr = function (n) { return Number(n).toLocaleString('fr-FR', {maximumFractionDigits: 2}); };
-  var state = null, filter = 'all';
+  var state = null, filter = 'all', choices = {}, doneKey = '{}';
   function post(url, fd, json) {
     var o = {method: 'POST', credentials: 'same-origin', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': TOKEN}, body: json ? JSON.stringify(json) : fd};
     if (json) o.headers['Content-Type'] = 'application/json';
     return fetch(url, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; j._ok = r.ok; return j; }); });
   }
   function mode() { return document.querySelector('input[name=mode]:checked').value; }
-  function opts() { return {mode: mode(), store_id: $('store').value, create: $('create').checked ? 1 : 0, prices: $('prices').checked ? 1 : 0, sub_in: $('subIn').checked ? 1 : 0, sub_has: $('subHas').checked ? 1 : 0, sub_min: $('subMin').value || 5}; }
+  function opts() { return {mode: mode(), store_id: $('store').value, create: $('create').checked ? 1 : 0, prices: $('prices').checked ? 1 : 0, sub_in: $('subIn').checked ? 1 : 0, sub_has: $('subHas').checked ? 1 : 0, sub_min: $('subMin').value || 5, choices: choices}; }
   document.querySelectorAll('input[name=mode]').forEach(function (r) { r.addEventListener('change', function () { $('mInit').classList.toggle('on', mode() === 'init'); $('mAdd').classList.toggle('on', mode() === 'add'); invalidate(); }); });
   ['store', 'create', 'prices', 'subIn', 'subHas', 'subMin'].forEach(function (id) { $(id).addEventListener('change', invalidate); });
   $('file').addEventListener('change', invalidate);
-  function invalidate() { state = null; $('prev').style.display = 'none'; $('msg').innerHTML = ''; }
+  function invalidate() { state = null; choices = {}; doneKey = '{}'; $('prev').style.display = 'none'; $('msg').innerHTML = ''; }
   function msg(cls, t) { $('msg').innerHTML = t ? '<div class="msg ' + cls + '">' + t + '</div>' : ''; }
 
   $('go').onclick = function () {
     var f = $('file').files[0]; if (!f) { msg('e', 'Choisissez d\'abord un fichier.'); return; }
     var b = this; b.disabled = true; b.textContent = 'Analyse…'; msg('', '');
-    var fd = new FormData(); fd.append('file', f); var o = opts(); Object.keys(o).forEach(function (k) { fd.append(k, o[k]); });
+    var fd = new FormData(); fd.append('file', f); var o = opts(); delete o.choices; Object.keys(o).forEach(function (k) { fd.append(k, o[k]); });
     post(U.prev, fd).then(function (j) {
       b.disabled = false; b.textContent = 'Analyser le fichier';
       if (!j._ok || !j.ok) { var m = j.message || 'Analyse impossible.'; if (j.errors && !Array.isArray(j.errors)) m = Object.keys(j.errors).map(function (k) { return j.errors[k][0]; }).join(' '); msg('e', esc(m)); return; }
@@ -150,8 +150,17 @@
       .map(function (k) { return '<div class="kpi ' + k[2] + '"><span>' + k[0] + '</span><b>' + k[1] + '</b></div>'; }).join('');
     $('already').innerHTML = state.already ? '<div class="msg w"><b>Ce fichier a déjà été intégré</b> (lot ' + esc(state.already.number) + ', ' + esc(state.already.date) + '). Le refaire en mode « Ajouter » doublerait les quantités. <label style="display:block;margin-top:6px"><input type="checkbox" id="force"> Je confirme vouloir le refaire</label></div>' : '';
     if ($('force')) $('force').addEventListener('change', gate);
+    if (!$('redo')) { var rb = document.createElement('button'); rb.type = 'button'; rb.id = 'redo'; rb.className = 'btn'; rb.style.cssText = 'display:none;margin:8px 0'; $('chips').parentNode.insertBefore(rb, $('chips').nextSibling);
+      rb.onclick = function () {
+        var o = opts(); o.token = state.token; rb.disabled = true; rb.textContent = 'Recalcul…'; msg('', '');
+        post(U.prev, null, o).then(function (j) {
+          rb.disabled = false;
+          if (!j._ok || !j.ok) { redo(); msg('e', esc(j.message || 'Recalcul impossible.')); return; }
+          state = j; doneKey = JSON.stringify(choices); paint();
+        });
+      }; }
     chips();
-    rows(); $('dlErr').style.display = state.errors.length ? '' : 'none'; gate();
+    rows(); redo(); $('dlErr').style.display = state.errors.length ? '' : 'none'; gate();
   }
   function chips() {
     var cnt = {all: state.lines.length, ok: 0, create: 0, error: 0, warn: 0, same: 0};
@@ -159,13 +168,30 @@
     $('chips').innerHTML = [['all', 'Tout'], ['ok', 'À mettre à jour'], ['create', 'À créer'], ['error', 'Erreurs'], ['warn', 'Avertissements'], ['same', 'Inchangés']].map(function (c) { return '<button type="button" class="chip' + (filter === c[0] ? ' on' : '') + '" data-f="' + c[0] + '">' + c[1] + ' (' + cnt[c[0]] + ')</button>'; }).join('') + (state.truncated ? '<span style="font-size:.78rem;color:#6B7A99;align-self:center">Affichage limité aux 800 premières lignes (erreurs d\'abord)</span>' : '');
     rows();
   }
+  // ligne ambiguë : liste des articles possibles, on clique celui qui convient puis « Recalculer »
+  function pick(l) {
+    if (l.status !== 'error' || !l.cands || !l.cands.length || !l.line) return '';
+    var cur = choices[l.line] || '';
+    return '<div style="margin-top:6px"><select class="pk" data-line="' + l.line + '" style="max-width:100%;font-size:.8rem;padding:3px 6px;border:1px solid #c9d2e6;border-radius:6px"><option value="">Choisir l\u2019article…</option>' +
+      l.cands.map(function (c) { return '<option value="' + c.id + '"' + (String(cur) === String(c.id) ? ' selected' : '') + '>' + esc(c.code + ' — ' + c.name + (c.brand ? ' (' + c.brand + ')' : '')) + '</option>'; }).join('') + '</select></div>';
+  }
+  function nChoices() { return Object.keys(choices).length; }
+  function redo() {
+    var b = $('redo'); if (!b) return; var n = nChoices();
+    b.style.display = n && JSON.stringify(choices) !== doneKey ? '' : 'none'; b.textContent = 'Recalculer avec mes ' + n + ' choix';
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t.classList || !t.classList.contains('pk')) return;
+    if (t.value) choices[t.getAttribute('data-line')] = t.value; else delete choices[t.getAttribute('data-line')];
+    redo();
+  });
   function rows() {
     var L = state.lines.filter(function (l) { return filter === 'all' || (filter === 'warn' ? l.flags.length : l.status === filter); });
     $('rows').innerHTML = L.map(function (l) {
       var d = l.after - l.before, dc = d > 0 ? 'up' : (d < 0 ? 'dn' : '');
       return '<tr><td>' + l.rows.slice(0, 3).join(', ') + (l.rows.length > 3 ? '…' : '') + '</td><td><b>' + esc(l.ref) + '</b></td><td>' + (l.new ? '<i>Nouvel article</i><br>' + esc(l.name) : (l.code ? '<b>' + esc(l.code) + '</b><br>' + esc(l.name) : '—')) + '</td><td>' + esc(l.store || '—') + '</td>' +
         '<td class="r">' + (l.status === 'error' ? '—' : fr(l.before)) + '</td><td class="r">' + fr(l.qty_file) + '</td><td class="r ' + dc + '">' + (l.status === 'error' ? '—' : fr(l.after)) + '</td>' +
-        '<td><span class="st ' + l.status + '">' + (l.status === 'ok' ? 'À mettre à jour' : (l.status === 'create' ? 'À créer' : (l.status === 'same' ? 'Inchangé' : 'Erreur'))) + '</span>' + (l.status === 'error' ? '<div style="font-size:.76rem;color:#9B1C1C">' + esc(l.message) + '</div>' : '') + '<div>' + l.flags.map(function (f) { return '<span class="fl">' + esc(f) + '</span>'; }).join('') + '</div></td></tr>';
+        '<td><span class="st ' + l.status + '">' + (l.status === 'ok' ? 'À mettre à jour' : (l.status === 'create' ? 'À créer' : (l.status === 'same' ? 'Inchangé' : 'Erreur'))) + '</span>' + (l.status === 'error' ? '<div style="font-size:.76rem;color:#9B1C1C">' + esc(l.message) + '</div>' : '') + pick(l) + '<div>' + l.flags.map(function (f) { return '<span class="fl">' + esc(f) + '</span>'; }).join('') + '</div></td></tr>';
     }).join('') || '<tr><td colspan="8" style="text-align:center;color:#6B7A99;padding:20px">Aucune ligne.</td></tr>';
   }
   $('chips').addEventListener('click', function (e) { var b = e.target.closest('.chip'); if (!b) return; filter = b.getAttribute('data-f'); chips(); });

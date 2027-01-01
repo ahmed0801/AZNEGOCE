@@ -77,20 +77,41 @@ class StockIntegrationController extends Controller
         $store = (int) $r->input('store_id');
         if (!Store::where('id', $store)->exists()) { $first = Store::orderBy('id')->first(); $store = $first ? $first->id : 0; }
         return ['mode' => $r->input('mode') === 'add' ? 'add' : 'init', 'store_id' => $store, 'create' => $r->boolean('create'), 'prices' => $r->boolean('prices'),
-            'sub_in' => $r->boolean('sub_in'), 'sub_has' => $r->boolean('sub_has'), 'sub_min' => StockIntegrationService::subMin($r->input('sub_min', 5))];
+            'sub_in' => $r->boolean('sub_in'), 'sub_has' => $r->boolean('sub_has'), 'sub_min' => StockIntegrationService::subMin($r->input('sub_min', 5)), 'choices' => $this->choices($r)];
+    }
+
+    /** Choix manuels des lignes ambiguës : [n° de ligne => id article] (entiers positifs uniquement, 5 000 maximum). */
+    private function choices(Request $r)
+    {
+        $in = $r->input('choices');
+        if (is_string($in)) $in = json_decode($in, true);
+        $out = [];
+        if (is_array($in)) foreach ($in as $line => $id) { if ((int) $line > 0 && (int) $id > 0 && count($out) < 5000) $out[(int) $line] = (int) $id; }
+        return $out;
     }
 
     public function preview(Request $request)
     {
         if (!$this->allowed()) return $this->deny();
         if (!$this->ready()) return response()->json(['ok' => false, 'message' => 'Lancez d\'abord « php artisan migrate ».'], 422);
-        $request->validate(['file' => 'required|file|max:10240|mimes:csv,txt,xlsx,xls']);
         @set_time_limit(180);
         @ini_set('memory_limit', '768M');
-        try { $raw = $this->readFile($request->file('file')); }
-        catch (\Throwable $e) { return response()->json(['ok' => false, 'message' => 'Fichier illisible : ' . mb_substr($e->getMessage(), 0, 140)], 422); }
-        list($rows, $err) = $this->svc()->parseRows($raw);
-        if ($err) return response()->json(['ok' => false, 'message' => $err], 422);
+
+        // nouveau calcul d'une analyse déjà faite (après des choix manuels) : on relit les lignes mémorisées, pas besoin de renvoyer le fichier
+        $reToken = preg_replace('/[^a-f0-9]/', '', (string) $request->input('token'));
+        $stored = null;
+        if ($reToken !== '') {
+            $path0 = $this->dir() . '/' . $reToken . '.json';
+            $stored = strlen($reToken) === 32 && is_file($path0) ? json_decode(file_get_contents($path0), true) : null;
+            if (!$stored || (int) $stored['user'] !== (int) Auth::id()) return response()->json(['ok' => false, 'message' => 'Analyse expirée : relancez l\'aperçu avec le fichier.'], 422);
+            $rows = $stored['rows'];
+        } else {
+            $request->validate(['file' => 'required|file|max:10240|mimes:csv,txt,xlsx,xls']);
+            try { $raw = $this->readFile($request->file('file')); }
+            catch (\Throwable $e) { return response()->json(['ok' => false, 'message' => 'Fichier illisible : ' . mb_substr($e->getMessage(), 0, 140)], 422); }
+            list($rows, $err) = $this->svc()->parseRows($raw);
+            if ($err) return response()->json(['ok' => false, 'message' => $err], 422);
+        }
 
         RefNormalizer::backfill();                       // articles insérés sans clé normalisée : on la complète avant de comparer
         $opts = $this->opts($request);
@@ -100,18 +121,20 @@ class StockIntegrationController extends Controller
             return response()->json(['ok' => false, 'message' => 'Analyse impossible : ' . mb_substr($e->getMessage(), 0, 200) . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')'], 422);
         }
 
-        $hash = sha1_file($request->file('file')->getRealPath());
+        if ($stored) { $hash = $stored['hash']; $fname = $stored['name']; $token = $reToken; }   // nouveau calcul : même jeton, mêmes lignes
+        else {
+            $hash = sha1_file($request->file('file')->getRealPath()); $fname = $request->file('file')->getClientOriginalName();
+            $token = bin2hex(random_bytes(16));
+            foreach (glob($this->dir() . '/*.json') ?: [] as $old) if (@filemtime($old) < time() - 86400) @unlink($old);
+            file_put_contents($this->dir() . '/' . $token . '.json', json_encode(['user' => Auth::id(), 'name' => $fname, 'hash' => $hash, 'rows' => $rows]));
+        }
         $already = DB::table('stock_integrations')->where('file_hash', $hash)->where('status', 'applied')->orderByDesc('id')->first(['number', 'created_at']);
-
-        $token = bin2hex(random_bytes(16));
-        foreach (glob($this->dir() . '/*.json') ?: [] as $old) if (@filemtime($old) < time() - 86400) @unlink($old);
-        file_put_contents($this->dir() . '/' . $token . '.json', json_encode(['user' => Auth::id(), 'name' => $request->file('file')->getClientOriginalName(), 'hash' => $hash, 'rows' => $rows]));
 
         $rank = ['error' => 0, 'create' => 1, 'ok' => 2, 'same' => 3];
         $lines = $an['lines'];
         usort($lines, function ($a, $b) { static $rk = ['error' => 0, 'create' => 1, 'ok' => 2, 'same' => 3]; $x = $rk[$a['status']] - $rk[$b['status']]; return $x ?: (count($b['flags']) - count($a['flags'])); });
         $errors = array_values(array_filter($an['lines'], function ($l) { return $l['status'] === 'error'; }));
-        return response()->json(['ok' => true, 'token' => $token, 'file' => $request->file('file')->getClientOriginalName(), 'summary' => $an['summary'], 'mode' => $an['mode'],
+        return response()->json(['ok' => true, 'token' => $token, 'file' => $fname, 'summary' => $an['summary'], 'mode' => $an['mode'],
             'lines' => array_slice($lines, 0, 800), 'truncated' => count($lines) > 800, 'errors' => array_slice($errors, 0, 5000),
             'already' => $already ? ['number' => $already->number, 'date' => substr($already->created_at, 0, 16)] : null]);
     }

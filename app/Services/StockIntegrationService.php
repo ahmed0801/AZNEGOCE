@@ -91,13 +91,14 @@ class StockIntegrationService
             $t = RefNormalizer::text($r['reference']); if (preg_match('/^\d{8,14}$/', $t)) $digits[$t] = true;
         }
         $byNorm = []; $byBarcode = []; $byAppel = [];
-        $cols = ['id', 'code', 'name', 'code_norm', 'barcode', 'cost_price', 'sale_price', 'prix_net', 'is_active'];
+        $cols = ['id', 'code', 'name', 'brand_id', 'code_norm', 'barcode', 'cost_price', 'sale_price', 'prix_net', 'is_active'];
         foreach (array_chunk(array_map('strval', array_keys($norms)), 500) as $ch) foreach (Item::whereIn('code_norm', $ch)->get($cols) as $it) $byNorm[$it->code_norm][] = $it;
         foreach (array_chunk(array_map('strval', array_keys($digits)), 500) as $ch) foreach (Item::whereIn('barcode', $ch)->get($cols) as $it) $byBarcode[$it->barcode][] = $it;
 
         // rapprochement par sous-chaîne (options de la page) : réf. système incluse dans celle du fichier (sub_in) et / ou l'inverse (sub_has)
         $subIn = !empty($opts['sub_in']); $subHas = !empty($opts['sub_has']);
         $subMin = self::subMin(isset($opts['sub_min']) ? $opts['sub_min'] : 5);
+        $choices = isset($opts['choices']) && is_array($opts['choices']) ? $opts['choices'] : [];   // [n° de ligne => id article] : choix manuels des lignes ambiguës
 
         // références d'appel (seulement celles qui ne correspondent à aucun article) : on lit une fois les articles qui en ont, sans requête par ligne
         $hasAppel = RefNormalizer::hasAppel();
@@ -129,7 +130,7 @@ class StockIntegrationService
         foreach ($rows as $r) {
             $ref = RefNormalizer::text($r['reference']); $norm = RefNormalizer::norm($ref);
             $base = ['rows' => [$r['line']], 'ref' => $ref, 'flags' => [], 'status' => 'ok', 'message' => ''];
-            $err = function ($msg) use ($base, &$agg, &$order, $r) { $k = 'e' . $r['line']; $agg[$k] = $base + ['qty' => 0, 'store_id' => null, 'store' => '', 'item' => null, 'new' => false]; $agg[$k]['status'] = 'error'; $agg[$k]['message'] = $msg; $order[] = $k; };
+            $err = function ($msg, $cands = null) use ($base, &$agg, &$order, $r) { $k = 'e' . $r['line']; $agg[$k] = $base + ['qty' => 0, 'store_id' => null, 'store' => '', 'item' => null, 'new' => false]; $agg[$k]['status'] = 'error'; $agg[$k]['message'] = $msg; if ($cands) $agg[$k]['cands'] = $cands; $order[] = $k; };
 
             if ($norm === '') { $err('Référence vide'); continue; }
             $q = self::number($r['quantite']);
@@ -156,7 +157,11 @@ class StockIntegrationService
             if (!$items && isset($byAppel[$norm])) { $items = array_values($byAppel[$norm]); $viaAppel = true; }
             $viaSub = null;
             if (!$items && isset($bySub[$norm])) { $items = $bySub[$norm]['items']; $viaSub = $bySub[$norm]; }
-            if (count($items) > 1) { $err('Référence ambiguë' . ($viaSub ? ' (sous-chaîne)' : '') . ' : ' . count($items) . ' articles (' . implode(', ', array_map(function ($i) { return $i->code; }, array_slice($items, 0, 3))) . ')'); continue; }
+            $manual = false;
+            if (count($items) > 1 && isset($choices[(int) $r['line']])) {        // choix fait à la main dans l'aperçu : on prend l'article désigné parmi les candidats
+                foreach ($items as $cand) if ((int) $cand->id === (int) $choices[(int) $r['line']]) { $items = [$cand]; $manual = true; break; }
+            }
+            if (count($items) > 1) { $err('Référence ambiguë' . ($viaSub ? ' (sous-chaîne)' : '') . ' : ' . count($items) . ' articles (' . implode(', ', array_map(function ($i) { return $i->code; }, array_slice($items, 0, 3))) . ')', self::candidates(array_slice($items, 0, 8))); continue; }
 
             $pa = self::number($r['prix_achat']); $pv = self::number($r['prix_vente']);
             $name = trim((string) RefNormalizer::text($r['designation']));
@@ -172,6 +177,7 @@ class StockIntegrationService
             if (!isset($agg[$key])) {
                 $agg[$key] = $base + ['qty' => 0.0, 'store_id' => $store->id, 'store' => $store->name, 'item' => $item, 'new' => $isNew, 'name' => $name, 'pa' => null, 'pv' => null];
                 $agg[$key]['rows'] = []; $order[] = $key;
+                if ($manual) $agg[$key]['flags'][] = 'choix manuel';
                 if ($viaBarcode) $agg[$key]['flags'][] = 'via code-barres';
                 if ($viaAppel) $agg[$key]['flags'][] = 'via réf. d\'appel';
                 if ($viaSub) $agg[$key]['flags'][] = $viaSub['via'] === 'in' ? 'sous-chaîne : réf. système « ' . $viaSub['key'] . ' » incluse dans celle du fichier' : 'sous-chaîne : réf. du fichier incluse dans « ' . $viaSub['key'] . ' » (système)';
@@ -372,6 +378,17 @@ class StockIntegrationService
         return $res;
     }
 
+    /** Articles candidats d'une ligne ambiguë : id, code, désignation, marque (pour choisir dans l'aperçu). */
+    public static function candidates(array $items)
+    {
+        $bids = [];
+        foreach ($items as $i) if (!empty($i->brand_id)) $bids[(int) $i->brand_id] = true;
+        $brands = $bids ? DB::table('brands')->whereIn('id', array_keys($bids))->pluck('name', 'id')->all() : [];
+        $out = [];
+        foreach ($items as $i) $out[] = ['id' => (int) $i->id, 'code' => (string) $i->code, 'name' => (string) $i->name, 'brand' => !empty($i->brand_id) && isset($brands[$i->brand_id]) ? (string) $brands[$i->brand_id] : ''];
+        return $out;
+    }
+
     private function out(array $a, $before, $after)
     {
         $it = isset($a['item']) ? $a['item'] : null;
@@ -379,7 +396,8 @@ class StockIntegrationService
             'item_id' => $it ? $it->id : null, 'code' => $it ? $it->code : null, 'name' => $it ? $it->name : (isset($a['name']) ? $a['name'] : ''), 'new' => !empty($a['new']),
             'store_id' => isset($a['store_id']) ? $a['store_id'] : null, 'store' => isset($a['store']) ? $a['store'] : '',
             'qty_file' => round(isset($a['qty']) ? $a['qty'] : 0, 2), 'before' => round($before, 2), 'after' => round($after, 2),
-            'pa' => isset($a['pa']) ? $a['pa'] : null, 'pv' => isset($a['pv']) ? $a['pv'] : null];
+            'pa' => isset($a['pa']) ? $a['pa'] : null, 'pv' => isset($a['pv']) ? $a['pv'] : null,
+            'cands' => isset($a['cands']) ? $a['cands'] : null, 'line' => isset($a['rows'][0]) ? (int) $a['rows'][0] : null];
     }
 
     /** Applique l'intégration (transaction unique : tout ou rien). Retourne l'enregistrement du lot. */
