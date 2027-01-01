@@ -24,8 +24,8 @@ class PortalCatalogService
     const COUNT_CAP = 10000;
     /** Recherche texte : au plus ID_CAP articles trouvés => on mémorise leurs identifiants (une seule recherche large par saisie). */
     const ID_CAP = 500;
-    /** Délai maximum (ms) d'une recherche large sur le catalogue (MySQL 5.7.8+/8.0 ; ignoré ailleurs). Au-delà : « aucun résultat » (mis en cache 20 s). */
-    const WIDE_MS = 2500;
+    /** Délai maximum (ms) d'une recherche large, 0 = aucune limite (par défaut : une limite ferait « perdre » des résultats valides si le serveur est lent). */
+    const WIDE_MS = 0;
     /** Stock total d'un article : sous-requête corrélée (évalue seulement les articles trouvés, au lieu d'agréger tout le stock à chaque recherche). */
     const STOCK = '(SELECT COALESCE(SUM(sx.quantity), 0) FROM stocks sx WHERE sx.item_id = items.id)';
 
@@ -202,7 +202,9 @@ class PortalCatalogService
             if ($norm !== '') {
                 if ($this->hasNormColumns()) {
                     $w->orWhere('items.search_refs', 'LIKE', '%' . $this->likeEscape($norm) . '%');
-                    \App\Services\RefNormalizer::appel($w, 'items.ref_appel_norm', $norm, true);   // références d'appel
+                    // références d'appel : recherche large = aussi une partie de la référence (sous-chaîne), comme pour la référence article
+                    if (\App\Services\RefNormalizer::hasAppel()) $w->orWhere('items.ref_appel_norm', 'LIKE', '%' . $this->likeEscape($norm) . '%');
+                    else \App\Services\RefNormalizer::appel($w, 'items.ref_appel_norm', $norm, true);
                 } else {
                     $w->orWhere('items.code', 'LIKE', '%' . $this->likeEscape($q) . '%')
                       ->orWhere('items.Ref_TecDoc', 'LIKE', '%' . $this->likeEscape($q) . '%')
@@ -248,7 +250,7 @@ class PortalCatalogService
             $qb = DB::table('items')->where('items.is_active', 1);
             PortalVisibility::apply($qb);
             $this->applyQuery($qb, $q, $approx);
-            $rows = $qb->select(DB::raw('/*+ MAX_EXECUTION_TIME(' . self::WIDE_MS . ') */ items.id'))->limit(self::ID_CAP + 1)->get();
+            $rows = $qb->select(self::WIDE_MS > 0 ? DB::raw('/*+ MAX_EXECUTION_TIME(' . self::WIDE_MS . ') */ items.id') : 'items.id')->limit(self::ID_CAP + 1)->get();
             $ids = $rows->count() > self::ID_CAP ? false : $rows->pluck('id')->map(function ($v) { return (int) $v; })->all();
         } catch (\Throwable $e) {
             $m = $e->getMessage();
