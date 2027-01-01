@@ -709,6 +709,58 @@
                 <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="show_stock" id="show_stock" value="1" {{ old('show_stock', $s->show_stock) ? 'checked' : '' }}><label for="show_stock" class="mb-0"><b>Afficher la disponibilité</b><span>Montre au client si l’article est disponible.</span></label></div>
                 <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="show_prices_oos" id="show_prices_oos" value="1" {{ old('show_prices_oos', $s->showsOosPrices()) ? 'checked' : '' }}><label for="show_prices_oos" class="mb-0"><b>Afficher les prix des articles en rupture</b><span>Si désactivé, un article en rupture n’affiche plus son prix (« sur demande ») et ne peut plus être ajouté au panier : le client demande un devis ou voit les équivalents en stock.</span></label></div>
                 <div class="b2b-switch"><input class="form-check-input" type="checkbox" role="switch" name="allow_oos_orders" id="allow_oos_orders" value="1" {{ old('allow_oos_orders', $s->allowsOosOrders()) ? 'checked' : '' }}><label for="allow_oos_orders" class="mb-0"><b>Autoriser la commande des articles en rupture</b><span>Si désactivé, le bouton « Ajouter au panier » disparaît pour les articles dont le stock est à 0 (le prix reste visible) : le client demande un devis ou choisit un équivalent en stock.</span></label></div>
+                @php
+                    $oosMode = old('oos_default', $s->oos_default ?? 'show') === 'hide' ? 'hide' : 'show';
+                    $oosSel  = old('oos_brand_ids', \App\Services\PortalVisibility::ids($s->oos_brand_ids ?? ''));
+                    $oosSel  = array_map('intval', (array) $oosSel);
+                @endphp
+                <div class="mt-3 p-3 rounded" style="border:1px solid #e3e6ee;background:#fafbfd">
+                    <b>Articles hors stock dans le catalogue</b>
+                    <div class="text-muted small mb-2">Choisissez, marque par marque, si les pièces en rupture restent visibles sur le portail. « Hors stock » = stock que voit le portail (réservations déduites si l’option est active). Les articles masqués n’apparaissent ni dans la recherche, ni dans les suggestions, ni dans les compteurs, et ne peuvent pas être ajoutés au panier ; ils réapparaissent dès qu’ils repassent en stock.</div>
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="fl">Pour toutes les marques</label>
+                            <select name="oos_default" id="oos_default" class="form-select">
+                                <option value="show" {{ $oosMode === 'show' ? 'selected' : '' }}>Afficher les articles hors stock</option>
+                                <option value="hide" {{ $oosMode === 'hide' ? 'selected' : '' }}>Masquer les articles hors stock</option>
+                            </select>
+                        </div>
+                        <div class="col-md-7">
+                            <label class="fl" id="oos_brands_label">{{ $oosMode === 'hide' ? 'Sauf ces marques (affichées même hors stock)' : 'Sauf ces marques (masquées quand elles sont hors stock)' }}</label>
+                            <select name="oos_brand_ids[]" id="oos_brand_ids" class="form-select" multiple style="width:100%">
+                                @foreach($oosBrands as $ob)
+                                    <option value="{{ $ob->id }}" {{ in_array((int) $ob->id, $oosSel, true) ? 'selected' : '' }}>{{ $ob->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="small mt-2" id="oos_summary" style="color:#555"></div>
+                </div>
+                <script>
+                (function () {
+                    var d = document.getElementById('oos_default'), b = document.getElementById('oos_brand_ids'),
+                        l = document.getElementById('oos_brands_label'), sm = document.getElementById('oos_summary');
+                    if (!d || !b) return;
+                    function names() { return Array.prototype.filter.call(b.options, function (o) { return o.selected; }).map(function (o) { return o.text; }); }
+                    function refresh() {
+                        var hide = d.value === 'hide', n = names();
+                        l.textContent = hide ? 'Sauf ces marques (affichées même hors stock)' : 'Sauf ces marques (masquées quand elles sont hors stock)';
+                        var list = n.length ? n.join(', ') : 'aucune marque';
+                        sm.textContent = hide ? 'Résultat : hors stock masqué pour toutes les marques, sauf ' + list + '.'
+                                              : (n.length ? 'Résultat : hors stock affiché pour toutes les marques, sauf ' + list + ' (masqué).' : 'Résultat : tous les articles sont affichés, même hors stock.');
+                    }
+                    d.addEventListener('change', refresh); b.addEventListener('change', refresh);
+                    refresh();
+                    // liste déroulante avec recherche (select2) si elle peut être chargée ; sinon la liste à choix multiples native reste utilisable
+                    function initSel() { try { if (window.jQuery && jQuery.fn.select2) jQuery(b).select2({ placeholder: 'Choisir des marques…', width: '100%' }).on('change', refresh); } catch (e) { } }
+                    document.addEventListener('DOMContentLoaded', function () {
+                        if (window.jQuery && jQuery.fn.select2) return initSel();
+                        var sc = document.createElement('script');
+                        sc.src = 'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js'; sc.onload = initSel;
+                        document.head.appendChild(sc);
+                    });
+                })();
+                </script>
                 <div class="row g-3 mt-1">
                     <div class="col-md-6">
                         <label class="fl">Affichage du stock</label>

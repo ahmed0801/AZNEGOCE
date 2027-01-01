@@ -77,7 +77,7 @@ class PortalPromoNotices
             $ids = self::itemIds(80);
             if ($ids) {
                 $customer = $portalUser->customer;
-                $items = \App\Models\Item::with(['brand', 'category', 'unit', 'discountGroup'])->whereIn('id', $ids)->where('is_active', 1)
+                $items = \App\Models\Item::with(['brand', 'category', 'unit', 'discountGroup'])->whereIn('id', $ids)->where('is_active', 1)->where(function ($vis) { PortalVisibility::apply($vis); })
                     ->selectRaw('items.*, ' . PortalCatalogService::stockSql() . ' as stock_qty')->get();
                 $rows = (new PortalCatalogService($s))->forUser($customer->id, $portalUser->id)->rows($items, $customer, $cs);
                 $pricing = new B2bPricingService($s);

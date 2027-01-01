@@ -23,6 +23,7 @@ class B2bSettingController extends Controller
         $this->guard();
         return view('b2b_settings', [
             's'    => B2bSetting::current(),
+            'oosBrands' => \Illuminate\Support\Facades\DB::table('brands')->orderBy('name')->get(['id', 'name']),
             'jobs' => PrintJob::orderByDesc('id')->limit(6)->get(['id', 'type', 'title', 'status', 'error', 'created_at', 'printed_at']),
         ]);
     }
@@ -53,6 +54,9 @@ class B2bSettingController extends Controller
             'portal_mode'         => 'sometimes|in:full,quotes',
             'portal_show_erp_quotes' => 'sometimes|boolean',
             'stock_low_threshold' => 'nullable|integer|min:0|max:100000',
+            'oos_default'         => 'sometimes|in:show,hide',
+            'oos_brand_ids'       => 'nullable|array',
+            'oos_brand_ids.*'     => 'integer|min:1',
             'print_document'      => 'required|in:order,delivery_note',
             'printer_name'        => 'nullable|string|max:100',
             'printer_ip'          => 'nullable|ip|required_if:printer_name,__network__',
@@ -76,6 +80,11 @@ class B2bSettingController extends Controller
         if (!\Illuminate\Support\Facades\Schema::hasColumn('b2b_settings', 'show_prices_oos')) unset($data['show_prices_oos']);   // migration pas encore passée
         if (!\Illuminate\Support\Facades\Schema::hasColumn('b2b_settings', 'allow_oos_orders')) unset($data['allow_oos_orders']);   // migration pas encore passée
         if (!\Illuminate\Support\Facades\Schema::hasColumn('b2b_settings', 'reserve_stock')) unset($data['reserve_stock']);   // migration pas encore passée
+        // Hors stock par marque : valeurs stockées en texte « 12,45 » ; colonnes absentes (migration pas passée) -> ignoré
+        if (\Illuminate\Support\Facades\Schema::hasColumn('b2b_settings', 'oos_default')) {
+            $data['oos_default']   = \App\Services\PortalVisibility::mode($request->input('oos_default'));
+            $data['oos_brand_ids'] = implode(',', \App\Services\PortalVisibility::ids($request->input('oos_brand_ids', [])));
+        } else { unset($data['oos_default'], $data['oos_brand_ids']); }
         if (empty($data['portal_mode'])) $data['portal_mode'] = $s->portal_mode ?: 'full';
         if (empty($data['zero_price_mode'])) $data['zero_price_mode'] = $s->zero_price_mode ?: 'both';
         if (empty($data['auto_documents'])) $data['auto_documents'] = $s->auto_documents ?: 'order';
@@ -112,6 +121,10 @@ class B2bSettingController extends Controller
         }
 
         $s->update($data);
+
+        // le réglage « hors stock » change ce que voit le portail : on vide les caches du catalogue qui en dépendent
+        \App\Services\PortalVisibility::reset();
+        foreach (['portal_featured_brands_v4'] as $ck) { try { \Illuminate\Support\Facades\Cache::forget($ck); } catch (\Throwable $e) { } }
 
         return redirect()->route('b2b.settings.edit')->with('success', 'Paramètres du portail B2B enregistrés.');
     }

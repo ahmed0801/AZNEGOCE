@@ -61,7 +61,7 @@ class PortalCartService
     public function add($itemId, $qty)
     {
         $this->error = null;
-        $item = Item::where('is_active', 1)->find($itemId);
+        $item = Item::where('is_active', 1)->where(function ($vis) { PortalVisibility::apply($vis); })->find($itemId);   // hors stock masqué (réglage par marque) : non commandable
         if (!$item) return false;
         if ($this->zeroBlocked($item)) { $this->error = 'Article sur demande : contactez-nous pour obtenir un prix.'; return false; }
         if ($this->oosBlocked($item)) { $this->error = 'Article en rupture : demandez-nous un devis ou choisissez un équivalent en stock.'; return false; }

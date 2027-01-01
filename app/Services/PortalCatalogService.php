@@ -175,6 +175,7 @@ class PortalCatalogService
         if ($kind === 'ref' || $kind === 'barcode') {
             try {
                 $probe = DB::table('items')->where('items.is_active', 1);
+                PortalVisibility::apply($probe);
                 $this->applyRefStage($probe, $q);
                 $ok = $probe->limit(1)->exists();
             } catch (\Throwable $e) { $ok = false; }
@@ -280,7 +281,7 @@ class PortalCatalogService
         try {
             if (PortalSchema::hasTable('portal_brand_shortcut_items')) {
                 $ids = DB::table('portal_brand_shortcut_items as p')->join('items as i', 'i.id', '=', 'p.item_id')
-                    ->where('p.shortcut_id', $shortcutId)->where('i.is_active', 1)->pluck('p.item_id')->map(function ($i) { return (int) $i; })->all();
+                    ->where('p.shortcut_id', $shortcutId)->where('i.is_active', 1)->tap(function ($q) { PortalVisibility::apply($q, 'i'); })->pluck('p.item_id')->map(function ($i) { return (int) $i; })->all();
             }
         } catch (\Throwable $e) { $ids = []; }
         return self::$pinMemo[$shortcutId] = $ids;
@@ -296,10 +297,11 @@ class PortalCatalogService
         $n = max(0, min(200, (int) ($f['top'] ?? 0)));
         if ($n < 1) return [];
         $g = $f; $g['top'] = 0;
-        $key = 'portal_top_' . md5(json_encode([$n, $g['brand'] ?? [], $g['category'] ?? [], $g['sub'] ?? [], $g['ref'] ?? '', $g['refm'] ?? '', $g['desc'] ?? '', $g['descm'] ?? '', $this->hasNormColumns()]));
+        $key = 'portal_top_' . md5(json_encode([$n, $g['brand'] ?? [], $g['category'] ?? [], $g['sub'] ?? [], $g['ref'] ?? '', $g['refm'] ?? '', $g['desc'] ?? '', $g['descm'] ?? '', $this->hasNormColumns(), PortalVisibility::sig()]));
         return Cache::remember($key, 600, function () use ($g, $n) {
             $run = function ($since) use ($g, $n) {
                 $qb = DB::table('items')->where('items.is_active', 1);
+                PortalVisibility::apply($qb);
                 if (!empty($g['brand']))    $qb->whereIn('items.brand_id', $g['brand']);
                 if (!empty($g['category'])) $qb->whereIn('items.category_id', $g['category']);
                 if (!empty($g['sub']))      $qb->whereIn('items.subcategory_id', $g['sub']);
@@ -317,6 +319,7 @@ class PortalCatalogService
                 // sélection, dans l'ordre alphabétique, pour que le raccourci n'affiche jamais une page vide. Dès qu'il y a des ventes, elles passent en premier.
                 if (count($ids) < $n) {
                     $qb = DB::table('items')->where('items.is_active', 1);
+                    PortalVisibility::apply($qb);
                     if (!empty($g['brand']))    $qb->whereIn('items.brand_id', $g['brand']);
                     if (!empty($g['category'])) $qb->whereIn('items.category_id', $g['category']);
                     if (!empty($g['sub']))      $qb->whereIn('items.subcategory_id', $g['sub']);
@@ -335,6 +338,7 @@ class PortalCatalogService
         return Item::query()
             ->select('items.*', DB::raw(self::stockSql() . ' AS stock_qty'))
             ->where('items.is_active', 1)
+            ->where(function ($vis) { PortalVisibility::apply($vis); })   // hors stock masqué pour certaines marques (Paramètres portail > Stock)
             ->with(['brand', 'category', 'unit', 'discountGroup']);
     }
 
@@ -417,9 +421,10 @@ class PortalCatalogService
     /** Nombre de résultats, plafonné à COUNT_CAP + 1 (donc jamais plus que ça à parcourir), en cache 60 s. */
     private function countCapped(array $f, $approx)
     {
-        $key = 'portal_cnt_' . md5(json_encode([$f['q'] ?? '', $f['brand'] ?? [], $f['category'] ?? [], $f['sub'] ?? [], !empty($f['stock']), !empty($f['fav']) ? $this->customerId : 0, $f['ref'] ?? '', $f['refm'] ?? '', $f['desc'] ?? '', $f['descm'] ?? '', (int) ($f['top'] ?? 0), (bool) $approx, $this->legacy, $this->hasNameFt()]));
+        $key = 'portal_cnt_' . PortalVisibility::sig() . md5(json_encode([$f['q'] ?? '', $f['brand'] ?? [], $f['category'] ?? [], $f['sub'] ?? [], !empty($f['stock']), !empty($f['fav']) ? $this->customerId : 0, $f['ref'] ?? '', $f['refm'] ?? '', $f['desc'] ?? '', $f['descm'] ?? '', (int) ($f['top'] ?? 0), (bool) $approx, $this->legacy, $this->hasNameFt()]));
         return (int) Cache::remember($key, 60, function () use ($f, $approx) {
             $qb = DB::table('items')->where('items.is_active', 1);
+            PortalVisibility::apply($qb);
             $this->applyQuery($qb, $f['q'] ?? '', $approx);
             $this->applyFilters($qb, $f);
             if (!empty($f['stock'])) $qb->whereRaw(self::stockSql() . ' > 0');
@@ -463,9 +468,10 @@ class PortalCatalogService
         $opts = $this->filterOptions();
 
         // UN SEUL balayage des articles qui correspondent au texte (au lieu d'un par filtre), puis comptage en mémoire.
-        $key = 'portal_facets_' . md5(json_encode([$f['q'] ?? '', !empty($f['stock']), $f['ref'] ?? '', $f['refm'] ?? '', $f['desc'] ?? '', $f['descm'] ?? '', (int) ($f['top'] ?? 0), $f['brand'] ?? [], $approx, $this->legacy, $this->hasNameFt()]));
+        $key = 'portal_facets_' . PortalVisibility::sig() . md5(json_encode([$f['q'] ?? '', !empty($f['stock']), $f['ref'] ?? '', $f['refm'] ?? '', $f['desc'] ?? '', $f['descm'] ?? '', (int) ($f['top'] ?? 0), $f['brand'] ?? [], $approx, $this->legacy, $this->hasNameFt()]));
         $rows = Cache::remember($key, 120, function () use ($f, $approx) {
             $qb = DB::table('items')->where('items.is_active', 1);
+            PortalVisibility::apply($qb);
             if (!empty($f['stock'])) $qb->whereRaw(self::stockSql() . ' > 0');
             $this->applyQuery($qb, $f['q'] ?? '', $approx);
             if (self::hasShortcut($f)) {   // raccourci : les compteurs tiennent compte de la marque et des filtres du raccourci
@@ -707,7 +713,7 @@ class PortalCatalogService
                     // articles précis par raccourci : [id raccourci => [nombre d'articles actifs, somme des identifiants]] (une seule requête)
                     $pins = [];
                     if (PortalSchema::hasTable('portal_brand_shortcut_items')) {
-                        foreach (DB::table('portal_brand_shortcut_items as p')->join('items as i', 'i.id', '=', 'p.item_id')->where('i.is_active', 1)
+                        foreach (DB::table('portal_brand_shortcut_items as p')->join('items as i', 'i.id', '=', 'p.item_id')->where('i.is_active', 1)->tap(function ($q) { PortalVisibility::apply($q, 'i'); })
                             ->groupBy('p.shortcut_id')->selectRaw('p.shortcut_id as sid, COUNT(*) as n, SUM(p.item_id) as s')->get() as $x) { $pins[(int) $x->sid] = [(int) $x->n, (int) $x->s]; }
                     }
                     foreach (DB::table('portal_brand_shortcuts')->where('active', 1)->orderBy('position')->orderBy('id')->get() as $r) {
@@ -790,8 +796,8 @@ class PortalCatalogService
     public function brandFamilies($brandId)
     {
         $brandId = (int) $brandId;
-        return Cache::remember('portal_brand_fam_' . $brandId, 600, function () use ($brandId) {
-            $rows = DB::table('items')->where('is_active', 1)->where('brand_id', $brandId)->whereNotNull('category_id')
+        return Cache::remember('portal_brand_fam_' . PortalVisibility::sig() . '_' . $brandId, 600, function () use ($brandId) {
+            $rows = DB::table('items')->where('items.is_active', 1)->where('items.brand_id', $brandId)->whereNotNull('items.category_id')->tap(function ($q) { PortalVisibility::apply($q); })
                 ->select('category_id', 'subcategory_id', DB::raw('COUNT(*) as n'))->groupBy('category_id', 'subcategory_id')->get();
             if ($rows->isEmpty()) return [];
             $cat = DB::table('item_categories')->pluck('name', 'id')->all();
@@ -872,11 +878,18 @@ class PortalCatalogService
         });
     }
 
+    /** Clé de cache des compteurs marques/familles : change avec le réglage « hors stock » (aucun compteur périmé après un changement). */
+    public static function filterKey()
+    {
+        $sig = PortalVisibility::sig();
+        return 'portal_filter_options_v3' . ($sig !== '' ? '_' . $sig : '');
+    }
+
     public function filterOptions()
     {
         // Compteurs marques/familles : calcul lourd (GROUP BY sur tout le catalogue). On garde TOUJOURS une copie « périmée » :
         // quand le cache de 1 h expire, UN seul visiteur recalcule (verrou) et les autres reçoivent l'ancienne copie sans attendre.
-        $key = 'portal_filter_options_v3';
+        $key = self::filterKey();
         $hit = Cache::get($key);
         if ($hit !== null) return $hit;
         $stale = Cache::get($key . '_stale');
@@ -903,7 +916,7 @@ class PortalCatalogService
     public function computeFilterOptions()
     {
         return call_user_func(function () {
-            $rows = DB::table('items')->where('is_active', 1)
+            $rows = DB::table('items')->where('items.is_active', 1)->tap(function ($q) { PortalVisibility::apply($q); })
                 ->select('brand_id', 'category_id', 'subcategory_id', DB::raw('COUNT(*) as n'))
                 ->groupBy('brand_id', 'category_id', 'subcategory_id')->get();
             $bc = []; $cc = []; $sc = [];

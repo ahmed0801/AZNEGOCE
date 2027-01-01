@@ -18,8 +18,8 @@ class PortalWarm extends Command
         $t = microtime(true);
         $svc = new PortalCatalogService(B2bSetting::current());
         $val = $svc->computeFilterOptions();
-        Cache::put('portal_filter_options_v3', $val, 3600);
-        Cache::forever('portal_filter_options_v3_stale', $val);
+        Cache::put(PortalCatalogService::filterKey(), $val, 3600);
+        Cache::forever(PortalCatalogService::filterKey() . '_stale', $val);
         Cache::forget('portal_featured_brands_v3');
         $svc->featuredBrands();
         $this->info('OK : ' . (int) ($val['total'] ?? 0) . ' références, ' . count($val['brands'] ?? []) . ' marques, en ' . round(microtime(true) - $t, 1) . ' s');
