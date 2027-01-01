@@ -245,6 +245,11 @@ Route::get('/articles/{id}/stock-modal', [ItemController::class, 'stockModal'])-
 
 Route::post('/items', [ItemController::class, 'store'])->name('items.store');
 Route::delete('/items/{id}', [ItemController::class, 'destroy'])->name('items.destroy');
+
+Route::post('/articles/suppression-lot/apercu', [\App\Http\Controllers\ArticleBulkDeleteController::class, 'preview'])->name('items.bulk.preview');
+Route::post('/articles/suppression-lot', [\App\Http\Controllers\ArticleBulkDeleteController::class, 'destroy'])->name('items.bulk.destroy');
+Route::get('/articles/suppression-lot/sauvegarde/{id}', [\App\Http\Controllers\ArticleBulkDeleteController::class, 'backup'])->whereNumber('id')->name('items.bulk.backup');
+
 Route::put('/items/{id}', [ItemController::class, 'update'])->name('items.update');
 
 Route::get('/categories', [CategoryController::class, 'index'])->name('category.index');

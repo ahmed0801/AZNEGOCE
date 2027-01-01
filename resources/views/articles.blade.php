@@ -929,6 +929,7 @@
             <button type="submit" name="action" value="filter" class="btn btn-primary"><i class="fas fa-filter"></i> Filtrer</button>
             <a href="{{ route('articles.index') }}" class="btn btn-outline-secondary" title="Réinitialiser"><i class="fas fa-undo"></i></a>
             <button type="submit" name="action" value="export" formaction="{{ route('articles.export') }}" class="btn btn-outline-success" title="Exporter en Excel avec les filtres actifs"><i class="fas fa-file-excel"></i> Exporter</button>
+            @include('articles._bulk_delete')
         </div>
     </div>
 
