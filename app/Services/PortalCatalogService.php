@@ -42,6 +42,7 @@ class PortalCatalogService
     private $userId = 0;
     private static $hasNorm = null;
     private $refStageMemo = [];
+    private $noWide = false;       // vrai (suggestions) = jamais de balayage large du catalogue : seulement les recherches indexées / FULLTEXT
     private $legacy = false;      // vrai = recherche large LIKE '%mot%' (repli quand l'index FULLTEXT ne trouve rien)
     private static $nameFt = null;
 
@@ -143,6 +144,14 @@ class PortalCatalogService
         }
     }
 
+    /** Requête FULLTEXT « un des mots » (mots de 3 lettres et plus, début de mot) ou '' si indisponible. */
+    private function approxFt(array $tokens)
+    {
+        if ($this->legacy || !$this->hasNameFt()) return '';
+        list($long) = $this->ftParts($tokens);
+        return $long ? implode(' ', array_map(function ($p) { return $p . '*'; }, $long)) : '';
+    }
+
     /** La recherche texte peut-elle passer par FULLTEXT (désignation seule, sans balayage des références) ? */
     private function ftApplicable($q, array $tokens)
     {
@@ -197,6 +206,9 @@ class PortalCatalogService
         $tokens = self::tokens($q);
 
         if (!$approx && $this->ftApplicable($q, $tokens)) { $this->applyNameFt($qb, $tokens); return; }
+        // résultats approchants : au moins un des mots (début de mot), via l'index FULLTEXT au lieu de LIKE '%mot%' sur tout le catalogue
+        if ($approx && ($ft = $this->approxFt($tokens)) !== '') { $qb->whereRaw('MATCH(items.name) AGAINST (? IN BOOLEAN MODE)', [$ft]); return; }
+        if ($this->noWide) { $qb->whereRaw('1 = 0'); return; }
 
         $qb->where(function ($w) use ($norm, $tokens, $q, $approx) {
             if ($norm !== '') {
@@ -260,11 +272,12 @@ class PortalCatalogService
         try {
             $like = '%' . $this->likeEscape($norm) . '%';
             $ids = [];
+            // chaque requête ne touche QUE son index (sélection de l'id seul, aucune autre condition : MySQL lit l'index sans ouvrir les fiches) ;
+            // « actif » et visibilité sont vérifiés ensuite, par identifiant, sur les seuls articles trouvés
             $add = function ($qb) use (&$ids) {
-                PortalVisibility::apply($qb);
                 foreach ($qb->limit(self::FAST_CAP + 1)->pluck('items.id') as $id) $ids[(int) $id] = true;
             };
-            $base = function () { return DB::table('items')->where('items.is_active', 1); };
+            $base = function () { return DB::table('items'); };
             $add($base()->where('items.code_norm', 'LIKE', $like));
             $add($base()->where('items.tecdoc_norm', 'LIKE', $like));
             if (\App\Services\RefNormalizer::hasAppel()) $add($base()->where('items.ref_appel_norm', 'LIKE', $like));
@@ -274,7 +287,15 @@ class PortalCatalogService
                 list($long) = $this->ftParts(self::tokens($q));
                 if ($long) { $n = $base(); $this->applyNameFt($n, self::tokens($q)); $add($n); }
             }
-            return count($ids) > self::FAST_CAP ? null : array_keys($ids);
+            if (count($ids) > self::FAST_CAP) return null;
+            if (!$ids) return [];
+            $ok = [];
+            foreach (array_chunk(array_keys($ids), 1000) as $ch) {
+                $v = DB::table('items')->whereIn('items.id', $ch)->where('items.is_active', 1);
+                PortalVisibility::apply($v);
+                foreach ($v->pluck('items.id') as $id) $ok[] = (int) $id;
+            }
+            return $ok;
         } catch (\Throwable $e) { return null; }
     }
 
@@ -287,7 +308,7 @@ class PortalCatalogService
     {
         $q = trim((string) $q);
         if ($q === '') return null;
-        $key = md5($q) . ($approx ? 'a' : 'n') . ($this->legacy ? 'l' : 'f') . ($this->hasNameFt() ? 't' : 'x') . PortalVisibility::sig();
+        $key = md5($q) . ($approx ? 'a' : 'n') . ($this->legacy ? 'l' : 'f') . ($this->noWide ? 'w' : 'n') . ($this->hasNameFt() ? 't' : 'x') . PortalVisibility::sig();
         if (array_key_exists($key, $this->idMemo)) return $this->idMemo[$key];
         $ck = 'portal_tids_' . $key;
         try { $hit = Cache::get($ck); } catch (\Throwable $e) { $hit = null; }
@@ -452,6 +473,8 @@ class PortalCatalogService
                 [$norm, $this->likeEscape($norm) . '%', '%' . $this->likeEscape($norm) . '%']);
         }
         if ($approx) {
+            $ft = $this->approxFt(self::tokens($q));
+            if ($ft !== '') { $qb->orderByRaw('MATCH(items.name) AGAINST (? IN BOOLEAN MODE) DESC', [$ft]); return; }
             $tokens = array_filter(self::tokens($q), function ($t) { return mb_strlen($t) >= 3; });
             if ($tokens) {
                 $parts = []; $bind = [];
@@ -545,10 +568,7 @@ class PortalCatalogService
         $this->legacy = false;
         $total = $this->countCapped($f, false);
         $approx = false;
-        if ($total === 0 && $q !== '' && $this->hasNameFt() && $this->ftApplicable($q, self::tokens($q))) {
-            $this->legacy = true;
-            $total = $this->countCapped($f, false);
-        }
+        // (l'ancien repli « LIKE '%mot%' » sur tout le catalogue est supprimé quand l'index FULLTEXT existe : il coûtait plusieurs secondes par recherche)
         if ($total === 0 && $q !== '' && count(self::tokens($q)) >= 2) {
             $this->legacy = false;
             $t2 = $this->countCapped($f, true);
@@ -651,13 +671,15 @@ class PortalCatalogService
         // saisie encore très courte et ressemblant à une référence (« ba7 », « 1234 ») sans correspondance indexée : pas de balayage du catalogue à chaque touche ;
         // la recherche complète (touche Entrée) reste disponible
         $nq = self::normalizeRef($q);
+        $this->noWide = $this->hasNameFt();      // suggestions : uniquement les recherches indexées (référence, FULLTEXT) ; le balayage large n'a lieu que pour la recherche complète
+        try {
         if (self::kindOf($q) !== 'text' && count(self::tokens($q)) < 2 && strlen($nq) < 5 && !$this->useRefStage($q)) {
             $items = new \Illuminate\Database\Eloquent\Collection();
         } else {
             $items = $run(false);
         }
-        if ($items->isEmpty() && $this->hasNameFt() && $this->ftApplicable($q, self::tokens($q))) { $this->legacy = true; $items = $run(false); $this->legacy = false; }   // FULLTEXT n'a rien trouvé : recherche large
         if ($items->isEmpty() && count(self::tokens($q)) >= 2) { $items = $run(true); $out['approx'] = true; }
+        } finally { $this->noWide = false; }
         $out['more'] = $items->count() > 6;                 // « 6+ résultats » : inutile de tout compter pour une suggestion
         $items = $items->take(6);
         $out['total'] = $items->count();
