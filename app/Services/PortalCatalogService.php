@@ -230,6 +230,53 @@ class PortalCatalogService
     }
 
     private $idMemo = [];
+    private static $hasTecdocNorm = null;
+    /** Recherche « partie de référence » rapide : au plus FAST_CAP articles retenus (sinon ancienne recherche). */
+    const FAST_CAP = 3000;
+
+    private function hasTecdocNorm()
+    {
+        if (self::$hasTecdocNorm === null) {
+            self::$hasTecdocNorm = (bool) Cache::remember('portal_has_tecdoc_norm', 600, function () {
+                try { return Schema::hasColumn('items', 'tecdoc_norm'); } catch (\Throwable $e) { return false; }
+            });
+        }
+        return self::$hasTecdocNorm;
+    }
+
+    /**
+     * Référence saisie seule (un seul mot, avec chiffres) et rien trouvé en DÉBUT de référence : recherche d'une PARTIE de référence,
+     * en plusieurs petites requêtes qui ne lisent chacune QUE leur index (code_norm, tecdoc_norm, référence d'appel, code-barres, début de mot de la désignation),
+     * au lieu d'un balayage de toutes les fiches articles. Retourne la liste d'identifiants, ou null si non applicable (ancienne recherche).
+     */
+    private function fastRefIds($q)
+    {
+        $q = trim((string) $q);
+        if ($this->legacy || $q === '' || !$this->hasNormColumns() || !$this->hasTecdocNorm()) return null;
+        if (self::kindOf($q) === 'text' || count(self::tokens($q)) !== 1) return null;
+        if ($this->useRefStage($q)) return null;                 // trouvé en début de référence : recherche indexée habituelle
+        $norm = self::normalizeRef($q);
+        if (strlen($norm) < 3) return null;
+        try {
+            $like = '%' . $this->likeEscape($norm) . '%';
+            $ids = [];
+            $add = function ($qb) use (&$ids) {
+                PortalVisibility::apply($qb);
+                foreach ($qb->limit(self::FAST_CAP + 1)->pluck('items.id') as $id) $ids[(int) $id] = true;
+            };
+            $base = function () { return DB::table('items')->where('items.is_active', 1); };
+            $add($base()->where('items.code_norm', 'LIKE', $like));
+            $add($base()->where('items.tecdoc_norm', 'LIKE', $like));
+            if (\App\Services\RefNormalizer::hasAppel()) $add($base()->where('items.ref_appel_norm', 'LIKE', $like));
+            $bar = preg_replace('/\s+/', '', $q);
+            if ($bar !== '' && ctype_digit($bar) && strlen($bar) >= 8 && strlen($bar) <= 14) $add($base()->where('items.barcode', $bar));
+            if ($this->hasNameFt()) {                              // début de mot dans la désignation (ex. « 0W20 », « FLEX5 »)
+                list($long) = $this->ftParts(self::tokens($q));
+                if ($long) { $n = $base(); $this->applyNameFt($n, self::tokens($q)); $add($n); }
+            }
+            return count($ids) > self::FAST_CAP ? null : array_keys($ids);
+        } catch (\Throwable $e) { return null; }
+    }
 
     /**
      * Identifiants des articles qui correspondent au TEXTE saisi (avant filtres marque/famille/stock), ou null si plus de ID_CAP
@@ -246,6 +293,11 @@ class PortalCatalogService
         try { $hit = Cache::get($ck); } catch (\Throwable $e) { $hit = null; }
         if ($hit !== null) return $this->idMemo[$key] = ($hit === false ? null : $hit);
         $ids = null; $ttl = 90;
+        $fast = $approx ? null : $this->fastRefIds($q);
+        if ($fast !== null) {
+            try { Cache::put($ck, $fast, $ttl); } catch (\Throwable $e) { }
+            return $this->idMemo[$key] = $fast;
+        }
         try {
             $qb = DB::table('items')->where('items.is_active', 1);
             PortalVisibility::apply($qb);
