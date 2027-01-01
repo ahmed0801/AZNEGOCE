@@ -51,6 +51,16 @@ class CustomerController extends Controller
             $query->where('solde', '>=', $request->min_solde);
         }
 
+        // Groupe de remise (« none » = clients sans groupe)
+        if ($request->filled('discount_group_id')) {
+            if ($request->discount_group_id === 'none') $query->whereNull('discount_group_id');
+            else $query->where('discount_group_id', (int) $request->discount_group_id);
+        }
+
+        // Accès portail : oui = au moins un utilisateur portail actif (comme le badge B2B de la liste), non = aucun
+        if ($request->portal === 'yes') $query->whereHas('b2bUsers', function ($q) { $q->where('status', 'active'); });
+        elseif ($request->portal === 'no') $query->whereDoesntHave('b2bUsers', function ($q) { $q->where('status', 'active'); });
+
         if ($request->filled('max_solde')) {
             $query->where('solde', '<=', $request->max_solde);
         }

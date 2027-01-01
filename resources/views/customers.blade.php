@@ -1233,6 +1233,18 @@
             <option value="{{ $city }}" {{ request('city') == $city ? 'selected' : '' }}>{{ $city }}</option>
         @endforeach
     </select>
+    <select name="discount_group_id" class="form-select f-sel">
+        <option value="">Groupe remise (tous)</option>
+        <option value="none" {{ request('discount_group_id') === 'none' ? 'selected' : '' }}>— Sans groupe —</option>
+        @foreach($discountGroups as $dg)
+            <option value="{{ $dg->id }}" {{ (string) request('discount_group_id') === (string) $dg->id ? 'selected' : '' }}>{{ $dg->name }}</option>
+        @endforeach
+    </select>
+    <select name="portal" class="form-select f-sel">
+        <option value="">Accès portail (tous)</option>
+        <option value="yes" {{ request('portal') === 'yes' ? 'selected' : '' }}>🌐 Oui</option>
+        <option value="no" {{ request('portal') === 'no' ? 'selected' : '' }}>Non</option>
+    </select>
     <input type="number" step="0.01" name="min_solde" class="form-control f-num" placeholder="Solde min" value="{{ request('min_solde') }}">
     <input type="number" step="0.01" name="max_solde" class="form-control f-num" placeholder="Solde max" value="{{ request('max_solde') }}">
     <button type="submit" name="action" value="filter" class="btn btn-primary"><i class="fas fa-filter"></i> Filtrer</button>

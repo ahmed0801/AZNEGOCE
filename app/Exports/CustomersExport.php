@@ -70,6 +70,13 @@ class CustomersExport implements
             $query->where('solde', '>=', $this->request->min_solde);
         }
 
+        if ($this->request->filled('discount_group_id')) {
+            if ($this->request->discount_group_id === 'none') $query->whereNull('discount_group_id');
+            else $query->where('discount_group_id', (int) $this->request->discount_group_id);
+        }
+        if ($this->request->portal === 'yes') $query->whereHas('b2bUsers', function ($q) { $q->where('status', 'active'); });
+        elseif ($this->request->portal === 'no') $query->whereDoesntHave('b2bUsers', function ($q) { $q->where('status', 'active'); });
+
         if ($this->request->filled('max_solde')) {
             $query->where('solde', '<=', $this->request->max_solde);
         }
@@ -380,6 +387,13 @@ class CustomersExport implements
         if ($this->request->filled('min_solde')) {
             $query->where('solde', '>=', $this->request->min_solde);
         }
+
+        if ($this->request->filled('discount_group_id')) {
+            if ($this->request->discount_group_id === 'none') $query->whereNull('discount_group_id');
+            else $query->where('discount_group_id', (int) $this->request->discount_group_id);
+        }
+        if ($this->request->portal === 'yes') $query->whereHas('b2bUsers', function ($q) { $q->where('status', 'active'); });
+        elseif ($this->request->portal === 'no') $query->whereDoesntHave('b2bUsers', function ($q) { $q->where('status', 'active'); });
 
         if ($this->request->filled('max_solde')) {
             $query->where('solde', '<=', $this->request->max_solde);
