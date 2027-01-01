@@ -22,6 +22,10 @@ class PortalCatalogService
     const PER_PAGE = 24;
     /** Au-delà, on n'affiche plus le total exact (« 10 000+ articles ») : évite de compter des centaines de milliers de lignes. */
     const COUNT_CAP = 10000;
+    /** Recherche texte : au plus ID_CAP articles trouvés => on mémorise leurs identifiants (une seule recherche large par saisie). */
+    const ID_CAP = 500;
+    /** Délai maximum (ms) d'une recherche large sur le catalogue (MySQL 5.7.8+/8.0 ; ignoré ailleurs). Au-delà : « aucun résultat » (mis en cache 20 s). */
+    const WIDE_MS = 2500;
     /** Stock total d'un article : sous-requête corrélée (évalue seulement les articles trouvés, au lieu d'agréger tout le stock à chaque recherche). */
     const STOCK = '(SELECT COALESCE(SUM(sx.quantity), 0) FROM stocks sx WHERE sx.item_id = items.id)';
 
@@ -223,6 +227,50 @@ class PortalCatalogService
         });
     }
 
+    private $idMemo = [];
+
+    /**
+     * Identifiants des articles qui correspondent au TEXTE saisi (avant filtres marque/famille/stock), ou null si plus de ID_CAP
+     * (on retombe alors sur le fonctionnement d'origine). La recherche (parfois large = balayage du catalogue) n'est exécutée QU'UNE FOIS
+     * par saisie : comptage, liste, compteurs de filtres et suggestions réutilisent ce résultat (cache 90 s), au lieu de la refaire chacun.
+     */
+    private function textIds($q, $approx)
+    {
+        $q = trim((string) $q);
+        if ($q === '') return null;
+        $key = md5($q) . ($approx ? 'a' : 'n') . ($this->legacy ? 'l' : 'f') . ($this->hasNameFt() ? 't' : 'x') . PortalVisibility::sig();
+        if (array_key_exists($key, $this->idMemo)) return $this->idMemo[$key];
+        $ck = 'portal_tids_' . $key;
+        try { $hit = Cache::get($ck); } catch (\Throwable $e) { $hit = null; }
+        if ($hit !== null) return $this->idMemo[$key] = ($hit === false ? null : $hit);
+        $ids = null; $ttl = 90;
+        try {
+            $qb = DB::table('items')->where('items.is_active', 1);
+            PortalVisibility::apply($qb);
+            $this->applyQuery($qb, $q, $approx);
+            $rows = $qb->select(DB::raw('/*+ MAX_EXECUTION_TIME(' . self::WIDE_MS . ') */ items.id'))->limit(self::ID_CAP + 1)->get();
+            $ids = $rows->count() > self::ID_CAP ? false : $rows->pluck('id')->map(function ($v) { return (int) $v; })->all();
+        } catch (\Throwable $e) {
+            $m = $e->getMessage();
+            if (stripos($m, 'maximum statement execution time') !== false || strpos($m, '3024') !== false) {
+                \Log::warning('[portail-recherche] délai dépassé (' . self::WIDE_MS . ' ms) pour « ' . mb_substr($q, 0, 60) . ' » : traité comme sans résultat');
+                $ids = []; $ttl = 20;
+            } else { $ids = false; $ttl = 5; }     // erreur inattendue : fonctionnement d'origine
+        }
+        try { Cache::put($ck, $ids, $ttl); } catch (\Throwable $e) { }
+        return $this->idMemo[$key] = ($ids === false ? null : $ids);
+    }
+
+    /** Condition « texte » : liste d'identifiants déjà trouvée si elle existe, sinon recherche habituelle. */
+    private function applyText($qb, $q, $approx)
+    {
+        $q = trim((string) $q);
+        if ($q === '') return;
+        $ids = $this->textIds($q, $approx);
+        if ($ids !== null) { $qb->whereIn('items.id', $ids); return; }
+        $this->applyQuery($qb, $q, $approx);
+    }
+
     private function applyFilters($qb, array $f, $skip = null)
     {
         if ($skip !== 'brand' && !empty($f['brand']))       $qb->whereIn('items.brand_id', $f['brand']);
@@ -363,7 +411,7 @@ class PortalCatalogService
     private function searchQuery(array $f, $approx)
     {
         $qb = $this->baseQuery();
-        $this->applyQuery($qb, $f['q'] ?? '', $approx);
+        $this->applyText($qb, $f['q'] ?? '', $approx);
         $this->applyFilters($qb, $f);
         if (!empty($f['stock'])) $qb->whereRaw(self::stockSql() . ' > 0');
         return $qb;
@@ -425,7 +473,7 @@ class PortalCatalogService
         return (int) Cache::remember($key, 60, function () use ($f, $approx) {
             $qb = DB::table('items')->where('items.is_active', 1);
             PortalVisibility::apply($qb);
-            $this->applyQuery($qb, $f['q'] ?? '', $approx);
+            $this->applyText($qb, $f['q'] ?? '', $approx);
             $this->applyFilters($qb, $f);
             if (!empty($f['stock'])) $qb->whereRaw(self::stockSql() . ' > 0');
             $sub = $qb->select('items.id')->limit(self::COUNT_CAP + 1);
@@ -473,7 +521,7 @@ class PortalCatalogService
             $qb = DB::table('items')->where('items.is_active', 1);
             PortalVisibility::apply($qb);
             if (!empty($f['stock'])) $qb->whereRaw(self::stockSql() . ' > 0');
-            $this->applyQuery($qb, $f['q'] ?? '', $approx);
+            $this->applyText($qb, $f['q'] ?? '', $approx);
             if (self::hasShortcut($f)) {   // raccourci : les compteurs tiennent compte de la marque et des filtres du raccourci
                 if (!empty($f['brand'])) $qb->whereIn('items.brand_id', $f['brand']);
                 $this->applyShortcut($qb, $f);
@@ -546,7 +594,14 @@ class PortalCatalogService
             $this->relevanceOrder($qb, $q, $approx);
             return $qb->orderByRaw('(' . self::stockSql() . ' > 0) DESC')->orderBy('items.code')->limit(7)->get();
         };
-        $items = $run(false);
+        // saisie encore très courte et ressemblant à une référence (« ba7 », « 1234 ») sans correspondance indexée : pas de balayage du catalogue à chaque touche ;
+        // la recherche complète (touche Entrée) reste disponible
+        $nq = self::normalizeRef($q);
+        if (self::kindOf($q) !== 'text' && count(self::tokens($q)) < 2 && strlen($nq) < 5 && !$this->useRefStage($q)) {
+            $items = new \Illuminate\Database\Eloquent\Collection();
+        } else {
+            $items = $run(false);
+        }
         if ($items->isEmpty() && $this->hasNameFt() && $this->ftApplicable($q, self::tokens($q))) { $this->legacy = true; $items = $run(false); $this->legacy = false; }   // FULLTEXT n'a rien trouvé : recherche large
         if ($items->isEmpty() && count(self::tokens($q)) >= 2) { $items = $run(true); $out['approx'] = true; }
         $out['more'] = $items->count() > 6;                 // « 6+ résultats » : inutile de tout compter pour une suggestion
