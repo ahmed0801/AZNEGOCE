@@ -122,11 +122,17 @@ class EscPosBuilder
         $w = $b->cols();
         $m = function ($n) { return number_format((float) $n, 2, ',', ' '); };
         $b->align('center')->bold()->big()->line($company ?: 'AZNEGOCE')->big(false)->bold(false)
-          ->line('COMMANDE PORTAIL B2B')->rule('=')
-          ->align('left')->bold()->line($o['number'])->bold(false)
+          ->line(!empty($o['doc_label']) ? mb_strtoupper($o['doc_label'], 'UTF-8') : 'COMMANDE PORTAIL B2B')->rule('=');
+        // le n° de commande SYSTÈME (ERP) est le numéro principal ; le n° web n'est qu'un rappel
+        $numBig = !empty($o['erp_numdoc']) ? (string) $o['erp_numdoc'] : (string) $o['number'];
+        $b->align('center')->bold()->big()->line($numBig)->big(false)->bold(false);
+        if ((string) $o['number'] !== $numBig) $b->line('Commande web : ' . $o['number']);
+        $b->align('left')
           ->line(date('d/m/Y H:i'))
-          ->line('Client : ' . mb_strimwidth($o['customer'], 0, $w - 9, '', 'UTF-8'))
-          ->line($o['mode'] === 'pickup' ? 'Retrait au magasin' : 'Livraison');
+          ->line('Client : ' . mb_strimwidth($o['customer'], 0, $w - 9, '', 'UTF-8'));
+        if (!empty($o['seller'])) $b->line('Vendeur : ' . mb_strimwidth($o['seller'], 0, $w - 10, '', 'UTF-8'));
+        $mode = (string) ($o['mode'] ?? '');
+        if ($mode !== '') $b->line($mode === 'pickup' ? 'Retrait au magasin' : 'Livraison');
         if (!empty($o['po_ref'])) $b->line('Votre ref. : ' . mb_strimwidth($o['po_ref'], 0, $w - 13, '', 'UTF-8'));
         $b->rule('-');
         foreach ($o['lines'] as $l) {

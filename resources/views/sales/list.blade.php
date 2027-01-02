@@ -121,6 +121,7 @@
     .azv-num{font-size:1.12rem;font-weight:700;color:#0f172a;letter-spacing:.2px}
     .azv-cust{font-weight:600;color:#1e293b}
     .azv-muted{color:#64748b;font-size:.82rem}
+    .azv-time{display:inline-flex;align-items:center;gap:4px;background:#eef2ff;color:#3730a3;border-radius:999px;padding:0 8px;font-size:.74rem;font-weight:600;margin-left:6px}
     .azv-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
     .azv-chip{display:inline-flex;align-items:center;gap:5px;font-size:.74rem;font-weight:600;padding:3px 10px;border-radius:999px;line-height:1.5;white-space:nowrap}
     .azv-gray{background:#eef1f5;color:#475569}.azv-dark{background:#1e293b;color:#fff}.azv-green{background:#dcfce7;color:#166534}
@@ -686,7 +687,7 @@
                                         <span class="azv-num">{{ $order->numdoc }}</span>
                                         <span class="azv-cust">{{ $order->customer->name }}</span>
                                         <span class="azv-muted">{{ $order->numclient }}</span>
-                                        <span class="azv-muted"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($order->order_date)->format('d/m/Y') }}</span>
+                                        <span class="azv-muted"><i class="far fa-calendar-alt"></i> {{ \Carbon\Carbon::parse($order->order_date)->format('d/m/Y') }}@if($order->created_at)<span class="azv-time"><i class="far fa-clock"></i> {{ $order->created_at->format('H:i') }}</span>@endif</span>
                                     </div>
                                     <div class="azv-chips">
                                         @if($order->status === 'brouillon')<span class="azv-chip azv-gray">Brouillon</span>

@@ -24,6 +24,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot()
     {
          Paginator::useBootstrap(); // Ajoute cette ligne
-         
+
+         // Impression automatique du bon de préparation pour les commandes / BL créés par un vendeur (réglage : Portail B2B > Impression)
+         \App\Services\ErpAutoPrint::register();
     }
 }

@@ -881,6 +881,44 @@
                 </div>
             </div>
 
+
+
+            <div class="b2b-card">
+                @php
+                    $apeCfg = json_decode((string) $s->auto_print_erp, true);
+                    if (!is_array($apeCfg)) $apeCfg = [];
+                    $apeTypes = old('auto_print_erp_present') ? (array) old('auto_print_erp_types', []) : (array) (isset($apeCfg['types']) ? $apeCfg['types'] : []);
+                    $apeDocs = old('auto_print_erp_present') ? (array) old('auto_print_erp_docs', []) : (array) (isset($apeCfg['docs']) ? $apeCfg['docs'] : []);
+                @endphp
+                <h5>Impression automatique des commandes et bons de livraison du système</h5>
+                <div class="sub">Dès qu’un vendeur crée une commande vente ou un bon de livraison dans l’ERP, le bon de préparation s’imprime sur l’imprimante choisie ci-dessus. Cochez les types de clients concernés : si rien n’est coché, rien ne s’imprime. Les commandes du portail ont leur propre réglage (« Imprimer automatiquement » ci-dessus).</div>
+                <input type="hidden" name="auto_print_erp_present" value="1">
+                <label class="fl">Types de clients</label>
+                <div class="d-flex flex-wrap gap-4 mb-3">
+                    @foreach(['particulier' => 'Particulier', 'jobber' => 'Jobber', 'professionnel' => 'Professionnel'] as $k => $lb)
+                        <label class="form-check mb-0" style="cursor:pointer">
+                            <input type="checkbox" class="form-check-input" name="auto_print_erp_types[]" value="{{ $k }}" {{ in_array($k, $apeTypes, true) ? 'checked' : '' }}>
+                            <span class="form-check-label">{{ $lb }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                <label class="fl">Documents</label>
+                <div class="d-flex flex-wrap gap-4">
+                    @foreach(['order' => 'Commande vente', 'bl' => 'Bon de livraison'] as $k => $lb)
+                        <label class="form-check mb-0" style="cursor:pointer">
+                            <input type="checkbox" class="form-check-input" name="auto_print_erp_docs[]" value="{{ $k }}" {{ in_array($k, $apeDocs, true) ? 'checked' : '' }}>
+                            <span class="form-check-label">{{ $lb }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                <div class="small text-muted mt-2">Une commande transformée ensuite en bon de livraison imprime deux bons (un par document) : décochez « Bon de livraison » ou « Commande vente » si vous n’en voulez qu’un.</div>
+            </div>
+
+
+
+
+
+
             <div class="b2b-card">
                 <h5>Agent d’impression du magasin</h5>
                 <div class="sub">L’ERP étant hébergé en ligne, il ne peut pas joindre directement votre imprimante. Un petit programme (l’agent) installé sur un PC du magasin interroge l’ERP toutes les 3 secondes, récupère les tickets et les envoie à l’imprimante. Rien à ouvrir sur votre box.</div>

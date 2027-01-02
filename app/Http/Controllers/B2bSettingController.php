@@ -120,6 +120,16 @@ class B2bSettingController extends Controller
             $data['print_options'] = $opts;
         }
 
+
+        // Impression automatique des commandes / BL créés par un vendeur : types de clients + documents cochés (colonne créée par la migration)
+        if ($request->has('auto_print_erp_present') && \Illuminate\Support\Facades\Schema::hasColumn('b2b_settings', 'auto_print_erp')) {
+            $data['auto_print_erp'] = json_encode([
+                'types' => array_values(array_intersect(['particulier', 'jobber', 'professionnel'], (array) $request->input('auto_print_erp_types', []))),
+                'docs'  => array_values(array_intersect(['order', 'bl'], (array) $request->input('auto_print_erp_docs', []))),
+            ]);
+        }
+
+        
         $s->update($data);
 
         // le réglage « hors stock » change ce que voit le portail : on vide les caches du catalogue qui en dépendent

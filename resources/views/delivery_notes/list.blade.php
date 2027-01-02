@@ -657,7 +657,8 @@
                                     <div class="azv-dd">
                                         <button type="button" class="azv-btn azv-ghost" data-azv-dd><i class="fas fa-file-alt"></i> Documents <i class="fas fa-chevron-down azv-caret"></i></button>
                                         <div class="azv-menu azv-menu-right">
-                                            <a href="{{ route('delivery_notes.print_single', $deliveryNote->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Bon de livraison PDF</a>
+                                            <a href="{{ route('delivery_notes.print_single_noprice', $deliveryNote->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Imprimer bon de livraison (sans prix)</a>
+                                            <a href="{{ route('delivery_notes.print_single', $deliveryNote->id) }}" target="_blank"><i class="fas fa-file-pdf"></i> Imprimer bon de livraison (avec les prix)</a>
                                             <a href="{{ route('delivery_notes.export_single', $deliveryNote->id) }}"><i class="fas fa-file-excel"></i> Excel</a>
                                             <a href="#" data-toggle="modal" data-target="#sendEmailModal{{ $deliveryNote->id }}"><i class="fas fa-envelope"></i> Envoyer par mail</a>
                                             @if($isShip)<a href="#" data-toggle="modal" data-target="#commentModal" onclick="setCommentForm('{{ route('delivery_notes.shipping_note', $deliveryNote->id) }}', {{ $deliveryNote->id }})"><i class="fas fa-shipping-fast"></i> Bordereau d'envoi</a>@endif

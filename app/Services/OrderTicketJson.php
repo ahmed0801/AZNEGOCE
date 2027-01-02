@@ -26,13 +26,22 @@ class OrderTicketJson
             'date' => date('d/m/Y H:i'),
             'customer' => (string) $o['customer'],
             'customer_code' => isset($o['customer_code']) ? (string) $o['customer_code'] : '',
-            'mode' => $o['mode'] === 'pickup' ? 'Retrait au magasin' : 'Livraison',
+            'mode' => self::modeLabel($o['mode'] ?? ''),
+            'doc_label' => (string) ($o['doc_label'] ?? ''),   // « Commande vente » / « Bon de livraison » pour les documents créés dans l'ERP
+            'seller' => (string) ($o['seller'] ?? ''),
             'po_ref' => (string) ($o['po_ref'] ?? ''),
             'note' => (string) ($o['note'] ?? ''),
             'totals' => ['ht' => (float) $o['total_ht'], 'tva' => (float) $o['total_tva'], 'ttc' => (float) $o['total_ttc']],
             'lines' => $lines,
             'options' => $opts,
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    private static function modeLabel($m)
+    {
+        $m = (string) $m;
+        if ($m === '') return '';
+        return $m === 'pickup' ? 'Retrait au magasin' : 'Livraison';
     }
 
     /** Exemple de commande pour le bouton « Imprimer un ticket de test » en format A4. */
